@@ -109,29 +109,29 @@ def prompts(page):
     page.evaluate(WAVES)
     r = page.evaluate("""() => { const out = []; for (const [kind, seed] of [['tram', 3], ['tram', 8], ['trolley', 4], ['trolley', 9], ['bus', 5], ['bus', 10]]) { const [, L, s] = ahead(kind, seed); standAt(L, s, L.kerb(s) + 1); G.hud();
         let on = null, gap = 0, v = null, label = ''; for (let i = 0; i < 6000; i++) { roll(); const a = a0().startsWith('Wave');
-          if (a && on === null) { on = G.time; label = a0(); const no = label.match(/ (\\d+) ·/)?.[1]; v = fleet.filter(v => v.S.no == no && G.hud !== 0).map(v => [v, ...L.passes ? [Math.min(...v.path.passes(G.p.x, G.p.z, 14).map(q => v.path.ahead(v.s, q)))] : [0]]).sort((a, b) => a[1] - b[1])[0][0]; }
-          if (on !== null && v) { const near = Math.min(...v.path.passes(G.p.x, G.p.z, 14).map(q => v.path.ahead(v.s, q))); if (near < 4 || near > v.path.len - 9) break; if (!a) gap++; } }
+          if (a && on === null) { on = G.time; label = a0(); const no = label.match(/ (\\d+) ·/)?.[1]; v = fleet.filter(v => v.S.no == no).map(v => [v, ...L.passes ? [Math.min(...v.path.passes(G.p.x, G.p.z, 14).map(q => v.path.ahead(v.s, q)))] : [0]]).sort((a, b) => a[1] - b[1])[0]?.[0]; }
+          if (on !== null && v && L.passes) { const near = Math.min(...v.path.passes(G.p.x, G.p.z, 14).map(q => v.path.ahead(v.s, q))); if (near < 4 || near > v.path.len - 9) break; if (!a) gap++; } }
         out.push([label, Math.round(G.time - on), gap]); } return out; }""")
     check(all('·' in x[0] and 'it stops anywhere' in x[0] and 6 <= x[1] <= 40 for x in r) and sorted(x[1] for x in r)[3] <= 22, 'the wave button comes up about 15 s ahead and counts down', r)
     check(all(x[2] == 0 for x in r), 'and stays until the vehicle is there')
     r = page.evaluate("""() => { let seen = '', wrong = 0; for (const L of paths) for (let s = 40; s < L.len && !seen; s += 170) { const q = nearestRoad(...L.p[s], 16), side = L.kerb(s) - (q ? q.road.w : 0) - 1.5; if (!q || side > -14.5 || side < -26) continue;
           standAt(L, s, side); for (let i = 0; i < 2400 && !seen; i++) { roll(); if (tip().includes('other side of the street')) seen = tip(); } } return seen; }""")
     check('·' in r, 'from the far side of a wide street the player is told that it runs on the other side', r)
-    r = page.evaluate("""() => { const s = stops.filter(s => s.path.line == 'trolley' && s.group.length == 1)[4]; Object.assign(G.p, {x: s.sx, z: s.sz, mx: 0, mz: 0}); G.hud(); let said = '', wave = '', v; const no = 'trolleybus ' + s.path.S.no + ' ';
+    r = page.evaluate("""() => { const s = stops.filter(s => s.path.line == 'trolley' && !(s.group?.length > 1))[4]; Object.assign(G.p, {x: s.sx, z: s.sz, mx: 0, mz: 0}); G.hud(); let said = '', wave = '', v; const no = 'trolleybus ' + s.path.S.no + ' ';
         for (let i = 0; i < 9000 && !(v && v.door > .9); i++) { roll(); if (tip().includes('no need to wave')) said = tip(); if (a0().startsWith('Wave') && a0().includes(no) && a0().includes(s.to)) wave = a0(); v = fleet.find(v => v.next === s && v.dwell > 2); }
-        const card = document.getElementById('tt').textContent, near = departures(s.sx, s.sz).lines[0].waits[0]; G.hud();
+        const card = document.getElementById('tt').textContent, near = window.departures?.(s.sx, s.sz).lines[0].waits[0]; G.hud();
         const now = document.getElementById('tt').textContent; const p = G.p, seen = []; for (const d of [6, 10, 18]) { v.dwell = 9; const q = v.local(-v.S.hw - d, v.g.userData.doorZ[0]); Object.assign(p, {x: q.x, z: q.z, yaw: v.yaw + Math.PI / 2}); roll(4); seen.push(tip()); }
-        let m; s.sign.parent.traverse(o => { if (o.name == 'mats') m = o; }); return {said, wave, near, now, seen, mats: m && m.visible && m.count}; }""")
+        let m; s.sign?.parent.traverse(o => { if (o.name == 'mats') m = o; }); return {said, wave, near, now, seen, mats: m && m.visible && m.count}; }""")
     check(r['said'] and not r['wave'], 'at a stop the player is told that it stops there anyway', r['said'] or r['wave'])
     check(r['near'] == 0 and 'here now' in r['now'], 'the card says "here now" for a vehicle with open doors', r['now'])
     check(all('Doors open' in t and ' m ' in t and 'ahead' in t for t in r['seen']) and r['mats'] >= 3, 'from a few metres away the player learns that the doors are open and where to step', r['seen'])
-    r = page.evaluate("""() => { const s = stops.find(s => s.path.line == 'bus' && s.group.length == 1), L = s.path, at = (s.s - 17 + L.len) % L.len, v = fleet.filter(v => v.path === L).sort((a, b) => L.ahead(a.s, at) - L.ahead(b.s, at))[0]; standAt(L, at, L.kerb(at) + 1);
+    r = page.evaluate("""() => { const s = stops.find(s => s.path.line == 'bus' && !(s.group?.length > 1)), L = s.path, at = (s.s - 17 + L.len) % L.len, v = fleet.filter(v => v.path === L).sort((a, b) => L.ahead(a.s, at) - L.ahead(b.s, at))[0]; standAt(L, at, L.kerb(at) + 1);
         for (let i = 0; i < 9000 && L.ahead(v.s, at) > 60; i++) roll(); v.wave(at); for (let i = 0; i < 900 && !v.extra; i++) roll(); roll(30); return [v.extra, arrivals(s)[0]]; }""")
     check(r == [True, 0], 'also when it was waved down a few steps before the stop', r)
     r = page.evaluate("""() => { const out = []; for (const [kind, seed] of [['tram', 2], ['trolley', 5], ['bus', 7]]) { const [v, L, s] = ahead(kind, seed); standAt(L, s, 0); let from = 0, told = '', i = 0;
         for (; i < 6000; i++) { roll(); if (tip().includes('in the way')) told = tip(); const d = L.ahead(v.s, s); if (!from && d < 60) from = G.time; if (d > 1000) break; } out.push([v.path.name, Math.round(G.time - from), told, i < 6000]); } return out; }""")
     check(all(x[1] < 110 and x[2] and x[3] for x in r), 'whoever stands in the lane is asked to step aside, and nothing waits for ever: not the vehicle, not the cars before it', r)
-    r = page.evaluate("""() => { const o = [...standing.values()].flat().filter(o => o.ride && paths.some(L => L.passes(o.x, o.z, 11).some(s => !L.stops.some(q => Math.min(L.ahead(q.s, s), L.ahead(s, q.s)) < 30))))[0]; if (!o) return null;
+    r = page.evaluate("""() => { const o = [...standing.values()].flat().filter(o => o.ride && paths.some(L => (L.passes ? L.passes(o.x, o.z, 11) : [L.nearest(o.x, o.z)].filter(q => Math.hypot(L.p[q | 0][0] - o.x, L.p[q | 0][1] - o.z) < 11)).some(s => !L.stops.some(q => Math.min(L.ahead(q.s, s), L.ahead(s, q.s)) < 30))))[0]; if (!o) return null;
         Object.assign(G.p, {x: o.x - Math.sin(o.yaw), z: o.z - Math.cos(o.yaw), yaw: o.yaw}); G.hud(); for (let i = 0; i < 9000 && !a0().startsWith('Wave'); i++) roll(); const b = document.getElementById('a1'); return [a0(), b.hidden ? '' : b.textContent]; }""")
     check(r and r[0].startswith('Wave') and r[1].split()[0] in ('Take', 'Borrow'), 'a bicycle within reach does not hide the wave button', r)
 
@@ -142,7 +142,7 @@ def stop_card(page):
         if year != 2026: page.goto(page.url.split('?')[0] + f'?test&year={year}'); page.wait_for_function('window.G && G.ready', timeout=180000); page.evaluate(HELPERS + ";G.start(); document.getElementById('title').hidden = true; adv(4)")
         page.evaluate(WAVES)
         r = page.evaluate("""() => { let bad = [], two = 0, ends = new Set(); for (const s of stops) { Object.assign(G.p, {x: s.sx, z: s.sz}); G.hud(); const want = stops.filter(q => Math.cos(q.yaw - s.yaw) > .5 && Math.hypot(q.sx - s.sx, q.sz - s.sz) < 18).map(q => q.path.S.no).sort().join(),
-              rows = [...document.querySelectorAll('#ttl p')].filter(p => !p.hidden), got = rows.map(p => p.querySelector('b').textContent).sort().join(); if (got !== want || rows.some(p => !/^to [A-Z]/.test(p.querySelector('.to').textContent))) bad.push(s.path.name + ' ' + s.name + ': ' + got + ' not ' + want); two += rows.length > 1; s.group.forEach(q => ends.add(q.path.S.no + ' ' + q.to)); }
+              rows = [...document.querySelectorAll('#ttl p')].filter(p => !p.hidden), got = rows.map(p => p.querySelector('b').textContent).sort().join(); if (got !== want || rows.some(p => !/^to [A-Z]/.test(p.querySelector('.to').textContent))) bad.push(s.path.name + ' ' + s.name + ': ' + got + ' not ' + want); two += rows.length > 1; s.group?.forEach(q => ends.add(q.path.S.no + ' ' + q.to)); }
             return {bad, two, ends: ends.size, lines: paths.length}; }""")
         check(not r['bad'] and r['two'] > 40 and r['ends'] == 2 * r['lines'], f'{year}: the card lists every line that calls at a stop, and where it goes', r['bad'][:4] or f"{r['two']} stops with two lines")
         r = page.evaluate("""() => { Object.assign(G.p, {x: 2646, z: 2440, top: true}); const at = new Map(stops.map(s => [s, []])), was = fleet.map(v => 0); let still = fleet.map(() => 0), worst = 0;
@@ -165,7 +165,7 @@ def first_minute(page):
         check(len(stop) == 1 and stop[0][0] < 8 and 'Stop 125 m' in stop[0][1] and want in stop[0][1], f"{year or 'today'}: the first message names the stop and its lines", stop)
         check(len(wave) == 1 and wave[0][0] <= 60, f"{year or 'today'}: waving is taught in the first minute", wave)
         if year: p.context.close(); continue
-        check(p.evaluate("JSON.parse(localStorage.getItem('almaty-lines-v2')).taught.wave") == 1, 'the save remembers the lesson')
+        check(p.evaluate("JSON.parse(localStorage.getItem('almaty-lines-v2'))?.taught?.wave") == 1, 'the save remembers the lesson')
         p.reload(); p.wait_for_function('window.G && G.ready', timeout=90000); p.evaluate(HELPERS + ";G.start(); document.getElementById('title').hidden = true; 0")
         r = p.evaluate(see, 1200); check(any(x[1].startswith('Stop ') for x in r) and not any('Wave' in x[1] for x in r), 'and it is not given again', [x[1][:30] for x in r]); p.context.close()
 

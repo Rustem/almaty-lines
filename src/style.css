@@ -371,7 +371,7 @@ h1 {
   color: #fff6e4;
   border-radius: 14px;
   padding: 11px 14px 10px;
-  width: min(270px, calc(100vw - 150px));
+  width: min(270px, calc(100vw - 164px));
   border-bottom: 4px solid var(--sun);
 }
 #tts {

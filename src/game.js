@@ -1724,7 +1724,11 @@ const LANDMARKS = placesThen(PLACES);
       const a = Math.atan2(x - G.p.x, z - G.p.z) - G.p.yaw,
         c = Math.cos(a),
         r = -Math.sin(a);
-      return [c > 0.7 ? 'straight ahead' : c < -0.7 ? 'behind you' : r > 0 ? 'to your right' : 'to your left', -a];
+      const to = r > 0 ? 'right' : 'left';
+      return [
+        c > 0.93 ? 'straight ahead' : c > 0.5 ? `ahead, to the ${to}` : c < -0.7 ? 'behind you' : `to your ${to}`,
+        -a,
+      ];
     };
   /* yellow arrows on the ground in front of open doors */
   const mats = (() => {
@@ -2217,7 +2221,7 @@ const LANDMARKS = placesThen(PLACES);
     }
     nearB = r || G.gon || G.bike || nearC ? null : reachBike(G);
     const walks = !r && !G.gon && !G.bike && !p.top && !nearC,
-      next = walks && !nearV && !fleet.some((v) => v.req === 'wave') ? nextBy() : null;
+      next = walks && !nearV && !fleet.some((v) => v.req === 'wave' || (v.waved && v.door > 0.6)) ? nextBy() : null;
     waveV = next?.how === 'wave' ? next.v : null;
     waveS = next?.s;
     if (walks) guideOn(next);
