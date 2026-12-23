@@ -22,6 +22,9 @@ const LINES = {
    net.stand says where shelter and sign go instead: tools/osm/shelters.py. */
 const POSTS = [4, 5.4, 6.8, 8.2, 9.6, 11];
 
+const APART = 1050, // metres of line per vehicle: one about every two and a half minutes, ESTIMATED for the sake of play
+  BESIDE = 16; // metres along the line: somebody this near to a stop is served by the halt there
+
 /* A closed line from net.json, resampled every metre, with speed limits, stops and signal lines */
 class Path {
   constructor(L) {
@@ -71,6 +74,7 @@ class Path {
       return h;
     });
     this.up = this.rail[0].map((h, i) => (h + this.rail[1][i]) / 2);
+    this.heads = L.heads.map(([n, s]) => [n, Math.round(s * k) % N]);
     this.gates = L.gates.map(([s, phase]) => ({ s: Math.round(s * k) % N, ns: phase === 0 }));
     this.stops = L.stops.map(([n, s]) => {
       const i0 = Math.round(s * k) % N,
@@ -86,6 +90,7 @@ class Path {
         x: this.p[i][0],
         z: this.p[i][1],
         yaw: this.dir(i),
+        to: this.bound(i),
         wait: 2 + ((rnd() * 5) | 0),
         path: this,
       };
@@ -98,8 +103,56 @@ class Path {
       look: L.look,
       no: L.no,
       head: `${L.no} · ${ends.join(' – ')}`,
-      n: Math.max(3, Math.round(N / 2100)),
+      n: Math.max(3, Math.round(N / (L.headway_min ? 2 * APART : APART))), // not more often than a source allows
     };
+  }
+  /* the end of the line that a vehicle at metre `s` is bound for */
+  bound(s) {
+    return this.heads.reduce((a, b) => (this.ahead(s, b[1]) < this.ahead(s, a[1]) ? b : a))[0];
+  }
+  /* metre `s` of the line as somebody standing at x, z sees it: how far to the right of it they are (left: negative) */
+  aside(s, x, z) {
+    const d = this.dir(s),
+      [a, b] = this.p[s];
+    return (z - b) * Math.sin(d) - (x - a) * Math.cos(d);
+  }
+  /* the metre nearest to x, z, looking only `w` metres up and down the line from metre `s` */
+  close(s, x, z, w) {
+    let m = 1e9,
+      k = 0;
+    for (let i = -w; i <= w; i++) {
+      const j = (((s + i) % this.len) + this.len) % this.len,
+        d = (this.p[j][0] - x) ** 2 + (this.p[j][1] - z) ** 2;
+      if (d < m) {
+        m = d;
+        k = j;
+      }
+    }
+    return k;
+  }
+  /* every time the line comes by within `r` metres of x, z (there and back, say): the nearest metre of each */
+  passes(x, z, r) {
+    const N = this.len,
+      STEP = 6,
+      out = [],
+      d = (i) => Math.hypot(this.p[i % N][0] - x, this.p[i % N][1] - z);
+    let i0 = 0,
+      m = r + STEP,
+      k = -1;
+    while (i0 < N && d(i0) < m) i0 += STEP; // begin outside, so that no pass is cut in two
+    for (let i = i0; i < i0 + N + STEP; i += STEP) {
+      const q = d(i);
+      if (q < m) {
+        m = q;
+        k = i;
+      } else if (k >= 0 && q >= r + STEP) {
+        const s = this.close(k % N, x, z, STEP);
+        if (d(s) < r) out.push(s);
+        m = r + STEP;
+        k = -1;
+      }
+    }
+    return out;
   }
   /* metres from the line to the right-hand kerb */
   kerb(i) {
@@ -395,10 +448,13 @@ function buildLineside(world, M) {
     const cx = s.x + rx * o,
       cz = s.z + rz * o,
       c = s.path.S.color;
-    // another line already put a shelter here, on this side of the street
-    s.quiet = stops.some(
+    // another line already put a shelter here, on this side of the street: signs that share a shelter are one stop
+    const host = stops.find(
       (q) => q.quiet === false && Math.cos(q.yaw - d) > 0.5 && Math.hypot(q.cx - cx, q.cz - cz) < 20,
     );
+    s.quiet = !!host;
+    s.group = host ? host.group : [];
+    s.group.push(s);
     s.cx = cx;
     s.cz = cz;
     const bx = (f, y, r, sf, sy, sr, col, m = 'plain') => B.box(m, -r, y, f, sr, sy, sf, col);
@@ -512,11 +568,15 @@ function arrivals(q) {
     out = [];
   for (const v of fleet) {
     if (v.path !== p || v.free || v.driver) continue;
-    if (v.next === q && v.dwell > 1.3 && !v.extra) {
+    const at = v.next === q && !v.extra,
+      gone = p.ahead(q.s, v.s);
+    // open doors at the stop, or beside it for somebody who waved
+    if (v.dwell > 1.3 && (at || Math.min(gone, p.len - gone) < BESIDE + 4)) {
       out.push(0);
       continue;
     }
-    const d = p.ahead(v.s, q.s);
+    let d = p.ahead(v.s, q.s);
+    if (at && v.dwell > 0 && d < 3) d += p.len; // it is leaving: next time round
     let n = 0,
       g = 0;
     for (const s of p.stops) if (p.ahead(v.s, s.s) < d - 2) n++;
@@ -525,12 +585,73 @@ function arrivals(q) {
   }
   return out.sort((a, b) => a - b);
 }
+/* seconds until a vehicle comes by metre `s` of its line. Good for the next half minute: it knows how fast the vehicle
+   is now and when each signal on the way turns green, where arrivals() counts with the usual delay. */
+const _way = [];
+function comingIn(v, s, time) {
+  const p = v.path,
+    d = p.ahead(v.s, s),
+    V = v.S.vmax * 0.92,
+    H = v.S.L / 2;
+  let t = Math.max(0, v.dwell) + (V - Math.min(V, v.v)) ** 2 / (2 * v.S.acc * V);
+  _way.length = 0;
+  for (const q of p.stops) {
+    const e = p.ahead(v.s, q.s);
+    if (e < d - BESIDE && !(v.dwell > 0 && !v.extra && q === v.next)) _way.push([e, null]);
+  }
+  for (const g of p.gates) {
+    const e = p.ahead(v.s, g.s) - H;
+    if (e < d && e > 0) _way.push([e, g]);
+  }
+  _way.sort((a, b) => a[0] - b[0]);
+  for (const [e, g] of _way) {
+    if (!g) t += RATE[p.line][1];
+    else {
+      let w = 0;
+      while (!signalGreen(time + t + e / V + w, g.ns)) w += 0.5;
+      if (w) t += w + 2.5;
+    }
+  }
+  return t + d / V;
+}
 const waitText = (t) =>
   t < 1 ? 'here now' : t < 55 ? `${Math.max(5, Math.round(t / 5) * 5)} s` : `${Math.round(t / 60) || 1} min`;
-const towards = (q) => {
-  const s = q.path.stops;
-  return s[(s.indexOf(q) + 1) % s.length].name;
-};
+/* The stop within `r` metres of x, z with every line that calls there, the soonest first; null if there is none.
+   { name, x, z, yaw, stops, lines: [{ mode, no, name, color, to, waits: [seconds, 0 for open doors], stop }] }
+   Signs that share a shelter are one stop, for the card, the lit board, the guide and the map alike. */
+function departures(x, z, r = 18) {
+  let q = null,
+    m = r;
+  for (const s of stops) {
+    const d = Math.hypot(s.sx - x, s.sz - z);
+    if (d < m) {
+      m = d;
+      q = s;
+    }
+  }
+  return q && callsAt(q);
+}
+function callsAt(q) {
+  const h = q.group[0];
+  return {
+    name: h.name,
+    x: h.sx,
+    z: h.sz,
+    yaw: h.yaw,
+    stops: h.group,
+    lines: h.group
+      .map((s) => ({
+        mode: s.path.line,
+        no: s.path.S.no,
+        name: s.path.name,
+        color: s.path.S.color,
+        to: s.to,
+        waits: arrivals(s),
+        stop: s,
+      }))
+      .sort((a, b) => (a.waits[0] ?? 1e9) - (b.waits[0] ?? 1e9)),
+  };
+}
 
 const fleet = [],
   FLEET = { tram: 1001, trolley: 7000, bus: 5101 }; // fleet numbers start here
@@ -553,6 +674,8 @@ class Vehicle {
     this.door = 0;
     this.doorT = 0;
     this.dwell = 0;
+    this.rest = 0; // seconds it has been standing
+    this.stuck = 0; // of these, because the player is in its way
     this.driver = null;
     this.free = false;
     this.blend = 0;
@@ -699,6 +822,29 @@ class Vehicle {
       s = Math.sin(y);
     return [dx * c - dz * s, dx * s + dz * c];
   }
+  /* open the doors here, between stops */
+  letIn(G) {
+    this.v = 0;
+    this.waved = this.req === 'wave';
+    this.req = null;
+    this.extra = true;
+    this.dwell = 11;
+    this.hold = 9;
+    G.halt?.(this);
+  }
+  /* somebody at metre `s` of the line waves. The wave is kept until the doors are open for them. */
+  wave(s) {
+    this.req = 'wave';
+    this.call = s;
+  }
+  /* metres still to go to whoever waved, less than 0 once they are passed; the wave ends when they leave */
+  toCaller(G) {
+    const p = this.path;
+    this.call = p.close(this.call, G.p.x, G.p.z, 12);
+    if (G.ride || G.gon || G.bike || Math.abs(p.aside(this.call, G.p.x, G.p.z)) > 20) this.req = null;
+    const d = p.ahead(this.s, this.call);
+    return d > p.len / 2 ? d - p.len : d;
+  }
   update(dt, G) {
     const p = this.path,
       H = this.S.L / 2;
@@ -709,7 +855,10 @@ class Vehicle {
       for (let i = 0; i < 26; i += 3)
         ((lim = Math.min(lim, Math.hypot(p.v[((this.s + H * 0.6 + i) | 0) % p.len], brake(i)))),
           (lim = i ? lim : Math.min(lim, p.v[this.s | 0] + 0.5, p.v[((this.s - H * 0.6 + p.len) | 0) % p.len] + 1)));
-      const ds = p.ahead(this.s, this.next.s);
+      const ds = p.ahead(this.s, this.next.s),
+        call = this.req === 'wave' ? this.toCaller(G) : 0,
+        // stands already, close to whoever waved: they are on the road in front, or a car is
+        near = this.rest > 1.5 && call - H < (this.rest > 6 && !this.red ? 30 : 10);
       if (this.dwell > 0) {
         lim = 0;
         if (this.hold > 0 && this.dwell < 2.2 && G.atDoor?.(this)) this.hold -= dt;
@@ -721,33 +870,23 @@ class Vehicle {
             this.last = this.next;
             this.pickNext(6);
           }
-          this.extra = false;
+          this.extra = this.waved = false;
           G.depart?.(this);
         }
-      } else if (this.req && (ds > 14 || this.v < 0.1)) {
-        let d = 0;
-        if (this.req === 'wave') {
-          const [a, b] = this.toLocal(G.p.x, G.p.z);
-          if (G.ride || Math.abs(a) > 18 || b < -9) this.req = null;
-          d = Math.max(0, b - 0.2);
-        } else if (p.gates.some((g) => p.ahead(g.s, this.s + H) < 34 || p.ahead(this.s + H, g.s) < 1)) d = 99;
-        if (this.req) {
-          lim = Math.min(lim, brake(d));
-          if (d < 0.6 && this.v < 0.12) {
-            this.v = 0;
-            this.req = null;
-            this.extra = true;
-            this.dwell = 11;
-            this.hold = 9;
-            G.halt?.(this);
-          }
-        }
+      } else if (this.req === 'wave' && (near || Math.abs(ds - call) > BESIDE)) {
+        lim = Math.min(lim, brake(Math.max(0, call - 0.2)));
+        if (this.v < 0.12 && (call < 0.8 || near)) this.letIn(G);
+      } else if (this.req === 'ask' && (ds > 14 || this.v < 0.1)) {
+        const wait = p.gates.some((g) => p.ahead(g.s, this.s + H) < 34 || p.ahead(this.s + H, g.s) < 1);
+        lim = Math.min(lim, brake(wait ? 99 : 0));
+        if (!wait && this.v < 0.12) this.letIn(G);
       } else if (ds < 60) {
         lim = Math.min(lim, brake(Math.max(0, ds - 0.25)));
         if (ds < 0.5 || ds > p.len - 1.5) {
           this.v = 0;
           this.dwell = 9.5;
           this.hold = 9;
+          this.waved = this.req === 'wave';
           this.req = null;
           const n = this.next,
             off = Math.min(this.pax, (rnd() * 4) | 0),
@@ -759,10 +898,13 @@ class Vehicle {
           G.arrive?.(this, n);
         }
       }
+      this.red = false;
       for (const g of p.gates) {
         const d = p.ahead(this.s + H, g.s);
-        if (d < 45 && !signalGreen(G.time, g.ns) && brake(d) > this.v * 0.75)
+        if (d < 45 && !signalGreen(G.time, g.ns) && brake(d) > this.v * 0.75) {
           lim = Math.min(lim, brake(Math.max(0, d - 0.8)));
+          this.red = true;
+        }
       }
       for (const o of fleet)
         if (o !== this && o.path === p && !o.free) {
@@ -776,10 +918,15 @@ class Vehicle {
           return b - H < 9;
         }
       };
-      if (!G.ride && chk(G.p.x, G.p.z, 0.3) && G.time - (this.bell || 0) > 3) {
-        this.bell = G.time;
-        G.sound?.(this.kind === 'tram' ? 'bell' : 'horn', this);
-      }
+      if (!G.ride && chk(G.p.x, G.p.z, 0.3)) {
+        if (G.time - (this.bell || 0) > 3) {
+          this.bell = G.time;
+          G.sound?.(this.kind === 'tram' ? 'bell' : 'horn', this);
+        }
+        // shut doors and no way on: somebody who stays in front is asked to go, then walked aside
+        this.stuck = this.v < 0.3 && this.dwell <= 0 ? this.stuck + dt : 0;
+        if (this.stuck > 12) G.aside?.(this, dt);
+      } else this.stuck = 0;
       for (const o of fleet) {
         if (o === this || Math.abs(o.x - this.x) + Math.abs(o.z - this.z) > 60) continue;
         if (o.free) chk(o.x, o.z, 2.6);
@@ -795,6 +942,7 @@ class Vehicle {
       if (this.door > 0.02) lim = 0;
       this.v = this.v < lim ? Math.min(lim, this.v + this.S.acc * dt) : Math.max(lim, this.v - 3.2 * dt);
       this.s = (this.s + this.v * dt) % p.len;
+      this.rest = this.v < 0.12 ? this.rest + dt : 0;
     }
     this.door += clamp(this.doorT - this.door, -dt * 1.3, dt * 1.3);
     this.place(dt);
@@ -846,7 +994,7 @@ class Vehicle {
     this.dwell = 0;
     this.doorT = 0;
     this.req = null;
-    this.extra = false;
+    this.extra = this.waved = false;
     if (this.kind === 'bus') {
       this.free = true;
       this.steer = 0;
@@ -885,9 +1033,12 @@ export {
   stops,
   buildPaths,
   buildLineside,
+  BESIDE,
   arrivals,
+  callsAt,
+  comingIn,
+  departures,
   waitText,
-  towards,
   VMat,
   fleet,
   signalGreen,

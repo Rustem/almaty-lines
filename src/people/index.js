@@ -311,7 +311,7 @@ function queue(G) {
 function stand(w, dt, G) {
   const s = w.stop,
     slot = SLOTS[w.slot],
-    bus = fleet.find((v) => v.next === s && v.door > 0.7 && !v.free);
+    bus = fleet.find((v) => v.next === s && v.door > 0.7 && !v.free && !v.extra);
   if (bus && w.mode !== 'board' && w.mode !== 'come' && (s.due || s.people.filter(Boolean).length > s.wait)) {
     s.due = false;
     s.people[w.slot] = null;

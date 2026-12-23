@@ -34,9 +34,12 @@ import {
   stops,
   buildPaths,
   buildLineside,
+  BESIDE,
   arrivals,
+  callsAt,
+  comingIn,
+  departures,
   waitText,
-  towards,
   VMat,
   fleet,
   signalGreen,
@@ -1506,7 +1509,17 @@ const LANDMARKS = placesThen(PLACES);
     const r = G.ride;
     if (r) return r.v === v && r.lx < -0.85;
     const [a, b] = v.toLocal(G.p.x, G.p.z);
+    if (v.waved) return Math.abs(a) < 16 && Math.abs(b) < v.S.L / 2 + 26; // whoever waved is waited for from farther off
     return a < -1 && a > -8 && Math.abs(b) < v.S.L / 2 + 3;
+  };
+  /* nobody blocks a line for ever: who stands before shut doors for long is walked out of the way, to the kerb if they can */
+  G.aside = (v, dt) => {
+    const p = G.p,
+      [a] = v.toLocal(p.x, p.z),
+      k = (a > 0.5 ? 1 : -1) * (v.stuck > 17 ? -1 : 1) * 1.4 * dt;
+    p.x += Math.cos(v.yaw) * k;
+    p.z -= Math.sin(v.yaw) * k;
+    pushOut(p, 0.38);
   };
   G.halt = (v) => {
     G.sound('door', v);
@@ -1514,7 +1527,8 @@ const LANDMARKS = placesThen(PLACES);
   };
   let nearV = null,
     nearB = null,
-    waveV = null;
+    waveV = null, // the vehicle that a tap would stop,
+    waveS = 0; // and the metre of its line where the player stands
   function act(i) {
     if (!G.started) return;
     if (METRO.inside) return METRO.act(i);
@@ -1529,14 +1543,11 @@ const LANDMARKS = placesThen(PLACES);
       return;
     }
     if (i === 0 && nearC && !r) return enterCabin(nearC);
-    if (i === 0 && nearB && !nearV && !r) return mount(nearB);
     if (!r) {
       if (i === 0 && nearV) board(nearV);
       else if (i === 1 && nearV) board(nearV, true);
-      else if (i === 0 && waveV) {
-        waveV.req = 'wave';
-        toast(`${waveV.path.name} is stopping for you`, 'Wait for the doors, then walk in.');
-      }
+      else if (i === 0 && waveV) G.wave();
+      else if (nearB && i === (waveV ? 1 : 0)) mount(nearB);
       return;
     }
     if (i === 0) {
@@ -1642,18 +1653,238 @@ const LANDMARKS = placesThen(PLACES);
     if (G.ride?.v === v) toast('Next stop', v.next.name);
   };
 
+  /* ---------- waving, and finding the door ---------- */
+  const SOON = 15, // seconds before a vehicle comes by that it can be waved down
+    REACH = 13, // metres to the side from where one gets to its doors in time
+    ACROSS = 32, // and from where it is still seen, on the other side of a wide street
+    DOORS = 25; // metres from which open doors are pointed out
+  let here = null; // where the lines pass the player: worked out again when they have moved
+  function linesHere() {
+    const p = G.p;
+    if (here && Math.hypot(here.x - p.x, here.z - p.z) < 0.7) return here;
+    here = { x: p.x, z: p.z, by: new Map() };
+    for (const l of paths) {
+      const by = [];
+      for (const s of l.passes(p.x, p.z, ACROSS)) {
+        const off = l.aside(s, p.x, p.z);
+        if (off > -REACH && off < Math.max(REACH, l.kerb(s) + 3)) by.push({ s, reach: true });
+        else if (openTo(l.p[s])) by.push({ s, reach: false });
+      }
+      if (by.length) here.by.set(l, by);
+    }
+    return here;
+  }
+  /* no building between the player and that place: it is the same street */
+  const _q = {};
+  function openTo([x, z]) {
+    const p = G.p,
+      n = Math.ceil(Math.hypot(x - p.x, z - p.z) / 3);
+    for (let i = 1; i < n; i++) {
+      _q.x = lerp(p.x, x, i / n);
+      _q.z = lerp(p.z, z, i / n);
+      if (city?.pushOut(_q, 0.1)) return false;
+    }
+    return true;
+  }
+  /* what comes by the player next: { v, s, t seconds, how: 'wave', 'stop' (it halts here anyway) or 'across' } */
+  function nextBy() {
+    const at = linesHere().by;
+    let best = null;
+    for (const v of fleet) {
+      const by = at.get(v.path);
+      if (!by || v.free || v.driver || v.req) continue;
+      const L = v.path;
+      for (const { s, reach } of by) {
+        let d = L.ahead(v.s, s);
+        if (d > L.len - 3) d = 0; // just here
+        if (d > 260 || (v.dwell > 0 && d < BESIDE)) continue;
+        const t = d && comingIn(v, s, G.time);
+        if (t > (v === waveV ? 60 : SOON)) continue; // once offered it stays, also when a signal turns red
+        const e = v.dwell > 0 ? 1e9 : L.ahead(v.s, v.next.s),
+          how = !reach ? 'across' : Math.abs(e - d) <= BESIDE ? 'stop' : 'wave';
+        // the one offered stays until it has gone by; one that can be caught goes before one across the street
+        const rank = (v === waveV && how === 'wave' ? 0 : reach ? 100 : 200) + t;
+        if (!best || rank < best.rank) best = { v, s, t, how, rank };
+      }
+    }
+    return best;
+  }
+  G.wave = () => {
+    if (!waveV) return null;
+    const v = waveV;
+    v.wave(waveS);
+    waveV = null;
+    G.sound('ding');
+    hud();
+    return v;
+  };
+  const low = (v) => `${v.S.kind.toLowerCase()} ${v.S.no}`,
+    side = (x, z) => {
+      // which way that is for somebody who looks along G.p.yaw, in words and as an angle, clockwise
+      const a = Math.atan2(x - G.p.x, z - G.p.z) - G.p.yaw,
+        c = Math.cos(a),
+        r = -Math.sin(a);
+      return [c > 0.7 ? 'straight ahead' : c < -0.7 ? 'behind you' : r > 0 ? 'to your right' : 'to your left', -a];
+    };
+  /* yellow arrows on the ground in front of open doors */
+  const mats = (() => {
+    const g = new THREE.BufferGeometry(),
+      p = [];
+    for (const x of [-0.62, 0]) {
+      // a chevron that points along x, into the door
+      const q = [[0, -0.6], [0.24, -0.6], [0.6, 0], [0.36, 0], [0.24, 0.6], [0, 0.6]]; // prettier-ignore
+      for (const [a, b, c] of [
+        [0, 3, 1],
+        [3, 2, 1],
+        [3, 5, 4],
+        [3, 4, 2],
+      ])
+        // prettier-ignore
+        for (const i of [a, b, c]) p.push(x + q[i][0], 0, q[i][1]);
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    const m = new THREE.InstancedMesh(
+      g,
+      new THREE.MeshBasicMaterial({
+        color: 0xffc62e,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -8,
+        side: THREE.DoubleSide,
+      }),
+      4,
+    );
+    m.name = 'mats';
+    m.count = 0;
+    m.frustumCulled = false;
+    world.add(m);
+    return m;
+  })();
+  let matted = null;
+  function layMats(v) {
+    mats.visible = !!v;
+    if (v === matted) return;
+    matted = v;
+    mats.count = 0;
+    if (!v) return;
+    for (const z of v.g.userData.doorZ.slice(0, 4)) {
+      const q = v.local(-v.S.hw - 0.95, z);
+      X4.compose(
+        P3.set(q.x, H(q.x, q.z) + groundAt(q.x, q.z) + 0.04, q.z),
+        QQ.setFromAxisAngle(UP, v.yawAt(z)),
+        S3.setScalar(1),
+      );
+      mats.setMatrixAt(mats.count++, X4);
+    }
+    mats.instanceMatrix.needsUpdate = true;
+  }
+  /* the nearest vehicle that stands with open doors, and the door to walk to */
+  function openDoors() {
+    let best = null,
+      m = DOORS;
+    for (const v of fleet) {
+      if (!v.doorT || v.door < 0.3 || v.driver || Math.hypot(v.x - G.p.x, v.z - G.p.z) > DOORS + 16) continue;
+      for (const z of v.g.userData.doorZ) {
+        const q = v.local(-v.S.hw - 0.5, z),
+          d = Math.hypot(q.x - G.p.x, q.z - G.p.z);
+        if (d < m) {
+          m = d;
+          best = { v, d, x: q.x, z: q.z };
+        }
+      }
+    }
+    return best;
+  }
+  /* The dark card above the buttons: what is coming, what it does, where the doors are. Returns whether it shows. */
+  function guideOn(c) {
+    let a = '',
+      b = '',
+      turned = null;
+    const called = fleet.find((v) => v.req === 'wave'),
+      open = openDoors(),
+      stuck = fleet.find((v) => v.stuck > 4),
+      secs = (t) => (t < 1.5 ? 'here' : `${Math.round(t)} s`);
+    layMats(open?.v);
+    if (stuck) {
+      a = `You stand in the way of ${low(stuck)}`;
+      b = 'Step onto the pavement';
+    } else if (nearV) {
+      a = 'Doors open';
+      b = 'Walk in at the yellow arrows';
+    } else if (open) {
+      const [off] = open.v.toLocal(G.p.x, G.p.z),
+        [way, turn] = side(open.x, open.z);
+      a = `Doors open: ${low(open.v)}`;
+      b = `${Math.round(open.d)} m ${off > open.v.S.hw ? 'round the other side of it' : way}`;
+      turned = turn;
+    } else if (called) {
+      a = `${called.S.kind} ${called.S.no} stops for you`;
+      const t = comingIn(called, called.call, G.time);
+      b = `${t < 40 ? secs(t) + ' · ' : ''}${on('road', G.p.x, G.p.z) ? 'step onto the pavement' : 'wait here'}`;
+    } else if (c && c.how !== 'wave') {
+      a = `${c.v.S.kind} ${c.v.S.no} · ${secs(c.t)}`;
+      b = c.how === 'stop' ? 'It stops here, no need to wave' : 'It runs on the other side of the street';
+    }
+    show('tip', !!a);
+    if (!a) return;
+    txt('tipa', a);
+    txt('tipb', b);
+    show('tipi', turned !== null);
+    if (turned !== null) $('tipi').style.transform = `rotate(${Math.round((turned * 180) / Math.PI / 5) * 5}deg)`;
+  }
+
+  /* ---------- the first minute ---------- */
+  let told = null; // the message that sends the player to a stop, until it has been shown
+  function firstStop() {
+    let q = null,
+      m = 450;
+    for (const s of stops) {
+      const d = Math.hypot(s.sx - G.p.x, s.sz - G.p.z);
+      if (d < m) {
+        m = d;
+        q = s;
+      }
+    }
+    if (!q) return;
+    const names = q.group.map((s, i) => (i ? low(s.path) : s.path.name)),
+      street = streetName(q.x, q.z)?.en;
+    toast(
+      `Stop ${Math.round(m)} m ${side(q.sx, q.sz)[0]}`,
+      `${names.join(' and ')} ${names.length > 1 ? 'stop' : 'stops'} there${street ? `, on ${street}` : ''}.`,
+      9000,
+    );
+  }
+  function firstMinute() {
+    const walking = !G.ride && !G.gon && !G.bike && !G.p.top;
+    if (told !== null && G.time > told) {
+      told = null;
+      if (walking) firstStop();
+    } else if (told === null && !G.taught.wave && walking && G.time > quietAt && (waveV || G.time > G.began + 40)) {
+      G.taught.wave = 1;
+      toast(
+        waveV ? `Wave, and ${low(waveV)} stops for you` : 'Wave, and it stops for you',
+        `Any tram, trolleybus or bus, anywhere on its line. ${touch ? 'Tap the red button' : 'Press E'} when it comes.`,
+        8000,
+      );
+      save();
+    }
+  }
+
   /* ---------- messages, save ---------- */
-  let tT;
-  function toast(a, b) {
+  let tT,
+    quietAt = 0; // game time from which no message is up any more
+  function toast(a, b, ms = 4200) {
     $('tA').textContent = a;
     $('tB').textContent = b || '';
     $('toast').classList.add('on');
     clearTimeout(tT);
-    tT = setTimeout(() => $('toast').classList.remove('on'), 4200);
+    tT = setTimeout(() => $('toast').classList.remove('on'), ms);
+    quietAt = G.time + ms / 1000;
   }
   const state = () => ({
     stamps: G.stamps,
     rides: G.rides,
+    taught: G.taught,
     fares: G.fares,
     tod: G.tod,
     winter: G.winter,
@@ -1668,9 +1899,13 @@ const LANDMARKS = placesThen(PLACES);
     } catch (e) {}
     count();
   }
+  const LINED = ['tram', 'trolley', 'bus'];
+  G.taught = {}; // lessons given once: wave
   function load(d) {
     if (!d) return;
     Object.assign(G, { stamps: d.stamps || {}, rides: d.rides || {}, fares: d.fares | 0 });
+    // who has been on board before needs no lesson in waving
+    G.taught = d.taught || (LINED.some((k) => G.rides[k]) ? { wave: 1 } : {});
     if (d.tod >= 0) G.tod = d.tod;
     G.winter = !!d.winter;
     G.rain = !!d.rain && !d.winter;
@@ -1939,8 +2174,20 @@ const LANDMARKS = placesThen(PLACES);
       const e = $(id);
       if (e.textContent !== t) e.textContent = t;
     };
+  const twoLines = (id, a, b) => {
+    const e = $(id),
+      t = a + (b ? '\n' + b : '');
+    if (e.dataset.t === t && e.textContent) return;
+    e.dataset.t = t;
+    e.textContent = a;
+    if (!b) return;
+    const s = document.createElement('small');
+    s.textContent = b;
+    e.append(s);
+  };
   function hud() {
     if (METRO.inside) {
+      show('tip', false);
       METRO.hud({ show, txt, timetable });
       return mini();
     }
@@ -1969,26 +2216,27 @@ const LANDMARKS = placesThen(PLACES);
       }
     }
     nearB = r || G.gon || G.bike || nearC ? null : reachBike(G);
-    waveV = null;
-    if (!r && !nearV && !nearB && !G.gon && !G.bike && !p.top && !nearC) {
-      let m = 48;
-      for (const v of fleet) {
-        if (v.dwell > 0 || v.free || v.req) continue;
-        const [a, b] = v.toLocal(p.x, p.z);
-        if (Math.abs(a) < 13 && b > 9 && b < m) {
-          m = b;
-          waveV = v;
-        }
-      }
+    const walks = !r && !G.gon && !G.bike && !p.top && !nearC,
+      next = walks && !nearV && !fleet.some((v) => v.req === 'wave') ? nextBy() : null;
+    waveV = next?.how === 'wave' ? next.v : null;
+    waveS = next?.s;
+    if (walks) guideOn(next);
+    else {
+      show('tip', false);
+      layMats(null);
     }
     let a0 = '',
-      a1 = '';
+      a1 = '',
+      a0b = ''; // a second, smaller line on the button
     if (r) {
       a0 = r.v.door > 0.5 ? 'Step off' : r.drive ? '' : r.v.req ? 'Stopping…' : 'Stop here';
       a1 = r.drive ? 'Leave cab' : 'Drive';
-    } else if (waveV) a0 = `Wave down ${waveV.S.kind.toLowerCase()} ${waveV.S.no}`;
-    else if (nearV) {
-      a0 = `Board ${nearV.S.kind.toLowerCase()} ${nearV.S.no}`;
+    } else if (waveV) {
+      a0 = `Wave down ${low(waveV)} · ${next.t < 1.5 ? 'now' : Math.round(next.t) + ' s'}`;
+      a0b = `it stops anywhere · to ${waveV.path.bound(waveS)}`;
+      if (nearB) a1 = offer(nearB);
+    } else if (nearV) {
+      a0 = `Board ${low(nearV)}`;
       a1 = 'Drive it';
     } else if (nearB) a0 = offer(nearB);
     if (G.bike) {
@@ -2000,7 +2248,7 @@ const LANDMARKS = placesThen(PLACES);
       a0 = `Board ${KT.name}`;
       a1 = '';
     }
-    txt('a0', a0);
+    twoLines('a0', a0, a0b);
     txt('a1', a1);
     show('a0', !!a0);
     show('a1', !!a1);
@@ -2048,16 +2296,7 @@ const LANDMARKS = placesThen(PLACES);
         : `${up ? 'Kok-Tobe' : 'Lenina'} in ${Math.round((left / KT.speed + 12) / 5) * 5} s · ${Math.round(cam.position.y - H(...KT.A))} m up`;
     } else if (G.bike) board = Math.round(Math.abs(G.bike.v) * 3.6) + ' km/h';
     else {
-      let m = 18,
-        q;
-      for (const s of p.top ? [] : stops) {
-        const d = Math.hypot(s.sx - p.x, s.sz - p.z);
-        if (d < m) {
-          m = d;
-          q = s;
-        }
-      }
-      timetable(q);
+      timetable(p.top ? null : departures(p.x, p.z));
     }
     if (r || G.gon || G.bike) timetable(null);
     txt('board', board);
@@ -2074,6 +2313,7 @@ const LANDMARKS = placesThen(PLACES);
           save();
           break;
         }
+    if (G.started) firstMinute();
     mini();
   }
 
@@ -2328,31 +2568,48 @@ const LANDMARKS = placesThen(PLACES);
 
   /* ---------- timetable at the stops ---------- */
   let ttKey = '';
-  function timetable(q) {
-    show('tt', !!q);
-    if (!q) {
+  const ttRows = [];
+  function timetable(d) {
+    show('tt', !!d);
+    if (!d) {
       ttKey = '';
       return;
     }
-    const a = arrivals(q),
-      L = q.path.S,
-      key = q.name + q.yaw;
+    const key = d.name + d.yaw + d.lines.map((l) => l.no).join();
     if (key !== ttKey) {
       ttKey = key;
-      $('ttn').textContent = L.no;
-      $('ttn').style.background = L.color;
-      txt('tts', q.name);
-      txt('ttd', 'towards ' + towards(q));
+      txt('tts', d.name);
+      while (ttRows.length < d.lines.length) {
+        const p = document.createElement('p'),
+          e = ['b', 'span', 'small', 'strong'].map((n) => document.createElement(n));
+        e[1].className = 'to';
+        const to = document.createElement('span');
+        e[1].append(to, e[2]);
+        p.append(e[0], e[1], e[3]);
+        $('ttl').append(p);
+        ttRows.push({ p, no: e[0], to, then: e[2], wait: e[3] });
+      }
+      ttRows.forEach((r, i) => {
+        const l = d.lines[i];
+        r.p.hidden = !l;
+        if (!l) return;
+        r.no.textContent = l.no;
+        r.no.style.background = l.color;
+        r.to.textContent = `to ${l.to}`;
+      });
     }
-    ['Next', 'Then', 'Later'].forEach((n, i) => {
-      show('tr' + i, a[i] !== undefined);
-      if (a[i] !== undefined) txt('tw' + i, waitText(a[i]));
+    d.lines.forEach((l, i) => {
+      const r = ttRows[i],
+        [a, b] = l.waits.map(waitText),
+        then = b ? `then ${b}` : '';
+      if (r.wait.textContent !== (a || '')) r.wait.textContent = a || '';
+      if (r.then.textContent !== then) r.then.textContent = then;
     });
-    const every = a.length > 1 ? (a[a.length - 1] - a[0]) / (a.length - 1) : 0;
-    txt('tte', every ? `${L.kind} about every ${Math.max(1, Math.round(every / 60))} min` : '');
   }
   /* the lit board hanging in the shelter shows the same times */
-  const ledGeo = new THREE.PlaneGeometry(1.9, 0.62);
+  const ledGeo = new THREE.PlaneGeometry(2.5, 0.68),
+    LW = 512, // pixels of a board
+    LH = 140;
   function ledBoards() {
     const x = cam.position.x,
       z = cam.position.z;
@@ -2361,7 +2618,7 @@ const LANDMARKS = placesThen(PLACES);
       s.led.visible = near;
       if (!near) continue;
       if (!s.ledC) {
-        s.ledT = canvasTex(384, 128, () => {}, false);
+        s.ledT = canvasTex(LW, LH, () => {}, false);
         s.ledC = s.ledT.image.getContext('2d');
         const m = new THREE.MeshBasicMaterial({ map: s.ledT });
         for (const f of [0, 1]) {
@@ -2371,26 +2628,33 @@ const LANDMARKS = placesThen(PLACES);
           s.led.add(p);
         }
       }
-      const a = arrivals(s).slice(0, 3),
-        t = a.map(waitText).join('|');
+      // a row for every line; where only one calls, its next two
+      const rows = callsAt(s).lines.map((l) => [l, l.waits[0]]);
+      if (rows.length === 1) rows.push([rows[0][0], rows[0][0].waits[1]]);
+      const t = rows.map(([l, w]) => l.no + l.mode + waitText(w ?? 0)).join('|');
       if (t === s.ledV) continue;
       s.ledV = t;
       const g = s.ledC,
-        L = s.path.S;
+        h = (LH - 12) / rows.length,
+        f = Math.min(44, h * 0.68);
       g.fillStyle = '#14110c';
-      g.fillRect(0, 0, 384, 128);
+      g.fillRect(0, 0, LW, LH);
       g.fillStyle = '#3a3226';
-      g.fillRect(0, 0, 384, 5);
-      g.fillRect(0, 123, 384, 5);
-      g.fillStyle = '#ffb52e';
+      g.fillRect(0, 0, LW, 5);
+      g.fillRect(0, LH - 5, LW, 5);
       g.textBaseline = 'middle';
-      g.font = '700 60px "Golos Text",Arial';
-      g.textAlign = 'left';
-      g.fillText({ tram: 'T', trolley: 'Ш', bus: 'A' }[s.path.line] + L.no, 18, 66);
-      a.slice(0, 2).forEach((v, i) => {
-        g.font = `700 ${i ? 32 : 46}px "Golos Text",Arial`;
+      rows.forEach(([l, w], i) => {
+        if (w === undefined) return;
+        const y = 7 + h * (i + 0.5);
+        g.fillStyle = '#ffb52e';
+        g.font = `700 ${f}px "Golos Text",Arial`;
+        g.textAlign = 'left';
+        g.fillText({ tram: 'T', trolley: 'Ш', bus: 'A' }[l.mode] + l.no, 14, y, 84);
         g.textAlign = 'right';
-        g.fillText(waitText(v), 368, i ? 98 : 44);
+        g.fillText(waitText(w), LW - 12, y, 160);
+        g.textAlign = 'left';
+        g.font = `600 ${f * 0.72}px "Golos Text",Arial`;
+        g.fillText(l.to, 106, y, LW - 106 - 178);
       });
       s.ledT.needsUpdate = true;
     }
@@ -2603,12 +2867,9 @@ const LANDMARKS = placesThen(PLACES);
     $('title').classList.add('off');
     setTimeout(() => ($('title').hidden = true), 700);
     $('hud').hidden = false;
+    G.began = G.time;
+    told = G.time + 4.4; // after the name of the year, or of the place
     if (YEAR < ERAS[0].year) toast(`Almaty, ${ERA.label}`, ERA.t);
-    else
-      toast(
-        'KBTU · Old Square',
-        'Trams run along Kunaev Street, ten minutes east. Trolleybus 5 passes one block west, on Abylai Khan.',
-      );
     hud();
   }
   G.start = start;
@@ -3077,6 +3338,7 @@ const LANDMARKS = placesThen(PLACES);
       parade,
       updatePeds,
       arrivals,
+      departures,
       updateCars,
       nearestRoad,
       riders,
