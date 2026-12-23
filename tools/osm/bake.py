@@ -16,7 +16,7 @@ c/<i>_<j>.json  one 256 m chunk. Coordinates are whole decimetres from the chunk
                 zebra: [x,z, x,z, traffic direction x,z x100]; marks: [0 solid, 1 broken, 2 double, 3 stop line, x,z ...]
                 fence: [0 fence, 1 wall, 2 hedge, x,z ...]; bench: [x, z, yaw x100]; bin: [x, z]
                 buildings: id, p outline, o courtyards, h height of the walls, b height of the bottom, l floors, e floors are
-                estimated, n name; and, from styles.py: s type, c wall colour, d roof colour, f walls (by first corner)
+                estimated; no names, many are of companies; and, from styles.py: s type, c wall colour, d roof colour, f walls (by first corner)
                 that face a street, m that street is a major one, u what it is used for, if known (1 flats, 2 house, 3 office,
                 4 shop, 5 hotel, 6 public, 7 other; +10: estimated from what is inside), w businesses [wall, distance along it, kind],
                 r pitched roof {p: [x, z, height ...], the outline's corners first, t: triangles, g: a gable wall,
@@ -430,7 +430,6 @@ def chunk(ij):
             taken = lambda p: any(layers[n].intersects(p) for n in ('road', 'aryk', 'water', 'river')) or len(solid.query(p, predicate='dwithin', distance=.2))
             o['k'] = [v for q in styles.posts(r['g'], taken) for v in dm(*q)]
         if r['est']: o['e'] = 1
-        if r['t'].get('name'): o['n'] = r['t'].get('name:en') or r['t'].get('name:ru') or r['t']['name']
         out['buildings'].append(o)
     s = json.dumps(out, separators=(',', ':'), ensure_ascii=False)
     (OUT / 'c' / f'{i}_{j}.json').write_text(s)
