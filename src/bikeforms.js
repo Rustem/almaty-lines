@@ -304,7 +304,18 @@ function body(m, kind, fine) {
           m.sheet([Q(t(i), -0.06), Q(t(i), 0.06), Q(t(i + 1), 0.06), Q(t(i + 1), -0.06)], '#18264f');
         }
       }
-    m.box(0, 0.5, -0.92, 0.06, 0.06, 0.03, 'tail');
+    // the light lies on the guard's edge, half way down behind
+    const a = 0.8;
+    m.box(
+      0,
+      WR + Math.cos(a) * 0.38 - 0.03,
+      -WB - Math.sin(a) * 0.38 - 0.03,
+      0.06,
+      0.06,
+      0.045,
+      'tail',
+      1 / Math.tan(a),
+    );
   } else {
     const head = [0, 0.84, 0.36],
       low = [0, 0.74, 0.39],
@@ -317,7 +328,7 @@ function body(m, kind, fine) {
       m.tube([x * 0.5, 0.29, -0.06], [x, WR, -WB], 0.01, 0.01, s - 1, 'frame');
       m.tube([x * 0.3, 0.72, -0.18], [x, WR, -WB], 0.009, 0.009, s - 1, 'frame');
     }
-    m.box(0, 0.62, -0.31, 0.03, 0.035, 0.02, 'tail');
+    m.box(0, 0.62, -0.272, 0.05, 0.035, 0.025, 'tail', 0.93); // on the seat stays
   }
   m.tube([0, 0.7, -0.18], [0, 0.89, -0.24], 0.013, 0.013, s, '#b9bec1');
   // saddle: wide behind, narrow nose
@@ -372,7 +383,7 @@ function front(m, kind, fine) {
     m.box(0, 1.0, 0.36, 0.05, 0.045, 0.03, 'lamp');
     m.box(0, 1.13, 0.29, 0.085, 0.022, 0.09, '#1c2023');
     m.box(0, 1.152, 0.285, 0.06, 0.002, 0.055, '#3f5f66');
-    m.tube([-0.16, 1.13, 0.305], [0.16, 1.13, 0.305], 0.014, 0.014, s, '#2b3033');
+    m.tube([0.065 - gx, gy, 0.305], [gx - 0.065, gy, 0.305], 0.014, 0.014, s, '#2b3033');
   } else {
     m.wheel(WR, WB, WR, fine, '#c3c8ca');
     for (const x of [-0.05, 0.05])
@@ -430,7 +441,7 @@ function front(m, kind, fine) {
       );
       for (const x of [-1, 1]) m.tube([x * 0.13, 1.09, 0.31], [x * 0.2, gy, gz + 0.045], 0.014, 0.014, s, SILVER);
     } else {
-      m.tube([-0.2, 1.03, 0.375], [0.2, 1.03, 0.375], 0.014, 0.014, s, '#2a2d30');
+      m.tube([0.065 - gx, gy, 0.375], [gx - 0.065, gy, 0.375], 0.014, 0.014, s, '#2a2d30');
       m.tube([0, 0.97, 0.325], [0, 1.03, 0.375], 0.02, 0.02, s, '#2a2d30');
       m.box(0, 0.94, 0.4, 0.045, 0.045, 0.04, 'lamp');
     }

@@ -355,6 +355,8 @@ export function take(o, G) {
     hf: KERB,
     ring: -9,
     yaw: look,
+    swing: look, // still to turn, from how you stood to straight ahead
+    swung: 0,
     pitch: -0.2,
     ease: 0.7,
     eye: [p.x, H(p.x, p.z) + p.y + 1.68, p.z],
@@ -528,7 +530,13 @@ export function ride(dt, G, cam, free) {
   a.needsUpdate = true;
 
   /* eyes: they lean with it, but less */
-  if (free) b.yaw *= Math.exp(-dt * 2.2 * Math.min(1, s / 1.5));
+  if (b.swung < 1) {
+    // just taken: the view comes round to the handlebar by itself, even standing still or with a finger on the screen
+    const e = (t) => t * t * (3 - 2 * t),
+      was = e(b.swung);
+    b.swung = Math.min(1, b.swung + dt / 0.9);
+    b.yaw -= b.swing * (e(b.swung) - was);
+  } else if (free) b.yaw *= Math.exp(-dt * 2.2 * Math.min(1, s / 1.5));
   b.ease = Math.max(0, b.ease - dt);
   const [ey, ez] = K.eye,
     sway = Math.sin(b.ph) * 0.012 * (gas && b.kind !== 'scooter' ? 1 : 0),

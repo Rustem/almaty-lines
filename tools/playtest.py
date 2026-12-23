@@ -107,7 +107,7 @@ BIKES = """window.all = () => [...standing.values()].flat(); window.up = () => {
     G.go({sx: o.x - Math.sin(o.yaw) * 1.4, sz: o.z - Math.cos(o.yaw) * 1.4, yaw: o.yaw}); await G.settle(); adv(6); const label = up(); key('KeyE', 1); key('KeyE', 0); adv(6); return [label, G.bike && G.bike.kind]; };
   // a straight, empty piece of street for measuring: put the rider at its start
   window.track = async (len) => { const e = net.edges.filter(e => e.len > len + 60 && e.k > 2 && e.p.length <= 6).sort((a, b) => Math.hypot(a.p[0], a.p[1]) - Math.hypot(b.p[0], b.p[1]))[0], l = Math.hypot(e.p[2] - e.p[0], e.p[3] - e.p[1]);
-    const dx = (e.p[2] - e.p[0]) / l, dz = (e.p[3] - e.p[1]) / l; Object.assign(G.p, {x: e.p[0] + dx * 20, z: e.p[1] + dz * 20}); await G.settle(); Object.assign(G.bike, {head: Math.atan2(dx, dz), v: 0, steer: 0, yaw: 0}); return e; }; 0"""
+    const dx = (e.p[2] - e.p[0]) / l, dz = (e.p[3] - e.p[1]) / l; Object.assign(G.p, {x: e.p[0] + dx * 20, z: e.p[1] + dz * 20}); await G.settle(); Object.assign(G.bike, {head: Math.atan2(dx, dz), v: 0, steer: 0, yaw: 0, swung: 1}); return e; }; 0"""
 
 
 def bikes(page):
@@ -116,6 +116,8 @@ def bikes(page):
     for kind, label in (('city', 'Take the city bicycle'), ('scooter', 'Take the scooter'), ('own', 'Borrow the bicycle')):
         r = page.evaluate("async k => { const n = all().length, r = await fetchBike(k); return [...r, n - all().length]; }", kind)
         check(r == [label, kind, 1], f'{kind}: walk up, press E, ride it', r)
+        r = page.evaluate("() => { const b = G.bike, from = b.swing; adv(18); return [b.yaw, b.v, from]; }")   # 1.2 s after taking it, no gas
+        check(abs(r[0]) < .05 and r[1] == 0, f'{kind}: the view has come round to the handlebar before setting off', f"{r[0]:.2f} rad off")
         r = page.evaluate("""async () => { await track(120); const b = G.bike, p = G.p; cars.forEach(c => { c.x = c.z = 1e6; c.on = null; c.still = 0; });
           const go = (key_, n) => { let far = 0, x = p.x, z = p.z, top = 0; for (let i = 0; i < n; i++) { cars.forEach(c => c.on = null); G.step(.04); top = Math.max(top, b.v); } return [Math.hypot(p.x - x, p.z - z), top]; };
           key('KeyW', 1); const [far, top] = go(0, 250), eye = G.cam.position.y - H(p.x, p.z), h0 = b.head; key('KeyD', 1); go(0, 25); const lean = b.lean, turned = h0 - b.head; key('KeyD', 0); key('KeyW', 0);
