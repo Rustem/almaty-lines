@@ -1,6 +1,6 @@
 /* Almaty Lines - builds the figure of one person: body, face, hair, clothes and what they carry.
    Lengths are parts of the height h, on the head parts of its height hh. */
-import { JOINT, Shape, mix, rgb, shade, skinZ } from './shape.js';
+import { JOINT, Shape, cross, mix, rgb, shade, skinZ } from './shape.js';
 
 const { torso: TORSO, head: HEAD, skirt: SKIRT, ground: GROUND } = JOINT;
 const deg = Math.PI / 180;
@@ -22,6 +22,10 @@ export function frame(p) {
     neckY: h - hh * 0.98,
   };
 }
+
+/* the push bar of a pram, at the height of its walker's elbows: metres up and ahead of the feet. The hands close on it at
+   `hand` below the elbow; pose.js bends the arms so that they get there */
+export const pushBar = (F) => ({ y: 0.605 * F.h, z: 0.232 * F.h, hand: 0.192 * F.h });
 
 /* ---------- head: [height, half width, front, back] from under the chin to the crown ---------- */
 const SKULL = [
@@ -277,6 +281,8 @@ export function build(p, season, fine) {
     pad = puff ? 0.02 : kind === 'coat' ? 0.012 : kind === 'parka' ? 0.016 : kind === 'open' ? 0.008 : 0.003,
     hem = kind === 'dress' ? 0.06 : wear.tuck ? 0.32 : long ? 0 : puff ? -0.08 : kind === 'shirt' ? -0.13 : -0.1,
     body = [],
+    trunk = [], // where the triangles of the upper clothes are, and those of the sleeves
+    sleeves = [],
     /* chest and sleeve cross at the shoulder; there both take their light from one common curve, so that they read as
        one piece of cloth without a groove */
     yoke = (from) => {
@@ -324,13 +330,15 @@ export function build(p, season, fine) {
           body.push(hung(r.y, (pad + (r.t < 0.5 ? loose : 0)) * h));
       body.push(ringAt(y1, (pad * 0.5 + 0.002) * h));
     }
-    const from = S.p.length;
+    const from = S.p.length,
+      first = S.i.length;
     S.on(TORSO).tube(body.map(bend), side, {
       color: over,
       lid: hangs ? '' : 'b',
       tint: (a, r, c) => shade(c, (r.dark || 1) * (0.93 + 0.07 * Math.min(1, Math.max(0, (r.t || 0) + 0.2)))),
     });
     yoke(from);
+    trunk.push([first, S.i.length]);
     // the open hem, seen from below
     if (hangs && fine)
       S.tube([{ ...body[0], y: y0 + 0.02 * h, x: body[0].x * 0.8, z: body[0].z * 0.8 }, body[0]].map(bend), side, {
@@ -338,19 +346,56 @@ export function build(p, season, fine) {
       });
     if (long) drape(long, over, kind === 'coat' ? 1.16 : 1.08, pad * h);
   }
-  const strip = (x, half, y0, y1, c, lift = 0.0025, back = false, tilt = 0) => {
-    const n = fine ? 6 : 2;
-    for (let i = 0; i < n; i++) {
-      const ya = y0 + ((y1 - y0) * i) / n,
-        yb = y0 + ((y1 - y0) * (i + 1)) / n,
-        q = (u, y) => {
-          const X = x + tilt * ((y - y0) / (y1 - y0)) + u * half;
-          return [X, y, skinZ(body, X, y, 2.3, back) + (back ? -1 : 1) * lift * h];
+  const hang = (y) => [TORSO, Math.max(0, Math.min(1, ((y - hipY) / T - 0.05) / 0.5)), 0, 0],
+    /* a flat band up the front, a little off the cloth. It has a row at every ring of the clothes and lies on the same flat
+       faces, so the cloth cannot come through it, however the body bends */
+    strip = (x, half, y0, y1, c, lift = 0.0025) => {
+      const n = fine ? 6 : 2,
+        ys = puff
+          ? Array.from({ length: n - 1 }, (_, i) => y0 + ((y1 - y0) * (i + 1)) / n)
+          : body.map((r) => r.y).filter((y) => y > y0 + 0.004 * h && y < y1 - 0.004 * h),
+        across = half > 0.02 * h ? [-1, 0, 1] : [-1, 1];
+      S.sheet(
+        [y0, ...ys, y1].map((y) =>
+          across.map((u) => [x + u * half, y, skinZ(body, x + u * half, y, 2.3, false, side) + lift * h]),
+        ),
+        c,
+        hang,
+      );
+    },
+    /* a strap laid over the clothes: a path of { o, d } looks from o in direction d for the outermost cloth, { p, d } is a
+       point as it is; e: 1 only when fine */
+    strap = (path, half, c) => {
+      const list = path.filter((q) => fine || !q.e),
+        lift = (fine ? 0.0075 : 0.01) * h,
+        put = (q, off, up) => {
+          const o = (q.p || q.o).map((v, i) => v + off[i]),
+            t = (q.p ? 0 : S.reach(o, q.d, q.over ? [...trunk, ...sleeves] : trunk)) + up;
+          return o.map((v, i) => v + q.d[i] * t);
         },
-        w = (y) => [TORSO, Math.max(0, Math.min(1, ((y - hipY) / T - 0.05) / 0.5)), 0, 0];
-      S.flat([q(-1, ya), q(1, ya), q(1, yb), q(-1, yb)], c, [0, 0, back ? -1 : 1], [w(ya), w(ya), w(yb), w(yb)]);
-    }
-  };
+        mid = list.map((q) => put(q, [0, 0, 0], lift));
+      S.sheet(
+        list.map((q, i) => {
+          const a = mid[Math.max(0, i - 1)],
+            b = mid[Math.min(mid.length - 1, i + 1)],
+            w = cross(b.map((v, k) => v - a[k]), q.d), // prettier-ignore
+            l = Math.hypot(...w) || 1,
+            to = (k) => w.map((v) => (v / l) * half * k);
+          return fine ? [put(q, to(-1), lift * 0.45), mid[i], put(q, to(1), lift * 0.45)] : [put(q, to(-1), lift), put(q, to(1), lift)]; // prettier-ignore
+        }),
+        c,
+        hang,
+      );
+    },
+    ahead = (x, t, z = 1, e = 0) => ({ o: [x * h, at(t), 0], d: [0, 0, z], e }),
+    about = (a, t, e = 0) => ({ o: [0, at(t), 0], d: [Math.sin(a * deg), 0, Math.cos(a * deg)], e }),
+    // over the shoulder at x: 0 is level to the front, 180 level to the back
+    above = (x, a, e = 0) => ({
+      o: [x * h, at(0.88), 0],
+      d: [0, Math.sin(a * deg), Math.cos(a * deg)],
+      over: true,
+      e,
+    });
   if (kind === 'open') strip(0, 0.034 * h, at(hem) + 0.004, at(1.03), top, 0.003);
   if (fine) {
     if (kind === 'shirt') {
@@ -434,7 +479,8 @@ export function build(p, season, fine) {
       over1(90, shX * 0.54, 0.0225 + lift, 1.05, 1.25, 0),
       over1(90, shX * 0.3, 0.02 + lift, 0.95, 1.05, 0, { e: 1 }),
     );
-    const from = S.p.length;
+    const from = S.p.length,
+      first = S.i.length;
     S.tube(sl, limb, {
       color: over,
       lid: 'b',
@@ -446,8 +492,32 @@ export function build(p, season, fine) {
       },
     });
     yoke(from);
+    sleeves.push([first, S.i.length]);
     const hc = glove ? rgb(wear.gloves) : skin,
       g = glove ? 0.002 : 0;
+    if (p.pram) {
+      // a fist round the push bar: the back of the hand, the knuckles and the fingers under the bar
+      const y = elY - pushBar(F).hand;
+      S.on(J, 1, 1, 0).tube(
+        [
+          r(y - 0.0175 * h, 0.017 + g, 0.008 + g, 1, 1, { cz: 0.001 * h, dome: 0.003 * h }),
+          r(y - 0.011 * h, 0.0215 + g, 0.0155 + g, 1, 1),
+          r(y + 0.01 * h, 0.022 + g, 0.0165 + g, 1, 1, { cz: 0.001 * h }),
+          r(y + 0.026 * h, 0.017 + g, 0.0125 + g, 1, 1, { cz: 0.002 * h, e: 1 }),
+          r(wrist + 0.006 * h, 0.0115 + g, 0.0125 + g, 1, 1),
+        ],
+        fine ? 9 : 4,
+        { color: hc, lid: 'b', pow: 2.6 },
+      );
+      if (fine)
+        for (let i = 0; i < 3; i++) {
+          // the gaps between the fingers
+          const x = cx + s * (shY - y) * 0.02 + (i - 1) * 0.0095 * h,
+            q = (u, v, z) => [x + u * 0.0007 * h, y + v * h, z * h];
+          S.flat([q(-1, 0.008, 0.0182 + g), q(1, 0.008, 0.0182 + g), q(1, -0.0115, 0.0162 + g), q(-1, -0.0115, 0.0162 + g)], shade(hc, 0.72), [0, 0, 1]); // prettier-ignore
+        }
+      continue;
+    }
     S.on(J, 1, 1, 0).tube(
       [
         r(wrist - 0.098 * h, 0.0055 + g, 0.009 + g, 1, 1, { cz: 0.004 * h, dome: 0.004 * h }),
@@ -798,8 +868,30 @@ export function build(p, season, fine) {
       { color: bag, lid: 'bt', pow: 4 },
     );
     if (fine) S.box(0, at(0.36), d - 0.084 * h * k, 0.12 * h * k, 0.1 * h, 0.022 * h, shade(bag, 0.85));
+    // from behind the top of the pack over the shoulder, down the chest and under the arm to its lower corner
     for (const s of [-1, 1])
-      strip(s * 0.076 * h, 0.0105 * h, at(0.42), at(1.0), shade(bag, 0.8), 0.005, false, -s * 0.022 * h);
+      strap(
+        [
+          ahead(s * 0.058, 0.84, -1),
+          above(s * 0.06, 150),
+          above(s * 0.061, 122, 1),
+          above(s * 0.062, 98),
+          above(s * 0.062, 74, 1),
+          above(s * 0.062, 50),
+          above(s * 0.063, 22, 1),
+          ahead(s * 0.065, 0.84),
+          ahead(s * 0.067, 0.75, 1, 1),
+          ahead(s * 0.069, 0.67),
+          ahead(s * 0.071, 0.585, 1, 1),
+          about(s * 54, 0.5),
+          about(s * 66, 0.42, 1),
+          about(s * 80, 0.34),
+          about(s * 102, 0.29),
+          { p: [s * 0.076 * h * k, at(0.25), d - 0.012 * h], d: [s, 0, 0] },
+        ],
+        0.0105 * h,
+        shade(bag, 0.8),
+      );
   } else if (p.bag === 'shoulder') {
     const x = -(shX + 0.012 * h),
       y = at(0.18);
@@ -824,8 +916,28 @@ export function build(p, season, fine) {
     }
   } else if (p.bag === 'cross') {
     S.box(0.075 * h, at(0.1), skinZ(body, 0.07 * h, at(0.12)) + 0.018 * h, 0.1 * h, 0.075 * h, 0.035 * h, bag, 0.5);
-    strip(0.07 * h, 0.007 * h, at(0.16), at(1.02), shade(bag, 0.8), 0.004, false, -0.125 * h);
-    strip(0.07 * h, 0.007 * h, at(0.16), at(1.02), shade(bag, 0.8), 0.004, true, -0.125 * h);
+    strap(
+      [
+        ahead(0.062, 0.16),
+        ahead(0.036, 0.42),
+        ahead(0.006, 0.62, 1, 1),
+        ahead(-0.03, 0.8),
+        above(-0.054, 30),
+        above(-0.058, 60, 1),
+        above(-0.06, 92),
+        above(-0.058, 125, 1),
+        above(-0.054, 155),
+        ahead(-0.02, 0.72, -1),
+        ahead(0.014, 0.52, -1, 1),
+        ahead(0.045, 0.34, -1),
+        about(132, 0.27),
+        about(104, 0.21, 1),
+        about(76, 0.16),
+        about(56, 0.13, 1),
+      ],
+      0.007 * h,
+      shade(bag, 0.8),
+    );
   } else if (p.bag === 'carrier' || p.bag === 'case') {
     const y = elY - 0.146 * h - 0.075 * h,
       x = shX + 0.012 * h,
@@ -835,7 +947,7 @@ export function build(p, season, fine) {
     if (fine)
       S.box(x, y - 0.02 * h, 0.004 * h, 0.006 * h, 0.05 * h, 0.07 * h, shade(soft ? rgb(p.carrierC) : bag, 0.75));
   }
-  if (p.phone && fine)
+  if (p.phone && fine && !p.pram)
     S.on(JOINT.armR, 1, 1, 0).box(
       -shX + 0.012 * h,
       elY - 0.226 * h,
@@ -845,17 +957,16 @@ export function build(p, season, fine) {
       0.037 * h,
       rgb('#15161a'),
     );
-  if (p.pram) pram(S, p, fine);
+  if (p.pram) pram(S, p, fine, pushBar(F));
   return S;
 }
 
 /* a pram, pushed at arm's length; it rolls on the ground, so it takes no part in the walk */
-function pram(S, p, fine) {
+function pram(S, p, fine, bar) {
   S.on(GROUND, 0, 0, 0);
   const z = 0.92,
     n = fine ? 12 : 7,
     w = 0.21,
-    h = p.h,
     c = rgb(p.bagC),
     lining = mix(c, rgb('#b9b4aa'), 0.45),
     blanket = rgb(['#d9cfb9', '#a9bccb', '#d3aeb0', '#b4c2a4', '#e4e0d6'][p.seed % 5]),
@@ -920,7 +1031,21 @@ function pram(S, p, fine) {
     const x = s * (w - 0.01);
     S.box(x, 0.36, z, 0.02, 0.34, 0.025, metal, 0, 1.1);
     if (fine) S.box(x, 0.36, z, 0.02, 0.34, 0.025, metal, 0, -1.1);
-    S.box(x, 0.86, 0.52, 0.018, 0.36, 0.018, metal, 0, -0.75);
+    // the push rod, from the side of the body up to the end of the bar
+    const y0 = 0.6,
+      z0 = 0.66,
+      l = Math.hypot(bar.y - y0, bar.z - z0) / 0.01,
+      [u, v] = [(bar.z - z0) / l, (y0 - bar.y) / l], // across the rod
+      side = (q, y, z) => [[y + u, z + v], [y - u, z - v]].map(([a, b]) => [x + q * 0.01, a, b]); // prettier-ignore
+    for (const [e, f, to] of [
+      [side(-1, y0, z0), side(-1, bar.y, bar.z), [-1, 0, 0]],
+      [side(1, y0, z0), side(1, bar.y, bar.z), [1, 0, 0]],
+    ])
+      S.flat([e[0], e[1], f[1], f[0]], metal, to);
+    for (const e of [0, 1]) {
+      const [a, b, c, d] = [side(-1, y0, z0), side(1, y0, z0), side(1, bar.y, bar.z), side(-1, bar.y, bar.z)];
+      S.flat([a[e], b[e], c[e], d[e]], metal, [0, e ? -u : u, e ? -v : v]);
+    }
     for (const e of [-0.22, 0.22]) {
       const k = fine ? 12 : 7,
         r = 0.13,
@@ -940,5 +1065,15 @@ function pram(S, p, fine) {
         );
     }
   }
-  S.box(0, 0.97 * Math.min(1.05, h / 1.65), 0.4, 0.44, 0.03, 0.03, rgb('#1c1d1f'));
+  const k = fine ? 6 : 4,
+    end = w + 0.008,
+    ring = (x) => Array.from({ length: k }, (_, i) => [x, bar.y + Math.cos((i / k) * 6.283) * 0.0145, bar.z + Math.sin((i / k) * 6.283) * 0.0145]), // prettier-ignore
+    [A, B] = [ring(-end), ring(end)],
+    black = rgb('#1c1d1f');
+  for (let i = 0; i < k; i++) {
+    const j = (i + 1) % k,
+      m = ((i + 0.5) / k) * 6.283;
+    S.flat([A[i], A[j], B[j], B[i]], black, [0, Math.cos(m), Math.sin(m)]);
+  }
+  S.flat(A, black, [-1, 0, 0]).flat(B, black, [1, 0, 0]);
 }

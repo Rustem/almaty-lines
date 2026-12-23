@@ -6,6 +6,9 @@ export const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 
 export const shade = (c, k) => c.map((v) => Math.max(0, Math.min(255, v * k)));
 export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
 export class Shape {
   /* fine: the figure seen from near by; otherwise fewer sides and no small parts */
   constructor(fine) {
@@ -106,6 +109,40 @@ export class Shape {
     this.smooth(a0, i0);
     return this;
   }
+  /* smooth ribbon through rows of points; every row runs the same way across, from left to right seen from outside */
+  sheet(rows, c, weigh) {
+    const a = this.p.length / 3,
+      i = this.i.length,
+      n = rows[0].length;
+    for (const r of rows) for (const q of r) this.v(q[0], q[1], q[2], c, weigh(q[1]));
+    for (let j = 0; j < rows.length - 1; j++)
+      for (let k = 0; k < n - 1; k++) {
+        const q = a + j * n + k;
+        this.i.push(q, q + 1, q + n + 1, q, q + n + 1, q + n);
+      }
+    this.smooth(a, i);
+    return this;
+  }
+  /* how far from o in direction d the triangles in these stretches of the index list reach; 0 if they are missed */
+  reach(o, d, parts) {
+    const { p, i: I } = this;
+    let far = 0;
+    for (const [from, to] of parts)
+      for (let i = from; i < to; i += 3) {
+        const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3],
+          e = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]],
+          f = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]],
+          q = cross(d, f),
+          det = dot(e, q);
+        if (Math.abs(det) < 1e-12) continue;
+        const s = [o[0] - p[a], o[1] - p[a + 1], o[2] - p[a + 2]],
+          u = dot(s, q) / det,
+          r = cross(s, e),
+          v = dot(d, r) / det;
+        if (u > -1e-6 && v > -1e-6 && u + v < 1 + 1e-6) far = Math.max(far, dot(f, r) / det);
+      }
+    return far;
+  }
   /* flat polygon, a fan; it is seen from the side `to` points at, or where its corners run counter-clockwise */
   flat(pts, c, to, ws) {
     if (to) {
@@ -149,15 +186,27 @@ export class Shape {
     return this;
   }
 }
-/* front (or back) surface of a tube at x, y, so that zips, straps and faces can lie on it */
-export function skinZ(rings, x, y, pow = 2.3, back = false) {
+/* front (or back) surface of a tube at x, y, so that zips, straps and faces can lie on it; with `sides` it is the flat
+   face between two corners of a tube of that many sides instead of the round shape it stands for */
+export function skinZ(rings, x, y, pow = 2.3, back = false, sides = 0) {
   let i = 1;
   while (i < rings.length - 1 && rings[i].y < y) i++;
   const a = rings[i - 1],
     b = rings[i],
     t = Math.max(0, Math.min(1, (y - a.y) / (b.y - a.y || 1))),
     m = (k) => (a[k] || 0) + ((b[k] || 0) - (a[k] || 0)) * t,
-    u = Math.min(1, Math.abs(x - m('cx')) / m('x')),
-    z = m('z') * (1 - u ** pow) ** (1 / pow);
+    u = Math.min(1, Math.abs(x - m('cx')) / m('x'));
+  let k = (1 - u ** pow) ** (1 / pow);
+  for (let j = 1, u0 = 0, k0 = 1; j <= sides / 4; j++) {
+    const v = (j / sides) * P2,
+      u1 = Math.sin(v) ** (2 / pow),
+      k1 = Math.max(0, Math.cos(v)) ** (2 / pow);
+    if (u <= u1) {
+      k = k0 + ((k1 - k0) * (u - u0)) / (u1 - u0);
+      break;
+    }
+    [u0, k0] = [u1, k1];
+  }
+  const z = m('z') * k;
   return m('cz') + (back ? -z : z);
 }

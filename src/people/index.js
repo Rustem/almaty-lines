@@ -54,8 +54,8 @@ function busy(G) {
   return b * [0.85, 0.9, 1, night][G.tod] * (G.winter ? 0.75 : 1);
 }
 
-function person(kind, list, more) {
-  const p = Object.assign(look(people.length + 1, kind), more),
+function person(kind, list, more, kid) {
+  const p = Object.assign(look(people.length + 1, kind, kid), more),
     w = {
       i: people.length,
       look: p,
@@ -88,31 +88,62 @@ function person(kind, list, more) {
   list?.push(w);
   return w;
 }
+/* w leads a group, and others join it */
+function head(w) {
+  w.group = [w];
+  w.j = rnd();
+  w.rest = rr(5, 120);
+}
+function add(w, kind, side, back, kid) {
+  const f = person(kind, null, null, kid);
+  Object.assign(f, { lead: w, side, back });
+  w.group.push(f);
+  w.v = Math.min(w.v, f.v) * (f.look.age < 8 ? 0.85 : 0.95);
+  // small children are held by the hand
+  if (f.look.child && f.look.h < 1.25 && !w.look.child) {
+    f.held = true;
+    w.look.bag = '';
+  }
+}
+function kinfolk([[first], ...rest]) {
+  const child = typeof first === 'number',
+    w = person(child ? 'child' : first, leaders, null, first);
+  head(w);
+  for (const [who, side, back] of rest) {
+    if (typeof who === 'number') add(w, 'child', side, back, who);
+    else add(w, who, side, back);
+  }
+}
+/* those who walk with children, first the one who leads; a number is a child, see KIDS in look.js. Behind it stand how far
+   to the side and how far back it walks. Always the same number of children, whatever else chance brings */
+const KIN = [
+  [['parent'], [0, 0.66, 0]],
+  [['parent'], [2, 0.64, 0], [1, 0.35, -1.0]],
+  [['grand'], [5, 0.66, 0]],
+  [[3], [4, 0.62, 0.05], [7, 0.3, 0.95]],
+  [['parent'], [6, 0.62, 0], ['parent', 1.24, 0]],
+  [['parent'], [8, 0.68, 0]],
+]; // prettier-ignore
 function buildPeds(world, touch, shadowMat) {
   loadPaths().then(() => (first = !G0?.started), console.warn);
   const n = touch ? 62 : 90;
+  const kin = touch ? KIN.slice(0, 4) : KIN,
+    every = touch ? 6 : 7;
   while (people.length < n) {
-    // alone 55%, pairs 30%, threes 10%, with a child or a pram 5% and a little: estimated in the research
+    // spread through the first part of the list, so that they are out wherever there is some life
+    const family = leaders.length % every === 1 && kin[(leaders.length / every) | 0];
+    if (family) {
+      kinfolk(touch && family[0][0] === 3 ? family.slice(0, 2) : family);
+      continue;
+    }
+    // alone 55%, pairs 30%, threes 10%, the rest with a pram: estimated in the research
     const r = rnd(),
-      w = person(r > 0.9 ? 'parent' : r < 0.2 ? 'student' : '', leaders, r > 0.96 ? { pram: true, bag: '' } : null),
-      add = (kind, side, back) => {
-        const f = person(kind);
-        f.lead = w;
-        f.side = side;
-        f.back = back;
-        w.group.push(f);
-        w.v = Math.min(w.v, f.v) * (kind === 'child' ? 0.85 : 0.95);
-      };
-    w.group = [w];
-    w.j = rnd();
-    w.rest = rr(5, 120);
-    if (r > 0.9 && r <= 0.96) {
-      add('child', 0.68, 0);
-      w.look.bag = '';
-    } else if (r > 0.6 && r <= 0.9) add(w.look.age < 23 ? 'student' : '', 0.66, 0);
+      w = person(r > 0.95 ? 'parent' : r < 0.2 ? 'student' : '', leaders, r > 0.95 ? { pram: true, bag: '' } : null);
+    head(w);
+    if (r > 0.6 && r <= 0.95) add(w, w.look.age < 23 ? 'student' : '', 0.66, 0);
     else if (r > 0.5 && r <= 0.6) {
-      add('student', 0.7, 0.05);
-      add('student', 0.3, 0.95);
+      add(w, 'student', 0.7, 0.05);
+      add(w, 'student', 0.3, 0.95);
     }
   }
   for (let i = 0; i < (touch ? 11 : 15); i++) person(i % 5 === 4 ? 'student' : '', waiters);
@@ -163,14 +194,14 @@ function lead(w, dt, G, want) {
   }
   if (w.top) Object.assign(w, { top: false, mode: 'off', line: null });
   const d = Math.hypot(w.x - p.x, w.z - p.z);
-  if (w.mode === 'off' || d > 140 || (d > 140 - 75 * gather && !seen(w.x, w.z)) || (!want && !seen(w.x, w.z))) {
+  if (w.mode === 'off' || d > 140 || (d > 140 - 82 * gather && !seen(w.x, w.z)) || (!want && !seen(w.x, w.z))) {
     w.on = false;
     w.mode = 'off';
     if (!want || (!first && budget-- <= 0)) return;
     // in a busy place half of them come from near by, behind the player's back, and half from the far end of the view
     const close = gather > 0 && rnd() < 0.5 * gather,
       r0 = first ? 3 : close ? 15 : 40 + 50 * gather,
-      r1 = first ? 110 - 40 * count - 8 * gather : close ? 65 : 128;
+      r1 = first ? 110 - 40 * count - 8 * gather : close ? 58 : 128;
     if (!place(w, p, r0, r1, first ? null : seen, gather)) return;
     w.on = w.fresh = true;
   }
@@ -207,7 +238,7 @@ function follow(f, w, dt) {
   f.speed = w.speed;
   const to = talk ? Math.atan2(w.x - f.x, w.z - f.z) : w.yaw;
   f.yaw += turn(to - f.yaw) * Math.min(1, dt * 5);
-  if (f.look.child) {
+  if (f.held) {
     f.hand = side > 0 ? 1 : -1;
     w.hand = -f.hand;
   }
@@ -281,7 +312,8 @@ function stand(w, dt, G) {
   const s = w.stop,
     slot = SLOTS[w.slot],
     bus = fleet.find((v) => v.next === s && v.door > 0.7 && !v.free);
-  if (bus && w.mode !== 'board' && w.mode !== 'come' && s.people.filter(Boolean).length > s.wait) {
+  if (bus && w.mode !== 'board' && w.mode !== 'come' && (s.due || s.people.filter(Boolean).length > s.wait)) {
+    s.due = false;
     s.people[w.slot] = null;
     w.mode = 'board';
     w.bus = bus;
@@ -445,6 +477,7 @@ function updatePeds(dt, G) {
   for (const v of fleet) {
     if (v.door > 0.9 && v.dwell > 0 && v.let !== v.next && !v.extra) {
       v.let = v.next;
+      v.let.due = true; // whoever else turns up, somebody who stood here gets in
       if (!G.p.top && !first && Math.hypot(v.x - p.x, v.z - p.z) < 60) alight(v, G);
     }
   }

@@ -1,6 +1,8 @@
 /* Almaty Lines - how people hold themselves: walking, standing, sitting. Angles in radians, forward is positive.
    The walk uses the usual hip, knee and ankle curves of human gait; the body height follows from the lower foot, so
    feet stay on the ground, and the step follows the distance walked, so they do not slide. */
+import { pushBar } from './body.js';
+
 const N = 64,
   D = Math.PI / 180;
 /* one stride from heel strike to heel strike, in twentieths */
@@ -42,6 +44,20 @@ function reach(F, a, b, c) {
 function thigh(F, y, t) {
   const c = (y - F.ankY - Math.cos(t) * (F.kneeY - F.ankY)) / (F.hipY - F.kneeY);
   return Math.acos(Math.max(-0.1, Math.min(0.6, c)));
+}
+
+/* shoulder and elbow angles that bring the hands to the push bar of a pram, wherever the body is in its step and
+   however the ground slopes under the wheels */
+function push(F, root, lean, slope) {
+  const b = pushBar(F),
+    y = b.y * Math.cos(slope) + b.z * Math.sin(slope) - root - F.hipY,
+    z = b.z * Math.cos(slope) - b.y * Math.sin(slope),
+    down = F.shY - F.hipY - (y * Math.cos(lean) + z * Math.sin(lean)),
+    out = z * Math.cos(lean) - y * Math.sin(lean),
+    l1 = F.shY - F.elY,
+    d = Math.min(Math.hypot(down, out), (l1 + b.hand) * 0.995),
+    el = Math.acos(Math.max(-1, Math.min(1, (d * d - l1 * l1 - b.hand * b.hand) / (2 * l1 * b.hand))));
+  return [Math.atan2(out, down) - Math.atan2(b.hand * Math.sin(el), l1 + b.hand * Math.cos(el)), el];
 }
 
 /* Fills o (see people.js for the layout of the numbers) for person w at time t. */
@@ -109,10 +125,10 @@ export function pose(w, t, o, k) {
   const idle = Math.sin(t * 0.21 + w.slack * 50) + Math.sin(t * 0.137 + w.slack * 23);
   headYaw = idle * (g > 0.5 ? 0.1 : 0.24) + (w.gaze || 0);
   if (p.pram) {
-    sl = sr = 0.36;
-    el = er = 0.62;
-    ol = or = 0.05;
-    il = ir = 0.12;
+    twist = 0;
+    [sl, el] = [sr, er] = push(F, root, lean, w.grade || 0);
+    ol = or = 0;
+    il = ir = 0.08;
   } else {
     if (w.phone > 0.01) {
       const q = w.phone;

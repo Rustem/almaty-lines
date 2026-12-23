@@ -39,30 +39,49 @@ const DARK = ['#22252b', '#2b2f36', '#2c3445', '#3a3d41', '#474b52', '#26324a', 
   BAGS = ['#1f2125', '#2a2c33', '#4b3a2c', '#7a5a3a', '#39506e', '#5a5d52', '#7d3a35', '#c8b79a'],
   DRESS = ['#2b2f3d', '#7f9a8a', '#c9a6a0', '#e4dccb', '#4d6a86', '#7a3b42', '#d8c79a', '#8d86a8'];
 
-/* kind: 'child', 'parent' (walks with a child or a pram), 'student' or nothing */
-export function look(seed, kind = '') {
+/* the children, so that no two look alike: age, girl, hair, summer top, legs and what they are, winter coat and hat.
+   Invented, like everybody here */
+const KIDS = [
+  [5, 1, 'tail', '#e3b53f', '#e3b53f', 'dress', '#c99a2e', '#c98a9b'],
+  [9, 1, 'long', '#4f8fc0', '#7f95aa', 'shorts', '#7a4a78', '#c9c2b4'],
+  [4.4, 0, 'short', '#d8574a', '#2b2e35', 'shorts', '#2f5f95', '#b5322c'],
+  [11.2, 0, 'crop', '#eeedea', '#3f5672', '', '#2b3350', '#4f7fa8'],
+  [10, 1, 'braid', '#6fa07a', '#39506e', 'skirt', '#a8322c', '#e8e2d2'],
+  [7, 0, 'crop', '#e08a45', '#5d7690', 'shorts', '#4d7a5a', '#d9a82f'],
+  [6.3, 1, 'bob', '#d98fa6', '#d98fa6', 'dress', '#c56f86', '#4a4d52'],
+  [12.3, 0, 'short', '#33425f', '#b8ab93', 'shorts', '#4b4d52', '#22252b'],
+  [12, 1, 'tail', '#9a8fbd', '#23252a', '', '#8fa3b8', '#6b3b3b'],
+];
+
+/* kind: 'child', 'parent' (walks with a child or a pram), 'grand' (the same, older), 'student' or nothing.
+   kid: which of KIDS a child is */
+export function look(seed, kind = '', kid = seed) {
   const r = random(seed * 7919 + 13),
     pick = (a) => a[(r() * a.length) | 0],
     odds = (list) => {
       let q = r() * list.reduce((s, x) => s + x[0], 0);
       return list.find((x) => (q -= x[0]) <= 0) || list[0];
     },
-    woman = kind === 'parent' ? r() < 0.75 : r() < 0.52,
+    K = KIDS[kid % KIDS.length],
+    draw = r(),
+    woman = kind === 'child' ? !!K[1] : draw < (/parent|grand/.test(kind) ? 0.75 : 0.52),
     u = r(),
     age =
       kind === 'child'
-        ? 5 + u * 7
+        ? K[0]
         : kind === 'parent'
           ? 26 + u * 16
-          : kind === 'student'
-            ? 16 + u * 7
-            : u < 0.09
-              ? 13 + r() * 5
-              : u < 0.47
-                ? 18 + r() * 12
-                : u < 0.86
-                  ? 31 + r() * 29
-                  : 61 + r() * 17,
+          : kind === 'grand'
+            ? 62 + u * 8
+            : kind === 'student'
+              ? 16 + u * 7
+              : u < 0.09
+                ? 13 + r() * 5
+                : u < 0.47
+                  ? 18 + r() * 12
+                  : u < 0.86
+                    ? 31 + r() * 29
+                    : 61 + r() * 17,
     child = age < 13,
     old = age > 60,
     [, skin, hairs] = odds(FACES);
@@ -89,9 +108,7 @@ export function look(seed, kind = '') {
       brow: r(),
     };
   p.style = child
-    ? woman
-      ? pick(['tail', 'long', 'bob', 'braid'])
-      : pick(['short', 'crop'])
+    ? K[2]
     : woman
       ? old
         ? pick(['bob', 'bun', 'short2', 'scarf'])
@@ -118,7 +135,7 @@ export function look(seed, kind = '') {
     b = r();
   p.bag =
     kind === 'child'
-      ? r() < 0.4
+      ? age > 6.5 && r() < 0.6
         ? 'pack'
         : ''
       : kind === 'student' || age < 30
@@ -161,9 +178,10 @@ export function look(seed, kind = '') {
     });
   const q = r();
   if (child) {
-    s.top = pick(['#d8574a', '#4f8fc0', '#e8c14e', '#7fae6a', '#eeedea', '#d98fa6', '#5a6fa8']);
-    if (woman && q < 0.4) Object.assign(s, { wear: 'dress', skirt: 0.62, top: pick(DRESS.concat('#d98fa6')) });
-    else if (q < 0.75) s.shorts = true;
+    [, , , s.top, s.legs] = K;
+    if (K[5] === 'dress') Object.assign(s, { wear: 'dress', skirt: 0.62 });
+    else if (K[5] === 'skirt') Object.assign(s, { skirt: 0.55, tuck: true });
+    else s.shorts = K[5] === 'shorts';
   } else if (woman) {
     if (q < 0.27) Object.assign(s, { wear: 'dress', skirt: old ? 0.8 : 0.62 + r() * 0.3, top: pick(DRESS) });
     else if (q < 0.4) Object.assign(s, { skirt: 0.6 + r() * 0.32, legs: pick(DRESS.concat(TROUSERS)), tuck: true });
@@ -212,7 +230,7 @@ export function look(seed, kind = '') {
           : c < 0.9
             ? 'parka'
             : 'longpuffer';
-  if (child) w.top = pick(['#a8322c', '#2f5f95', '#c99a2e', '#7a4a78', '#2b3350', '#4d7a5a']);
+  if (child) w.top = K[6];
   if (w.wear === 'coat' && r() < 0.5) w.top = pick(['#8c7355', '#2c3a33', '#4b4d52', '#1f2126', '#a89a86', '#33405a']);
   if (p.style === 'scarf') w.hat = 'scarf';
   else {
@@ -221,6 +239,7 @@ export function look(seed, kind = '') {
     if (old && !woman && k < 0.35) w.hat = 'fur'; // the ear-flap hat, worn tied up
   }
   w.hatC = r() < 0.25 ? pick(BRIGHT) : pick(['#22252b', '#4a4d52', '#5a5648', '#c9c2b4', '#2b3350', '#6b3b3b']);
+  if (child) w.hatC = K[7];
   w.neck = r() < 0.5 ? pick(['#8a8d90', '#b9ab95', '#5c2f33', '#33405a', '#2b2d31', '#c9c2b4']) : '';
   w.gloves = r() < 0.55 ? pick(['#1c1d20', '#2b2523', '#4a4d52']) : '';
   return p;
