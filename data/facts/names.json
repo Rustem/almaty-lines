@@ -18,7 +18,8 @@
           "street": 1989,
           "other": 1992
         }
-      }
+      },
+      "owner": "A period with `views` is LARGE in the views it lists, whatever its years say: the owner's word on what people called the place. The years in from / to stay the real ones."
     },
     "fields": {
       "match": "Every spelling under which the map (city.json names), the stops and ends of lines (net.json), the metro, places.js and the sights know the place.",
@@ -942,8 +943,8 @@
           "en": {
             "name": "Baitursynov Street",
             "short": "Baitursynov",
-            "status": "estimated",
-            "source": "derived"
+            "status": "owner",
+            "source": "owner"
           },
           "ru": {
             "name": "улица Байтурсынова",
@@ -1477,8 +1478,8 @@
           "en": {
             "name": "Satpaev Street",
             "short": "Satpaev",
-            "status": "estimated",
-            "source": "derived"
+            "status": "owner",
+            "source": "owner"
           },
           "ru": {
             "name": "улица Сатпаева",
@@ -5601,13 +5602,21 @@
             "status": "verified",
             "source": "ruwiki:Проспект Райымбека (Алма-Ата)"
           },
-          "to_unknown": true
+          "to_unknown": true,
+          "remembered": true,
+          "views": ["1990-95"],
+          "note": "The owner remembers the whole avenue by this name.",
+          "kk": {
+            "name": "Ташкент көшесі",
+            "short": "Ташкент",
+            "status": "estimated",
+            "source": "derived"
+          }
         },
         {
           "from": null,
           "to": 1990,
           "kind": "avenue",
-          "remembered": true,
           "en": {
             "name": "50 Let Oktyabrya Avenue",
             "short": "50 Let Oktyabrya",
@@ -13084,7 +13093,6 @@
             "status": "verified",
             "source": "ruwiki:Дворец Республики (Алма-Ата)"
           },
-          "remembered": true,
           "en": {
             "name": "Lenin Palace",
             "short": "Lenin Palace",
@@ -13117,7 +13125,8 @@
               "status": "estimated",
               "source": "derived"
             }
-          }
+          },
+          "note": "The owner asked on 23 December 2026 not to show this name."
         },
         {
           "from": 1991,
@@ -13196,7 +13205,8 @@
             "status": "estimated",
             "source": "derived"
           },
-          "note": "People called it \"Pushkinka\"."
+          "note": "People called it \"Pushkinka\".",
+          "views": ["1990-95"]
         },
         {
           "from": 1991,
@@ -13284,7 +13294,8 @@
             "short": "Пионерлер сарайы",
             "status": "estimated",
             "source": "derived"
-          }
+          },
+          "views": ["1990-95"]
         },
         {
           "from": 1992,
@@ -13504,7 +13515,8 @@
             "status": "verified",
             "source": "kkwiki:Желтоқсан көшесі (Алматы)"
           },
-          "note": "Brezhnev Square from 1982, then New Square again."
+          "note": "Brezhnev Square from 1982, then New Square again.",
+          "views": ["1990-95"]
         },
         {
           "from": 1990,
@@ -13920,7 +13932,7 @@
       "periods": [
         {
           "from": null,
-          "to": 1993,
+          "to": 2015,
           "remembered": true,
           "en": {
             "name": "Vesnovka",
@@ -13942,11 +13954,11 @@
           }
         },
         {
-          "from": 1993,
+          "from": 2015,
           "to": null,
           "since": {
-            "status": "estimated",
-            "source": "ruwiki:Есентай"
+            "status": "owner",
+            "source": "owner"
           },
           "en": {
             "name": "Esentai",
@@ -13968,7 +13980,7 @@
           }
         }
       ],
-      "note": "Both names are still used in Russian. The year is a guess."
+      "note": "Both names are still used in Russian. The owner says Vesnovka until 2015."
     },
     "panfilov-park": {
       "type": "park",

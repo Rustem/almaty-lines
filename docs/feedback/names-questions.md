@@ -4,6 +4,11 @@ For the owner. The new table of names has about 340 places in it. These are the 
 where only someone who lived there can say. The most visible come first. Until you answer, the game will use what is
 written under "For now". Short answers are enough: "1: New Square, 2: yes".
 
+## Answered on 23 December 2026
+
+1: New Square in 1990-95. 2: Pushkin Library and Pioneers' Palace in 1990-95, Lenin Palace nowhere. 5: Esentai now, Vesnovka
+until 2015. 9: Tashkentskaya. 17: Baitursynov and Satpaev. The table follows these; the questions stay below for the record.
+
 ## The big places
 
 1. **The square with the Independence Monument, in 1990-95.** It was New Square (Новая площадь) until 23 May 1990, then

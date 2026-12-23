@@ -43,7 +43,8 @@ def at(place, year):
 
 def names(table, view, place):
     """(large, small) periods of a view, by the rule written in the table itself."""
-    large, today = at(place, anchor(table, view, place)), place['periods'][-1]
+    chosen = next((p for p in place['periods'] if view in p.get('views', ())), None)
+    large, today = chosen or at(place, anchor(table, view, place)), place['periods'][-1]
     small = today
     if large is today:
         small = next((p for p in reversed(place['periods'][:-1]) if p.get('remembered')), None)
