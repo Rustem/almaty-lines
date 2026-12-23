@@ -1,6 +1,6 @@
 /* Almaty Lines - light, sky, player, rides, driving, map, sound */
 import * as THREE from 'three';
-import { MAXPAX } from './vehicles.js';
+import { MAXPAX, vehicleMats } from './vehicles.js';
 import { clamp, lerp } from './math.js';
 import { rnd, rr, Batch, canvasTex, rt, U, makeMaterials } from './city.js';
 import { H, KERB, map, nearestRoad, net, streetName } from './map.js';
@@ -701,7 +701,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     for (const m of M.facades) m.emissiveIntensity = n * 1.25;
     M.lamp.color.set(n > 0.3 ? 0xfff0d0 : 0xcfd2cc);
     VMat.beam.opacity = n * 0.5;
-    if (VMat.cabin) VMat.cabin.emissiveIntensity = 0.1 + n * 0.5;
+    VMat.beam.visible = n > 0;
+    for (const m of vehicleMats()) m.emissiveIntensity = 0.1 + n * 0.5;
     VMat.inlamp.color.set(n > 0.2 ? 0xfff2c8 : 0xcfccc0);
     VMat.v.emissive.set(0x3a2c18).multiplyScalar(n * 0.55);
     nightMat.color.set(n > 0.15 ? 0xffe2a0 : 0xd9d6ca);
@@ -1447,7 +1448,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     const r = G.ride;
     if (r.mode === 'seat') stand();
     r.drive = true;
-    r.yaw = r.pitch = 0;
+    r.yaw = 0;
+    r.pitch = -0.1; // the road, and the top of the dashboard
     r.ease = 0.8;
     r.v.takeOver();
     toast(
@@ -2325,7 +2327,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     for (const v of fleet) {
       const d = Math.hypot(v.x - x, v.z - z);
       v.g.visible = d < V;
-      const n = d < 90;
+      const n = d < (G.ride?.v === v ? 90 : 45);
       for (const r of v.g.userData.riders) r.visible = r.visible && n;
       if (n && !v.nr) v.showPax();
       v.nr = n;
@@ -2485,7 +2487,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     $('hud').hidden = false;
     toast(
       'KBTU · Old Square',
-      'Trams run along Kunaev Street, ten minutes east. Trolleybus 5 passes two blocks west, on Abylai Khan.',
+      'Trams run along Kunaev Street, ten minutes east. Trolleybus 5 passes one block west, on Abylai Khan.',
     );
     hud();
   }

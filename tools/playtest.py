@@ -1,12 +1,13 @@
 """Plays the parts of the game that must keep working, and fails loudly if one breaks.
 
     python3 tools/playtest.py            # everything, sections in parallel
-    python3 tools/playtest.py gondola    # one section: transit, rides, gondola, timetable, traffic
+    python3 tools/playtest.py gondola    # one section: transit, clearance, rides, gondola, timetable, traffic
 
 It drives the real game through its own controls (walk key, HUD buttons) wherever it can, so a
 passing run means a player can do these things, not only that the functions exist.
 """
 import subprocess, sys
+import harness
 from harness import game
 
 FAILED = []
@@ -140,7 +141,37 @@ def transit(page):
         check(r['seats'] > 11, f'{year}: every vehicle has free seats', r['seats'])
 
 
-SECTIONS = {'transit': transit, 'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic}
+def clearance(page):
+    """No vehicle may brush a building: every type is moved along the whole of every line, in every year."""
+    import numpy as np, shapely
+    sys.path.insert(0, str(harness.ROOT / 'tools' / 'osm')); import clear
+    blds = clear.footprints(); shapes = np.array([g for _, g in blds]); tree = shapely.STRtree(shapes)
+    for year in ('', 2000, 1992):
+        if year:
+            page.goto(page.url.split('?')[0] + f'?test&year={year}')
+            page.wait_for_function('window.G && G.ready', timeout=180000)
+        r = page.evaluate("""() => { G.stop = true; const seen = new Set(), out = [];
+          for (const v of fleet) { const key = v.path.name + ' ' + v.g.userData.type; if (seen.has(key)) continue; seen.add(key);
+            const at = v.s, q = [], w = v.S.hw + .05, l = v.S.L / 2, o = {};
+            for (let s = 0; s < v.path.len; s++) { v.s = s; v.place();
+              for (const [a, b] of v.S.joint ? [[.01, l], [-l, -.01]] : [[-l, l]]) for (const [x, z] of [[-w, a], [w, a], [w, b], [-w, b]]) {
+                v.local(x, z, o); q.push(Math.round(o.x * 100) / 100, Math.round(o.z * 100) / 100); } }
+            v.s = at; v.place(); out.push([key, v.kind, q]); }
+          return out; }""")
+        near = []
+        for key, kind, q in r:
+            P = np.array(q).reshape(-1, 4, 2); body = shapely.polygons(P); i, j = tree.query(body, predicate='dwithin', distance=.45 if kind == 'tram' else .25)
+            if len(i): d = shapely.distance(body[i], shapes[j]); k = int(d.argmin()); near.append(f'{key}: {blds[j[k]][0]} {d[k]:.2f} m at {P[i[k]].mean(0).round()}')
+        check(len(r) >= 7 and not near, f'{year or "today"}: every vehicle clears every building along its line', '; '.join(near) or f'{len(r)} lines and types')
+    page.goto(page.url.split('?')[0] + '?test'); page.wait_for_function('window.G && G.ready', timeout=180000)
+    page.evaluate(harness.HELPERS + ";G.start(); document.getElementById('title').hidden = true; adv(4)")
+    for kind in ('tram', 'trolley', 'bus'):
+        n = page.evaluate("""async k => { const v = fleet.find(v => v.kind === k), q = v.local(-7, 9); G.go({sx: q.x, sz: q.z, yaw: Math.atan2(v.x - q.x, v.z - q.z)}); await G.settle(); adv(2); draw();
+          const a = G.renderer.info.render.calls; v.g.visible = false; G.render(); return a - G.renderer.info.render.calls; }""", kind)
+        check(4 <= n <= 12, f'{kind}: a vehicle close by costs few draw calls', n)
+
+
+SECTIONS = {'transit': transit, 'clearance': clearance, 'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     runs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in names]

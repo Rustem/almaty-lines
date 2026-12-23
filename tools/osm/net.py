@@ -17,6 +17,7 @@ import numpy as np
 from shapely import STRtree
 from shapely.geometry import LineString, Point
 from geo import RAW, ROOT, xz
+import clear
 
 city = json.loads((ROOT / 'public/data/city.json').read_text())
 CH = city['chunk']
@@ -168,6 +169,11 @@ def route(start, goal, good, contra=()):
             if q < best.get(m, 1e18): best[m] = q; prev[m] = k; heapq.heappush(todo, (q, m))
     return None
 
+def even(P):                     # a closed line resampled every metre
+    Q = np.vstack([P, P[:1]]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]
+    t = np.linspace(0, s[-1], int(round(s[-1])) + 1)[:-1]
+    return np.stack([np.interp(t, s, Q[:, 0]), np.interp(t, s, Q[:, 1])], 1)
+
 def lay(ring):
     """A smooth closed line on the right-hand side of the arcs in `ring`; also the arc each point belongs to."""
     parts = []
@@ -197,12 +203,8 @@ def lay(ring):
             c1, c2 = a + u * h, b - v * h
             pts.append((1 - s) ** 3 * a + 3 * (1 - s) ** 2 * s * c1 + 3 * (1 - s) * s * s * c2 + s ** 3 * b)
     P = np.array(pts); d = np.linalg.norm(np.roll(P, -1, 0) - P, axis=1); P = P[d > .15]
-    def even(P, step):
-        Q = np.vstack([P, P[:1]]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]
-        t = np.linspace(0, s[-1], int(round(s[-1] / step)) + 1)[:-1]
-        return np.stack([np.interp(t, s, Q[:, 0]), np.interp(t, s, Q[:, 1])], 1)
-    P = even(P, 1); k = np.exp(-.5 * (np.arange(-9, 10) / 3.5) ** 2); k /= k.sum()
-    return even(sum(w * np.roll(P, o, 0) for w, o in zip(k, range(-9, 10))), 1)
+    P = even(P); k = np.exp(-.5 * (np.arange(-9, 10) / 3.5) ** 2); k /= k.sum()
+    return even(sum(w * np.roll(P, o, 0) for w, o in zip(k, range(-9, 10))))
 
 # trams: pieces of the researched centre lines, corners rounded, each track 1.6 m right of the middle
 TRAM = json.loads((ROOT / 'data/facts/tram-history.json').read_text())['routes']
@@ -232,9 +234,13 @@ def tram_ring(ring):
     x, z, o = soft(x, 3), soft(z, 3), soft(o, 6)
     P = np.stack([x, z], 1); T = np.roll(P, -1, 0) - np.roll(P, 1, 0); T /= np.linalg.norm(T, axis=1)[:, None]
     P = P + np.stack([-T[:, 1], T[:, 0]], 1) * o[:, None]
-    Q = np.vstack([P, P[:1]]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]
-    t = np.linspace(0, s[-1], int(round(s[-1])) + 1)[:-1]
-    return np.stack([np.interp(t, s, Q[:, 0]), np.interp(t, s, Q[:, 1])], 1)
+    return even(P)
+
+BLOCKS = clear.footprints()
+def roomy(P, mode):              # no vehicle may brush a building
+    P, moved = clear.ease(P, mode, BLOCKS)
+    if moved: print(f'         eased round buildings, by up to {moved:.1f} m')
+    return even(P)
 
 def tram_stops(P, old):
     """The researched stops, once per direction, moved back out of the crossing they are named after."""
@@ -276,7 +282,7 @@ rel = {e['id']: {m['ref'] for m in e['members'] if m['type'] == 'way'} for e in 
 lines, bad = [], 0
 for L in json.loads((ROOT / 'data/facts/lines.json').read_text())['lines']:
     if L['mode'] == 'tram':
-        P = tram_ring(L['ring']); ring = []; T = np.roll(P, -3, 0) - np.roll(P, 3, 0); T /= np.linalg.norm(T, axis=1)[:, None]
+        P = roomy(tram_ring(L['ring']), 'tram'); ring = []; T = np.roll(P, -3, 0) - np.roll(P, 3, 0); T /= np.linalg.norm(T, axis=1)[:, None]
         keep = tram_stops(P, L.get('until', 9999) < 2020 or L['no'] == '1')
     else:
         ids = {i for i, n in enumerate(city['names']) if any(s.lower() in ' '.join(n[:3]).lower() for s in L['streets'])}
@@ -294,7 +300,7 @@ for L in json.loads((ROOT / 'data/facts/lines.json').read_text())['lines']:
         r1, r2 = route(a, b, good, contra), route(b, a, good, contra)
         if not r1 or not r2: print('NO WAY', L['mode'], L['no'], arc_pts(a)[::9999], arc_pts(b)[::9999], bool(r1), bool(r2)); bad += 1; continue
         ring = r1[:-1] + r2[:-1]
-        P = lay(ring); N = len(P)
+        P = roomy(lay(ring), L['mode']); N = len(P)
         T = np.roll(P, -3, 0) - np.roll(P, 3, 0); T /= np.linalg.norm(T, axis=1)[:, None]
         # stops: mapped ones on our side of the road, then one before a big crossing wherever 700 m have none
         stops = []
@@ -330,6 +336,7 @@ for L in json.loads((ROOT / 'data/facts/lines.json').read_text())['lines']:
     turn = np.arctan2(*(np.roll(T, -4, 0).T)) - np.arctan2(*(np.roll(T, 4, 0).T)); turn = np.abs(np.arctan2(np.sin(turn), np.cos(turn)))
     off = sum(edges[arcs[k][0]]['len'] for k in ring if arcs[k][0] not in good) if L['mode'] != 'tram' else 0
     print(f"{L['mode']:8} {L['no']:3} {N / 1000:5.1f} km, {len(keep):3} stops ({sum(1 for s, n in keep if n[0]):3} named), {len(gates):3} signals, {off:5.0f} m off its streets, tightest radius {8 / max(turn.max(), .01):4.1f} m")
+    for q in clear.tight(P, L['mode'], BLOCKS): print('TOO TIGHT', q); bad += 1
     simple = LineString(np.vstack([P, P[:1]])).simplify(.12).coords
     lines.append(dict(mode=L['mode'], no=L['no'], status=L['status'], p=dm(simple[:-1]), len=N, stops=[[n[:3], s] for s, n in keep], gates=gates, **{k: L[k] for k in ('since', 'until', 'ends', 'look') if k in L}))
 

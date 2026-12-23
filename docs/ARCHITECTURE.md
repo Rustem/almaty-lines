@@ -19,7 +19,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
-| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json). |
+| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json), `clear.py` (room beside the lines). |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -51,8 +51,13 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - `net.json` holds every line of every year with `since` / `until`; `buildPaths` keeps those that ran in `YEAR`.
 - `typeFor` in `vehicles.js` picks the vehicle: yellow articulated tram now, that and the red-and-cream one in 2000, only
   the red-and-cream one in 1992; low-floor green trolleybus and bus now, the boxy high-floor ones before 2010.
-- To change a type, edit its row in `MODELS`. All vehicles of a type share one geometry; a vehicle adds only its numbers,
-  door leaves (instanced) and a range of the shared riders. Interiors are drawn only within 90 m.
+- To change a type, edit its row in `MODELS`. All vehicles of a type share their geometry; a vehicle adds only its numbers
+  and a range of the shared riders. Each is a few skinned meshes on one skeleton (`vehicleMesh`): sections, door leaves and
+  trolley booms are bones, and one material draws body, inside, lamps and signs, told apart by the attribute `kind`. So a
+  vehicle close by costs 6 draw calls, shadow included. Interiors are drawn within 45 m, or 90 m for the one you ride.
+- `net.py` moves lines sideways where a passing vehicle would come nearer than 0.6 m to a building (`tools/osm/clear.py`),
+  mostly round kiosks and shelters that stand in streets of estimated width. It reports `TOO TIGHT` and fails if a tram has
+  less than 0.5 m, a bus less than 0.3 m. `tools/playtest.py clearance` checks the same with the real vehicles, every year.
 - The long tram is modelled unbent, with z < 0 in its second half. `local`, `toLocal`, `yawAt` and `gradeAt` convert; use
   them instead of `yaw` for anything at a place inside a vehicle. `S.hw`, `S.floor` and `S.eye` differ by type.
 - Trams run on both tracks in the middle of the street. `h` on a one-way street in `net.json` is the width that cars leave

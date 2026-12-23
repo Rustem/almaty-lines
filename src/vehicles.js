@@ -95,7 +95,7 @@ const MODELS = {
     seat: '#9c6a3c',
     wood: true,
     pitch: 0.86,
-    cab: 5.95,
+    cab: 5.2,
     half: true,
     eye: [0.45, 2.3, 5.95],
   },
@@ -236,24 +236,96 @@ const CLOTH = ['#b8433a', '#2f5f8a', '#e2d7bd', '#4d6b4f', '#d39b3c', '#6a4a72',
   HAIR = ['#1d1713', '#2e2019', '#4b3323', '#8d8a86', '#1a1a1c'];
 const MAXPAX = 11;
 
-/* inside surfaces glow a little in their own colour: always so that a cabin is not a cave, and more at night */
-function cabinMat() {
-  const q = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffe9c4, emissiveIntensity: 0.1 });
-  q.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;',
-    );
+/* One material for everything solid on a vehicle, so that each is drawn in a handful of calls. The number `kind` at each
+   corner says what a surface is: 0 body, 1 inside (glows a little in its own colour, so that a cabin is not a cave, and
+   more at night), 2 headlamp, 3 tail lamp, 4 cabin lamp, 5 a board that shines by itself. */
+const KIND = { v: 0, cabin: 1, head: 2, tail: 3, inlamp: 4, g: 0, b: 5 };
+function kinds(m) {
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, {
+      kBody: { value: VMat.v.emissive },
+      kHead: { value: VMat.head.color },
+      kTail: { value: VMat.tail.color },
+      kLamp: { value: VMat.inlamp.color },
+    });
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float kind;\nvarying float vKind;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = kind;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vKind;\nuniform vec3 kBody, kHead, kTail, kLamp;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `if (vKind < .5) totalEmissiveRadiance = kBody;
+        else if (vKind < 1.5) totalEmissiveRadiance *= vColor.rgb;
+        else {
+          totalEmissiveRadiance = vKind < 2.5 ? kHead : vKind < 3.5 ? kTail : vKind < 4.5 ? kLamp : diffuseColor.rgb;
+          diffuseColor.rgb = vec3(0.);
+        }`,
+      )
+      // the body takes shadows, the inside does not
+      .replace(
+        '#include <lights_fragment_begin>',
+        THREE.ShaderChunk.lights_fragment_begin.replaceAll('&& receiveShadow', '&& receiveShadow && vKind < .5'),
+      );
   };
-  return q;
+  return m;
+}
+const hullMat = (more) =>
+  kinds(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffe9c4, emissiveIntensity: 0.1, ...more }));
+const PANES = { glass: [new THREE.Color(0x9db8c2), 0.24], tint: [new THREE.Color(0x3c484d), 0.4] };
+/* Joins batches into one geometry. Each comes with the number of the bone it hangs on (see vehicleMesh). */
+function fuse(list, { panes = false, uv = false } = {}) {
+  const P = [],
+    N = [],
+    C = [],
+    K = [],
+    U = [],
+    B = [],
+    I = [];
+  for (const [batch, bone] of list)
+    for (const b of batch.m.values()) {
+      const pane = PANES[b.mat];
+      if (!!pane !== panes) continue;
+      const o = P.length / 3,
+        n = b.p.length / 3;
+      for (const v of b.p) P.push(v);
+      for (const v of b.n) N.push(v);
+      for (const v of b.i) I.push(v + o);
+      if (uv) for (const v of b.u) U.push(v);
+      for (let i = 0; i < n; i++) {
+        B.push(bone, 0, 0, 0);
+        if (pane) C.push(pane[0].r, pane[0].g, pane[0].b, pane[1]);
+        else {
+          C.push(b.c[i * 3], b.c[i * 3 + 1], b.c[i * 3 + 2]);
+          K.push(KIND[b.mat]);
+        }
+      }
+    }
+  const g = new THREE.BufferGeometry(),
+    n = B.length / 4;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, panes ? 4 : 3));
+  if (!panes) g.setAttribute('kind', new THREE.Uint8BufferAttribute(K, 1));
+  if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(B, 4));
+  g.setAttribute(
+    'skinWeight',
+    new THREE.Uint8BufferAttribute(
+      new Uint8Array(n * 4).map((_, i) => (i % 4 ? 0 : 1)),
+      4,
+    ),
+  );
+  g.setIndex(I);
+  return g;
 }
 const cache = new Map();
 /* geometry shared by every vehicle of one type and colour */
 function body(kind, type, look) {
   const key = kind + type + (look || '');
   if (cache.has(key)) return cache.get(key);
-  VMat.cabin ||= cabinMat();
-  VMat.tint ||= Object.assign(VMat.glass.clone(), { color: new THREE.Color(0x3c484d), opacity: 0.4 });
+  VMat.hull ||= hullMat();
+  VMat.pane ||= Object.assign(VMat.glass.clone(), { color: new THREE.Color(1, 1, 1), opacity: 1, vertexColors: true });
   const m = MODELS[type],
     { hw, floor: F, L } = m,
     H = L / 2,
@@ -889,7 +961,7 @@ function body(kind, type, look) {
   box(I, 'cabin', ex, F + 0.5, ez - 0.46, 0.46, 0.68, 0.1, '#2b3a4c');
   const edge = m.nw + ((hw - m.nw) * 0.3) / m.e - 0.06, // half width where the dashboard is
     dash = m.half ? [(0.06 + edge) / 2, edge - 0.06] : [0, 2 * edge],
-    dy = Math.min(0.82, fr.sill - F + 0.02);
+    dy = m.eye[1] - 0.62 - F; // its near edge: far enough under the eye to see over, near enough to be seen
   box(I, 'cabin', dash[0], F, dz + 0.12, dash[1], dy, 0.4, '#4c5355');
   if (m.half) box(I, 'cabin', 0.03 - m.nw / 2, F, H - 0.3, m.nw, dy - 0.12, 0.3, '#5c6365');
   quad(
@@ -900,7 +972,7 @@ function body(kind, type, look) {
     [dash[0] + dash[1] / 2, F + dy + 0.15, dz + 0.24],
     [dash[0] - dash[1] / 2, F + dy + 0.15, dz + 0.24],
     [0, 1, -0.4],
-    '#25292b',
+    '#4b5255',
   );
   for (let i = 0; i < 3; i++)
     box(I, 'cabin', ex - 0.2 + i * 0.2, F + dy + 0.05, dz + 0.02, 0.13, 0.045, 0.1, '#c9d2cc');
@@ -917,9 +989,11 @@ function body(kind, type, look) {
       ['#d33', '#3b5', '#fc3', '#eee', '#48c', '#eee'][i],
     );
   if (kind === 'tram') {
-    box(I, 'cabin', ex + 0.4, F + 0.55, ez + 0.12, 0.16, 0.3, 0.3, '#5d6264');
-    bar(I, [ex + 0.4, F + 0.85, ez + 0.12], [ex + 0.4, F + 1.0, ez + 0.2], 0.035, '#20242a');
-    box(I, 'cabin', ex + 0.4, F + 0.99, ez + 0.21, 0.13, 0.045, 0.045, '#b8382c');
+    const x = ex + (m.half ? 0.3 : 0.42), // the controller, a drum with a lever, stands on the dashboard
+      y = F + dy;
+    cyl(I, x, y, dz - 0.04, 0.1, 0.09, '#7d8488', 10);
+    bar(I, [x, y + 0.09, dz - 0.04], [x - 0.13, y + 0.13, dz - 0.12], 0.03, '#20242a');
+    box(I, 'cabin', x - 0.14, y + 0.1, dz - 0.13, 0.045, 0.1, 0.045, '#b8382c');
   } else {
     const c = [ex, F + dy + 0.12, dz - 0.26];
     let p = null;
@@ -971,12 +1045,7 @@ function body(kind, type, look) {
   const posts = low ? [[0.02, 0.1], [0.9, 0.98]] : [[0.02, 0.14], [0.44, 0.56], [0.86, 0.98]]; // prettier-ignore
   for (const [a, b] of posts) leaf(g0, dy1 - 0.1, a, b);
   D.quad('glass', [0.015, g0, 0.1], [0.015, g0, 0.9], [0.015, dy1 - 0.1, 0.9], [0.015, dy1 - 0.1, 0.1], [-1, 0, 0]);
-  const bake = (B) => {
-      const g = new THREE.Group();
-      return B.build(VMat, g, { shadow: false }).map((q) => [q.geometry, q.material]);
-    },
-    doors = bake(D),
-    leaves = [];
+  const leaves = [];
   for (const [a, b] of m.doors)
     for (const s of [0, 1])
       leaves.push({
@@ -985,6 +1054,20 @@ function body(kind, type, look) {
         w: (b - a) / 2,
         dz: (s ? 1 : -1) * ((b - a) / 2 - 0.06),
       });
+  const solid = [...X.map((b, i) => [b, i]), ...leaves.map((_, i) => [D, parts + i])];
+  // the two booms of a trolleybus: a metre long, stretched and aimed by Vehicle.place()
+  if (kind === 'trolley')
+    for (const i of [0, 1]) {
+      const B = new Batch(false),
+        k = type === 'low' ? '#d8a21c' : '#33383a',
+        P = (a, r, z) => [Math.cos(a) * r, Math.sin(a) * r, z];
+      for (let q = 0; q < 5; q++) {
+        const a = q * 1.2566,
+          b = a + 1.2566;
+        B.quad('v', P(a, 0.035, 0), P(b, 0.035, 0), P(b, 0.022, 1), P(a, 0.022, 1), P(a + 0.63, 1, 0), k);
+      }
+      solid.push([B, parts + leaves.length + i]);
+    }
 
   /* ---- people: the driver first, then riders in seat order, so that a range of the mesh is "the first n" ---- */
   let sd = 11 + L * 10;
@@ -1007,58 +1090,74 @@ function body(kind, type, look) {
     B.lathe('cabin', x, z - 0.015, [[0.12, y + 0.67], [0.105, y + 0.77], [0, y + 0.83]], 8, pick(HAIR)); // prettier-ignore
   };
   const crowds = [0, 1, 2].map(() => {
-    const sets = [new Batch(false), new Batch(false)],
-      ends = [[], []]; // per part: [seat number, first index, count]
+    const sets = [],
+      ends = []; // [seat number, first index, count]
+    let o = 0;
     const put = (n, x, z, y, c) => {
-      const p = parts > 1 && z < 0 ? 1 : 0,
-        b = sets[p].buf('cabin', 0, 0),
-        o = b.i.length;
-      person(sets[p], x, z, y, c);
-      ends[p].push([n, o, b.i.length - o]);
+      const B = new Batch(false);
+      person(B, x, z, y, c);
+      const l = B.buf('cabin', 0, 0).i.length;
+      sets.push([B, parts > 1 && z < 0 ? 1 : 0]);
+      ends.push([n, o, l]);
+      o += l;
     };
     put(-1, ex, ez - 0.2, F + 0.54, '#3c4654');
     seats.slice(0, MAXPAX).forEach(([x, z], i) => put(i, x, z, F + 0.5, pick(CLOTH)));
-    return sets.slice(0, parts).map((B, i) => ({ geo: B.m.size ? bake(B)[0][0] : null, ends: ends[i] }));
+    return { geo: fuse(sets), ends };
   });
 
   const r = {
     m,
     parts,
-    out: X.map(bake),
-    near: I.map(bake),
-    doors,
+    hull: fuse(solid),
+    pane: fuse(solid, { panes: true }),
+    near: fuse(I.map((b, i) => [b, i])),
     leaves,
     crowds,
     seats,
     walls,
     doorR: m.doors,
     at,
-    pick: [H, end],
   };
   cache.set(key, r);
   return r;
 }
 
 /* ---------- numbers and destination boards ---------- */
-let glyph;
-const digits = () =>
-  (glyph ||= new THREE.MeshLambertMaterial({
-    vertexColors: true,
-    alphaTest: 0.5,
-    map: canvasTex(
-      640,
-      96,
-      (g, w, h) => {
-        g.clearRect(0, 0, w, h);
-        g.fillStyle = '#fff';
-        g.font = '800 92px Arial,Helvetica,sans-serif';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        for (let i = 0; i < 10; i++) g.fillText(i, i * 64 + 32, h / 2 + 5, 58);
-      },
-      false,
-    ),
-  }));
+/* One picture per line: its destination board above, the ten digits below, and a white patch for plain plates */
+const boards = new Map();
+function signMat(S, led) {
+  const k = S.head + led;
+  if (!boards.has(k))
+    boards.set(
+      k,
+      hullMat({
+        alphaTest: 0.35,
+        map: canvasTex(
+          1024,
+          256,
+          (c, w) => {
+            c.clearRect(0, 0, w, 256);
+            c.fillStyle = led ? '#0d0e0f' : '#f2ecd9';
+            c.fillRect(0, 0, w, 128);
+            c.fillStyle = led ? '#ffab2e' : '#1d1f22';
+            c.font = '700 80px "Golos Text",Arial';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText(S.head, w / 2, 68, 985);
+            c.fillStyle = '#fff';
+            c.fillRect(768, 144, 256, 112);
+            c.font = '800 92px Arial,Helvetica,sans-serif';
+            for (let i = 0; i < 10; i++) c.fillText(i, i * 64 + 32, 197, 58);
+          },
+          false,
+        ),
+      }),
+    );
+  return boards.get(k);
+}
+const PLATE = [0.88, 0.2, 0.9, 0.2, 0.9, 0.25, 0.88, 0.25],
+  BOARD = [0, 0.51, 1, 0.51, 1, 0.99, 0, 0.99];
 /* digits centred on o, u: the reading direction, both in local metres */
 function write(B, text, o, u, h, color, up = [0, 1, 0]) {
   const w = h * 0.6,
@@ -1069,44 +1168,19 @@ function write(B, text, o, u, h, color, up = [0, 1, 0]) {
       p = (k, v) => [0, 1, 2].map((q) => o[q] + u[q] * (s + k * w) + up[q] * (v - 0.5) * h);
     // hints point against the reading direction's right-hand normal, towards the reader
     B.quad('g', p(0, 0), p(1, 0), p(1, 1), p(0, 1), [-n[0], 0, -n[2]], color, [
-      d / 10,
-      0,
-      (d + 1) / 10,
-      0,
-      (d + 1) / 10,
-      1,
-      d / 10,
-      1,
+      d / 16,
+      0.0625,
+      (d + 1) / 16,
+      0.0625,
+      (d + 1) / 16,
+      0.4375,
+      d / 16,
+      0.4375,
     ]);
   });
 }
-const boards = new Map();
-function board(S, led) {
-  const k = S.head + led;
-  if (!boards.has(k))
-    boards.set(
-      k,
-      new THREE.MeshBasicMaterial({
-        map: canvasTex(
-          1024,
-          128,
-          (c, w, h) => {
-            c.fillStyle = led ? '#0d0e0f' : '#f2ecd9';
-            c.fillRect(0, 0, w, h);
-            c.fillStyle = led ? '#ffab2e' : '#1d1f22';
-            c.font = '700 80px "Golos Text",Arial';
-            c.textAlign = 'center';
-            c.textBaseline = 'middle';
-            c.fillText(S.head, w / 2, h / 2 + 4, 985);
-          },
-          false,
-        ),
-      }),
-    );
-  return boards.get(k);
-}
-
-/* One vehicle: a group with a group per section. `i` is its number on the line, `id` its fleet number. */
+/* One vehicle, drawn as a few skinned meshes that share one skeleton. Bones: the sections (one, or two halves), then the
+   door leaves, then a trolleybus' booms. `i` is its number on the line, `id` its fleet number. */
 function vehicleMesh(kind, S, i, id) {
   const type = typeFor(kind, i),
     b = body(kind, type, S.look),
@@ -1114,44 +1188,34 @@ function vehicleMesh(kind, S, i, id) {
     H = m.L / 2,
     g = new THREE.Group(),
     U = g.userData,
-    mesh = (geo, mat, p, shadow) => {
-      const q = new THREE.Mesh(geo, mat);
-      q.castShadow = !!shadow;
-      q.receiveShadow = mat === VMat.v;
-      p.add(q);
+    node = (parent) => {
+      const q = new THREE.Object3D();
+      q.rotation.order = 'YXZ';
+      parent.add(q);
       return q;
     };
-  U.riders = []; // everything that is only drawn close by: interiors and people
-  U.crowd = [];
-  U.leaves = [];
-  U.secs = b.out.map((list, p) => {
-    const s = new THREE.Group();
-    s.rotation.order = 'YXZ';
-    for (const [geo, mat] of list) mesh(geo, mat, s, mat === VMat.v);
-    for (const [geo, mat] of b.near[p]) U.riders.push(mesh(geo, mat, s));
-    const c = b.crowds[i % 3][p];
-    if (c.geo) {
-      const o = new THREE.BufferGeometry(); // shares the buffers, keeps its own ranges
-      for (const k in c.geo.attributes) o.setAttribute(k, c.geo.attributes[k]);
-      o.setIndex(c.geo.index);
-      o.boundingSphere = c.geo.boundingSphere;
-      U.crowd.push({ q: mesh(o, [VMat.cabin], s), geo: o, ends: c.ends });
-      U.riders.push(U.crowd.at(-1).q);
-    }
-    const own = b.leaves.filter((l) => l.part === p);
-    if (own.length)
-      U.leaves.push({
-        own,
-        ms: b.doors.map(([geo, mat]) => {
-          const q = new THREE.InstancedMesh(geo, mat, own.length);
-          q.frustumCulled = false; // hidden with the vehicle
-          s.add(q);
-          return q;
-        }),
-      });
-    g.add(s);
-    return s;
-  });
+  U.secs = Array.from({ length: b.parts }, () => node(g));
+  U.leaves = b.leaves.map((l) => Object.assign(node(U.secs[l.part]), { leaf: l }));
+  if (kind === 'trolley') U.poles = [node(g), node(g)];
+  const bones = [...U.secs, ...U.leaves, ...(U.poles || [])],
+    skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), // prettier-ignore
+    room = new THREE.Sphere(new THREE.Vector3(0, 2, 0), H + (U.poles ? 7 : 3)),
+    mesh = (geo, mat, shadow) => {
+      const q = new THREE.SkinnedMesh(geo, mat);
+      q.bind(skeleton, new THREE.Matrix4());
+      q.boundingSphere = room;
+      q.castShadow = q.receiveShadow = !!shadow;
+      g.add(q);
+      return q;
+    };
+  mesh(b.hull, VMat.hull, true);
+  mesh(b.pane, VMat.pane);
+  const c = b.crowds[i % 3],
+    geo = new THREE.BufferGeometry(); // shares the buffers, keeps its own ranges
+  for (const k in c.geo.attributes) geo.setAttribute(k, c.geo.attributes[k]);
+  geo.setIndex(c.geo.index);
+  U.crowd = { q: mesh(geo, [VMat.hull]), geo, ends: c.ends };
+  U.riders = [mesh(b.near, VMat.hull), U.crowd.q]; // only drawn close by: interiors and people
   // route and fleet numbers
   const T = [new Batch(false), new Batch(false)],
     front = (x, y, d = 0.02) => [x, y, b.at([0, H, m.rake], y)[2] + d],
@@ -1172,6 +1236,7 @@ function vehicleMesh(kind, S, i, id) {
         [x - w / 2, d[1], d[2]],
         [0, 0, 1],
         k,
+        PLATE,
       );
     }
     write(T[0], S.no, front(0, 2.42, 0.035), fwd, 0.23, c);
@@ -1191,13 +1256,12 @@ function vehicleMesh(kind, S, i, id) {
     const led = type === 'low',
       w = led ? 0.86 : 0.74,
       by = led ? 2.62 : m.head + 0.05,
-      q = [0, 0, 1, 0, 1, 1, 0, 1],
       a = front(0, by),
       d = front(0, by + 0.24),
       sy = led ? 2.1 : m.sill + 0.04,
       sz = m.doors.at(-1)[0] - 0.75,
       x = -hwOf(m) - 0.012;
-    T[0].quad('b', [-w, a[1], a[2]], [w, a[1], a[2]], [w, d[1], d[2]], [-w, d[1], d[2]], [0, 0, 1], '#fff', q);
+    T[0].quad('b', [-w, a[1], a[2]], [w, a[1], a[2]], [w, d[1], d[2]], [-w, d[1], d[2]], [0, 0, 1], '#fff', BOARD);
     T[0].quad(
       'b',
       [x, sy, sz - 0.55],
@@ -1206,23 +1270,10 @@ function vehicleMesh(kind, S, i, id) {
       [x, sy + 0.17, sz - 0.55],
       [-1, 0, 0],
       '#fff',
-      q,
+      BOARD,
     );
   }
-  T.forEach((B, p) => {
-    if (B.m.size) B.build({ g: digits(), v: VMat.v, b: board(S, type === 'low') }, U.secs[p], { shadow: false });
-  });
-  if (kind === 'trolley')
-    U.poles = [0, 1].map(() => {
-      const q = mesh(
-        poleGeo,
-        (VMat.boom ||= new THREE.MeshLambertMaterial({ color: type === 'low' ? 0xd8a21c : 0x33383a })),
-        g,
-        true,
-      );
-      q.rotation.order = 'YXZ';
-      return q;
-    });
+  mesh(fuse(T.map((B, p) => [B, p]), { uv: true }), signMat(S, type === 'low')); // prettier-ignore
   Object.assign(U, {
     type,
     seats: b.seats,
@@ -1231,44 +1282,40 @@ function vehicleMesh(kind, S, i, id) {
     doorZ: b.doorR.map((d) => (d[0] + d[1]) / 2),
     poleY: m.top + 0.42,
     // what the rest of the game asks of a vehicle
-    size: { L: m.L, hw: m.hw, floor: m.floor, eye: m.eye, joint: !!m.joint, sill: m.sill },
+    size: { L: m.L, hw: m.hw, floor: m.floor, eye: [m.eye[0], m.eye[1], H - 1.5], joint: !!m.joint, sill: m.sill },
   });
   slideDoors(U, m.hw, 0);
   return g;
 }
 const hwOf = (m) => m.hw + 0.012;
-const poleGeo = new THREE.CylinderGeometry(0.022, 0.035, 1, 5).translate(0, 0.5, 0).rotateX(Math.PI / 2);
 
-const _m = new THREE.Matrix4();
 function slideDoors(U, hw, k) {
   if (U.open === k) return;
   U.open = k;
-  for (const { own, ms } of U.leaves) {
-    own.forEach((l, i) => {
-      _m.makeScale(1, 1, l.w).setPosition(-hw - 0.03 - Math.min(0.05, k * 0.3), 0, l.z + l.dz * k);
-      for (const q of ms) q.setMatrixAt(i, _m);
-    });
-    for (const q of ms) q.instanceMatrix.needsUpdate = true;
+  for (const q of U.leaves) {
+    q.position.set(-hw - 0.03 - Math.min(0.05, k * 0.3), 0, q.leaf.z + q.leaf.dz * k);
+    q.scale.z = q.leaf.w;
   }
 }
 /* the first `n` riders, without the one in seat number `skip`; the driver unless the player drives */
 function showCrowd(U, n, skip, driver) {
   for (const r of U.riders) r.visible = true;
-  for (const { q, geo, ends } of U.crowd) {
-    geo.clearGroups();
-    let from = -1,
-      to = 0;
-    for (const [i, o, c] of ends) {
-      const on = i < 0 ? driver : i < n && i !== skip;
-      if (on && from < 0) from = o;
-      if (on) to = o + c;
-      else if (from >= 0) {
-        geo.addGroup(from, to - from, 0);
-        from = -1;
-      }
+  const { q, geo, ends } = U.crowd;
+  geo.clearGroups();
+  let from = -1,
+    to = 0;
+  for (const [i, o, c] of ends) {
+    const on = i < 0 ? driver : i < n && i !== skip;
+    if (on && from < 0) from = o;
+    if (on) to = o + c;
+    else if (from >= 0) {
+      geo.addGroup(from, to - from, 0);
+      from = -1;
     }
-    if (from >= 0) geo.addGroup(from, to - from, 0);
-    q.visible = geo.groups.length > 0;
   }
+  if (from >= 0) geo.addGroup(from, to - from, 0);
+  q.visible = geo.groups.length > 0;
 }
-export { vehicleMesh, slideDoors, showCrowd, CLOTH, SKIN, HAIR, MAXPAX };
+/* the materials that glow more at night */
+const vehicleMats = () => (VMat.hull ? [VMat.hull, ...boards.values()] : []);
+export { vehicleMats, vehicleMesh, slideDoors, showCrowd, CLOTH, SKIN, HAIR, MAXPAX };

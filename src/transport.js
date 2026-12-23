@@ -48,15 +48,22 @@ class Path {
       if (d > Math.PI) d = 2 * Math.PI - d;
       this.v[i] = d < 0.03 ? 99 : clamp(1.75 / Math.sqrt(d / 8), 3.2, 99);
     }
-    // rails that leave the carriageway (the Zhetysu loop) lie as high as the ground beside it
-    this.up = new Float32Array(N);
-    if (L.mode === 'tram') {
-      const off = this.p.map(([x, z]) => {
-        const q = nearestRoad(x, z, 14, (r) => r.k !== 'pedestrian');
-        return !q || q.d > q.road.w / 2 - 0.9 ? KERB : 0;
+    // rails that leave the carriageway (the Zhetysu loop) lie as high as the ground beside it, each rail by itself
+    this.rail = [-0.76, 0.76].map((o) => {
+      const h = new Float32Array(N);
+      if (L.mode !== 'tram') return h;
+      const off = this.p.map(([x, z], i) => {
+        const d = this.dir(i),
+          q = nearestRoad(x - Math.cos(d) * o, z + Math.sin(d) * o, 14, (r) => r.k !== 'pedestrian');
+        return !q || q.d > q.road.w / 2 - 0.25 ? KERB : 0;
       });
-      for (let i = 0; i < N; i++) for (let k = -4; k <= 4; k++) this.up[i] += off[(i + k + N) % N] / 9;
-    }
+      // up before the edge and down after it, never under the ground
+      for (let i = 0; i < N; i++)
+        for (let k = -3; k <= 3; k++)
+          h[i] += Math.max(...[-3, -2, -1, 0, 1, 2, 3].map((j) => off[(i + k + j + N) % N])) / 7;
+      return h;
+    });
+    this.up = this.rail[0].map((h, i) => (h + this.rail[1][i]) / 2);
     this.gates = L.gates.map(([s, phase]) => ({ s: Math.round(s * k) % N, ns: phase === 0 }));
     this.stops = L.stops.map(([n, s]) => {
       const i = Math.round(s * k) % N;
@@ -194,7 +201,7 @@ function buildLineside(world, M) {
           ]) {
             const q = [side(i, o - h), side(i, o + h), side(j, o + h), side(j, o - h)].map((q, k) => [
               q[0],
-              y + p.up[k < 2 ? i : j % N],
+              y + p.rail[o < 0 ? 0 : 1][k < 2 ? i : j % N],
               q[1],
             ]);
             B.quad('plain', ...q, [0, 1, 0], c);
@@ -347,7 +354,7 @@ const poles = [],
   })();
 /* arrivals: seconds until each vehicle reaches a stop, from its distance, the stops on the way and
    the junctions. The three rates per line were fitted to the game's own traffic (about 9 s off on average). */
-const RATE = { tram: [0.114, 14.13, 2.38], trolley: [0.099, 13.88, 5.76], bus: [0.101, 13.94, 4.33] };
+const RATE = { tram: [0.115, 12.27, 3.43], trolley: [0.099, 13.88, 5.76], bus: [0.1, 14.0, 4.38] };
 function arrivals(q) {
   const p = q.path,
     r = RATE[p.line],
@@ -464,7 +471,7 @@ class Vehicle {
         cs = Math.cos(this.yaw) * l,
         f = H(this.x + sn, this.z + cs),
         b = H(this.x - sn, this.z - cs);
-      this.y = (f + b) / 2; // ground height under the middle
+      this.y = (f + b) / 2 + (this.free ? 0 : this.path.up[this.s | 0]); // ground height under the middle
       this.grade = (f - b) / (2 * l);
       this.yaws[0] = this.yaws[1] = this.yaw;
       this.grades[0] = this.grades[1] = this.grade;
