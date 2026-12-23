@@ -79,6 +79,8 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - There are no lamps underground. Light is painted: `washed()` in `looks.js` draws a vault's glow and shade as one picture
   (`lightEvery` metres long), and `lit()` materials skip tone mapping, so white stays white. End walls run on behind the
   vault (`over` in `gable`) so that no gap opens where the two outlines differ.
+- Pieces of a leaning wall must be cut at the same heights (`Y` in `arcade`), or cracks open between them. Two surfaces
+  never share a plane: set one a few centimetres in front (the granite over the slabs in `stair`).
 - **Verified** (photos, OpenStreetMap): places and numbers of the 18 entrances, station order, lengths and names, the
   look of the six halls, the glass roof at Auezov Theatre, the front of Zhibek Zholy. **Estimated:** ticket halls, street
   roofs at Raiymbek batyr, Abay and Baikonur, the open stair at Almaly, side platforms of Zhibek Zholy, Almaly and Abay,

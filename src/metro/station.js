@@ -539,12 +539,15 @@ function wayOut(ctx, e, main, exits) {
       floor: (x) => up + L.rise + Math.min(3.1, 0.6 + oval(EH, 3.5)(x)),
       c: '#4b4640',
     });
-    // the walls round both mouths of the tunnel
-    const mouth = (q, h, to) =>
-      gable(B, 'plain', -EH, EH, () => h + 3.5, q, to, {
-        floor: (x) => h + Math.min(3.5, 0.6 + oval(EH, 3.5)(x)),
-        c: W.wall,
-      });
+    // the walls round both mouths of the tunnel: cut where the vault is cut and 5 cm smaller, so they hide its edge
+    const lip = tube.map(([x, v]) => [(x * (EH - 0.05)) / EH, v - up - 0.05]).reverse(),
+      mouth = (q, h, to) =>
+        gable(B, 'plain', -EH, EH, () => h + 3.5, q, to, {
+          n: 1,
+          cuts: lip.map((p) => p[0]),
+          floor: (x) => h + Math.min(3.5, Math.max(0, roofAt(lip, x))),
+          c: W.wall,
+        });
     mouth(zc - 0.02, up, -1);
     mouth(zd + 0.02, up + L.rise, 1);
     const STEP = 0.4,
@@ -684,8 +687,8 @@ function wayOut(ctx, e, main, exits) {
       'plain',
       [-EH, y + 3.4, zd],
       [EH, y + 3.4, zd],
-      [EH, y + 3.4, ze],
-      [-EH, y + 3.4, ze],
+      [EH, y + 3.4, ze + 0.05], // on into the ticket hall: no pinholes between the two ceilings
+      [-EH, y + 3.4, ze + 0.05],
       [0, -1, 0],
       '#e4e3de',
     );

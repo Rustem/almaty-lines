@@ -2327,8 +2327,8 @@ const baikonur = () => {
           s,
           X: (y) => X(y) - 0.07,
           back: 4.83,
-          z0: z - PW / 2,
-          z1: z + PW / 2,
+          z0: z - PW / 2 - 0.03,
+          z1: z + PW / 2 + 0.03,
           top: 2.98,
           zs: [z],
           w: 2.9,
@@ -2338,9 +2338,40 @@ const baikonur = () => {
           trim: 'blue',
           trimC: '#123f95',
           reveal: '#1a4aa6',
-          rows: 2,
+          rows: 3,
           n: 14,
         });
+        // the plate stands a little proud of the white pier: close its edges, or the platform shows through beside it
+        for (const e of [-1, 1]) {
+          const q = z + e * (PW / 2 + 0.03),
+            edge = (x0, x1, a, b) =>
+              hall.quad(
+                'blue',
+                [s * x0(a), a, q],
+                [s * x1(a), a, q],
+                [s * x1(b), b, q],
+                [s * x0(b), b, q],
+                [0, 0, e],
+                '#123f95',
+              );
+          for (const [a, b] of [
+            [0, 1.4],
+            [1.4, 2],
+            [2, 2.98],
+          ])
+            edge(
+              (y) => X(y) - 0.07,
+              (y) => X(y) + 0.05,
+              a,
+              b,
+            );
+          edge(
+            () => 4.78,
+            () => 4.83,
+            0,
+            2.98,
+          );
+        }
         const N = 14,
           head = (u) => 3.35 + 1.1 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.6)), 0.55),
           f = (y) => X(Math.min(y, TOP)) - 0.17 - Math.max(0, y - TOP) * 0.5;

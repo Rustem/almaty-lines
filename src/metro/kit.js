@@ -209,6 +209,8 @@ export function gable(B, mat, x0, x1, top, z, to, o = {}) {
 /* One side of an arcade: a wall that may lean, pierced by equal openings.
    s: side (+1, -1); X(y): distance of its face from the middle; back: distance of its other face;
    zs: middles of the openings, w: their width, shape(u): height of the opening at u -1..1; frame: width of the surround;
+   All pieces are cut at the same heights (Y below), jambs too: on a wall that leans in a curve, two neighbours cut at
+   different heights leave a crack between them.
    inner: { from, mat, c, plinth, plinthMat, plinthC }: another lining from that distance on, over a plinth */
 export function arcade(B, o) {
   const { s, X, back, z0, z1, top, zs, w, shape, wall, trim } = o,
@@ -216,13 +218,26 @@ export function arcade(B, o) {
     R = o.rows || 7,
     us = o.us || 1,
     vs = o.vs || us,
+    feet = shape ? [shape(-1), shape(1)].filter((y) => y > 0.01 && y < top) : [],
+    Y = [
+      0,
+      ...Array.from({ length: R - 1 }, (_, i) => (top * (i + 1)) / R).filter((y) =>
+        feet.every((f) => Math.abs(f - y) > 0.12),
+      ),
+      ...new Set(feet),
+      top,
+    ].sort((a, b) => a - b),
+    leans = Y.some((y) => Math.abs(X(y) - X(0) - ((X(top) - X(0)) * y) / top) > 1e-4),
     patch = (a, b, ya, yb) => {
-      for (let r = 0; r < R; r++) {
-        const p = (z, y0, t) => {
-            const y = y0 + (top - y0) * t;
-            return [s * X(y), y, z];
-          },
-          q = [p(a, ya, r / R), p(b, yb, r / R), p(b, yb, (r + 1) / R), p(a, ya, (r + 1) / R)];
+      for (let r = 0; r + 1 < Y.length; r++) {
+        if (Y[r + 1] <= Math.min(ya, yb) + 1e-6) continue;
+        const p = (z, y) => [s * X(y), y, z],
+          q = [
+            p(a, Math.max(ya, Y[r])),
+            p(b, Math.max(yb, Y[r])),
+            p(b, Math.max(yb, Y[r + 1])),
+            p(a, Math.max(ya, Y[r + 1])),
+          ];
         const m = (q[0][1] + q[2][1]) / 2;
         B.quad(
           wall,
@@ -247,13 +262,19 @@ export function arcade(B, o) {
     fw = o.frame || 0;
   for (const c of [...zs].sort((a, b) => a - b)) {
     if (c - h > z) patch(z, c - h, 0, 0);
-    const path = [[c - h, 0]];
+    const cuts = (y) => (leans ? Y.filter((v) => v > 0 && v < y - 1e-6) : []),
+      path = [[c - h, 0], ...cuts(shape(-1)).map((y) => [c - h, y])];
     for (let j = 0; j <= N; j++) {
       const u = -1 + (2 * j) / N;
       path.push([c + u * h, shape(u)]);
       if (j < N) patch(c + u * h, c + (u + 2 / N) * h, shape(u), shape(u + 2 / N));
     }
-    path.push([c + h, 0]);
+    path.push(
+      ...cuts(shape(1))
+        .reverse()
+        .map((y) => [c + h, y]),
+      [c + h, 0],
+    );
     // the outward direction at each point of the opening's edge
     const out = path.map((p, i) => {
       const a = path[Math.max(0, i - 1)],
@@ -279,7 +300,6 @@ export function arcade(B, o) {
       if (o.inner) {
         // laid just in front of the first lining
         const q = o.inner,
-          foot = a[1] < 0.01 || b[1] < 0.01,
           k = (p, d) => [p[1] + mid[1] * d, p[0] + mid[2] * d],
           strip = (m, y0, y1, d, x1, c) => {
             const [A, D] = [k([a[0], a[1] < b[1] ? y0 : y1], d), k([b[0], a[1] < b[1] ? y1 : y0], d)];
@@ -295,8 +315,8 @@ export function arcade(B, o) {
             ]);
           };
         const [y0, y1] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
-        strip(q.mat, foot ? q.plinth : y0, y1, 0.02, back - 0.35, q.c);
-        if (foot) strip(q.plinthMat, 0, q.plinth, 0.04, back - 0.35, q.plinthC);
+        if (y1 > q.plinth) strip(q.mat, Math.max(y0, q.plinth), y1, 0.02, back - 0.35, q.c);
+        if (y0 < q.plinth) strip(q.plinthMat, y0, Math.min(y1, q.plinth), 0.04, back - 0.35, q.plinthC);
       }
       if (!fw) continue;
       const A = [a[0] + out[i][0] * fw, Math.min(top - 0.02, a[1] + out[i][1] * fw)],

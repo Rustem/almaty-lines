@@ -302,45 +302,63 @@ function stair(B, w) {
     '#8d8780',
   );
   B.quad('plain', [-hw, k, 0], [hw, k, 0], [hw, k, 1], [-hw, k, 1], [0, 1, 0], '#a39c93');
+  // the granite starts half a metre below the ground, on one straight line along each side and across the back
+  const z0 = 0.1,
+    z1 = back + 0.8,
+    PARAPET = 1.45,
+    side = (s) => s * (hw + 0.34),
+    foot0 = (s, z) => {
+      const p = gy(side(s), z0),
+        q = gy(side(s), z1);
+      return p + ((q - p) * (z - z0)) / (z1 - z0) - 0.5;
+    };
   for (const s of [-1, 1]) {
     const x = s * hw,
-      o = s * (hw + 0.34);
-    // the wall of the well, in slabs with dark joints
-    const j = x + s * 0.03;
+      o = side(s);
+    // the wall of the well, in slabs with dark joints, up behind the foot of the granite
+    const j = x + s * 0.03,
+      f = x - s * 0.03;
     B.quad(
       'plain',
       [j, deep, 0.9],
       [j, deep, back + 0.3],
-      [j, gy(x, back + 0.3), back + 0.3],
-      [j, gy(x, 0.9), 0.9],
+      [j, foot0(s, back + 0.3) + 0.1, back + 0.3],
+      [j, foot0(s, 0.9) + 0.1, 0.9],
       [-s, 0, 0],
       '#4c4a46',
     );
     for (let q = 0.9; q < back + 0.25; q += 1.6) {
       const e = Math.min(back + 0.25, q + 1.58);
-      B.quad('plain', [x, deep, q], [x, deep, e], [x, gy(x, e), e], [x, gy(x, q), q], [-s, 0, 0], wallC);
+      B.quad(
+        'plain',
+        [x, deep, q],
+        [x, deep, e],
+        [x, foot0(s, e) + 0.1, e],
+        [x, foot0(s, q) + 0.1, q],
+        [-s, 0, 0],
+        wallC,
+      );
     }
-    // granite parapet on the ground
-    const a0 = gy(o, 0.1) - 0.5,
-      a1 = gy(o, back + 0.8) - 0.5,
-      t0 = gy(o, 0.1) + 0.95,
-      t1 = gy(o, back + 0.8) + 0.95,
-      z0 = 0.1,
-      z1 = back + 0.8;
+    // granite parapet: its inner face stands 3 cm in front of the slabs, so the two never share a plane
+    const a0 = foot0(s, z0),
+      a1 = foot0(s, z1),
+      t0 = a0 + PARAPET,
+      t1 = a1 + PARAPET;
     B.quad('plain', [o, a0, z0], [o, a1, z1], [o, t1, z1], [o, t0, z0], [s, 0, 0], GRANITE);
-    B.quad('plain', [x, a0, z0], [x, a1, z1], [x, t1, z1], [x, t0, z0], [-s, 0, 0], GRANITE);
+    B.quad('plain', [f, a0, z0], [f, a1, z1], [f, t1, z1], [f, t0, z0], [-s, 0, 0], GRANITE);
     B.quad(
       'plain',
-      [x - s * 0.04, t0, z0],
-      [x - s * 0.04, t1, z1],
+      [f - s * 0.04, t0, z0],
+      [f - s * 0.04, t1, z1],
       [o + s * 0.04, t1, z1],
       [o + s * 0.04, t0, z0],
       [0, 1, 0],
       '#a08070',
     );
-    B.quad('plain', [x, a0, z0], [o, a0, z0], [o, t0, z0], [x, t0, z0], [0, 0, -1], GRANITE);
+    B.quad('plain', [f, a0, z0], [o, a0, z0], [o, t0, z0], [f, t0, z0], [0, 0, -1], GRANITE);
     // lamps along the wall
-    for (const b of [3.4, 8, 12.6]) B.box('mlight', x - s * 0.05, k - drop(b) + 2.05, b, 0.08, 0.12, 1.1, '#ffe9c0');
+    for (const b of [4.6, 8, 12.6])
+      B.box('mlight', x - s * 0.05, Math.min(k - drop(b) + 2.05, foot0(s, b) - 0.2), b, 0.08, 0.12, 1.1, '#ffe9c0');
     // handrails down the stair
     const h = (b) => k - drop(b) + 0.95;
     const pts = [1, mid, mid + 1.3, foot, back - 0.6];
@@ -348,16 +366,26 @@ function stair(B, w) {
       bar(B, 'plain', [x - s * 0.12, h(pts[i]), pts[i]], [x - s * 0.12, h(pts[i + 1]), pts[i + 1]], 0.055, STEELC);
   }
   // behind the head of the well
-  const bt = gy(0, back + 0.8) + 0.95;
-  B.box('plain', 0, gy(0, back + 0.6) - 0.6, back + 0.55, hw * 2 + 0.68, bt - gy(0, back + 0.6) + 0.6, 0.34, GRANITE);
+  const zf = back + 0.17,
+    across = (z, up, x) => [-1, 1].map((s) => [s * x, foot0(s, z) + up, z]),
+    head = (z, x, n) => {
+      const [p, q] = across(z, 0, x),
+        [u, v] = across(z, PARAPET, x);
+      B.quad('plain', p, q, v, u, [0, 0, n], GRANITE);
+    };
+  head(zf, hw, -1);
+  head(z1, hw + 0.34, 1);
+  const [ca, cb] = across(zf - 0.04, PARAPET, hw - 0.07),
+    [cc, cd] = across(z1, PARAPET, hw - 0.07);
+  B.quad('plain', ca, cb, cd, cc, [0, 1, 0], '#a08070');
   // the doors: lit glass in steel frames under the station's name
   const dh = 2.35;
   B.quad(
     'plain',
     [-hw, deep + dh, back + 0.2],
     [hw, deep + dh, back + 0.2],
-    [hw, gy(0, back), back + 0.2],
-    [-hw, gy(0, back), back + 0.2],
+    [hw, foot0(1, back + 0.2) + 0.1, back + 0.2],
+    [-hw, foot0(-1, back + 0.2) + 0.1, back + 0.2],
     [0, 0, -1],
     wallC,
   );
