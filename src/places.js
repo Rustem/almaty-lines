@@ -72,9 +72,10 @@ export const PLACES = [
     'Palace of Schoolchildren',
     1305,
     1995,
-    1200,
-    1965,
-    'A stepped 1980s palace with its own observatory dome, on Dostyk Avenue.',
+    1240,
+    2014,
+    "The golden dome and observatory tower of the old Pioneers' Palace, opened in 1983.",
+    { yaw: 1.92 },
   ),
   P('museum', 'Central State Museum', 617, 2206, 520, 2215, 'Blue domes over the story of the whole country.'),
   P(

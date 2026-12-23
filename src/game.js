@@ -6,7 +6,7 @@ import { rnd, rr, Batch, canvasTex, rt, U, makeMaterials } from './city.js';
 import { H, KERB, map, nearestRoad, net, streetName } from './map.js';
 import { City, hash, lookup, onSurface } from './chunks.js';
 import { addFacades, chimney } from './facades.js';
-import { W, groundAt, hold as keepIn, on, pushOut, solid } from './world.js';
+import { W, groundAt, hold as keepIn, on, onPad, pushOut, solid } from './world.js';
 import { furnish, offRoad } from './streets.js';
 import { Pools, items } from './pool.js';
 import { lightPools, poolGeometry, streetKit, streetMaterials } from './streetscape.js';
@@ -24,7 +24,6 @@ import {
   placeSun,
   snowline,
   sunAt,
-  towerLight,
   weather,
 } from './light.js';
 import { facades, pavedOver, placeLandmarks, settleLandmarks } from './landmarks/index.js';
@@ -1945,9 +1944,10 @@ const LANDMARKS = placesThen(PLACES);
       return mini();
     }
     const p = G.p,
-      s = p.top || G.gon ? null : streetName(p.x, p.z),
+      hill = p.top || G.gon || onPad(p.x, p.z), // by cabin, or on foot up the slope
+      s = hill ? null : streetName(p.x, p.z),
       r = G.ride;
-    if (p.top || G.gon) {
+    if (hill) {
       txt('st', 'Kök-Töbe');
       txt('st2', G.gon ? KT.name : 'park above the city');
     } else if (s) {
@@ -2501,7 +2501,6 @@ const LANDMARKS = placesThen(PLACES);
       ch = true;
     }
     if (ch) applyLight();
-    towerLight(G.time);
     if (!G.started) {
       const a = G.time * 0.02;
       cam.position.set(60 + Math.sin(a) * 6, H(60, -330) + 42, -330);
@@ -2514,7 +2513,8 @@ const LANDMARKS = placesThen(PLACES);
     {
       const h = clamp(
         // low enough to open in the first seconds of the ride, above anybody in the street or in a bus
-        (cam.position.y - (p1.top || G.gon ? H(...KT.A) : H(cam.position.x, cam.position.z)) - 5) / 60,
+        (cam.position.y - (p1.top || G.gon || onPad(p1.x, p1.z) ? H(...KT.A) : H(cam.position.x, cam.position.z)) - 5) /
+          60,
         0,
         1,
       );
@@ -2878,7 +2878,10 @@ const LANDMARKS = placesThen(PLACES);
         fine: touch ? 60 : 100,
         replaced: new Set([...TOWER_PARTS, ...METRO.replaced]),
         clear: (x, z) =>
-          (x > P[0] - 6 && x < P[2] + 6 && z > P[1] - 6 && z < P[3] + 6) || underCable(x, z) || METRO.clear(x, z),
+          (x > P[0] - 6 && x < P[2] + 6 && z > P[1] - 6 && z < P[3] + 6) ||
+          underCable(x, z) ||
+          METRO.clear(x, z) ||
+          (x > 2622 && x < 2702 && z > 2288 && z < 2370), // the view from Kok-Tobe's lookout
         plant,
         unplant,
         stops,

@@ -160,24 +160,6 @@ export function lampPoints(props, beyond) {
   return m;
 }
 
-/* ---------- the television tower: floodlit, with slowly changing colours (verified; the exact show is not known) ---------- */
-const SHOW = ['#3aa0ff', '#38d0c0', '#ffb23a', '#ff5a78', '#8a62ff'].map((c) => new THREE.Color(c)),
-  WHITE = new THREE.Color('#ffe9c4');
-let tower = null;
-export function lightTower(group, plain, make) {
-  tower = make();
-  group.traverse((m) => m.material === plain && (m.material = tower));
-}
-export function towerLight(time) {
-  if (!tower) return;
-  const t = (time / 14) % SHOW.length,
-    i = Math.floor(t),
-    f = Math.min(1, (t - i) * 4);
-  if (YEAR < 2010) tower.emissive.copy(WHITE);
-  else tower.emissive.copy(SHOW[(i + SHOW.length - 1) % SHOW.length]).lerp(SHOW[i], f);
-  tower.emissiveIntensity = NIGHT.value * 0.32;
-}
-
 /* ---------- rain and snow: a box of drops that hangs in the world around the camera, moved in the shader ---------- */
 export function weather(count) {
   let q = 7;

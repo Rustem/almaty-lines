@@ -25,7 +25,8 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/metro/` | The metro. `index.js`: the `METRO` controller, the only part `game.js` calls. `line.js`: line, trains as a function of the clock. `station.js`: the shared platform, stair, escalator and ticket hall; `looks.js`: what makes each station itself. `train.js`, `people.js`, `kit.js` (materials, vaults, arcades), `street.js` (entrances). |
 | `src/bikes.js` | Bicycles and scooters: where they stand, the player's ride (`G.bike`), other riders. |
 | `src/bikeforms.js` | Their shapes: bicycles, scooter, dock, riders, the player's hands, and the one material for all. |
-| `src/koktobe.js` | Gondola on its real line, hilltop park, TV tower. |
+| `src/koktobe.js` | Gondola on its real line, its two stations. |
+| `src/koktobe-park.js`, `src/koktobe-tower.js` | The hilltop park of today; the TV tower and its light at night. |
 | `src/sound.js` | All sound, synthesised: see "Sound" below. |
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, frame loop, boot. `plant()` fills a chunk. |

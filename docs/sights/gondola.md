@@ -105,8 +105,8 @@ a few platform lamps; cabins dark. Hours: about 10:00 to 22:00 (V, OSM), later a
 - Today: the 2016 gondola with rebuilt stations. Overhauled November 2025, reopened 20 November. V
 - Photos from 2007 to 2012 on Commons show the **old** system: do not model from them.
 ## The game now (`src/koktobe.js`) against this
-34 cabins (real 17), about 10 estimated pylons (real 6), white vaulted stations (real: dark glass box below,
-grey-clad building above).
+34 cabins (real 17), about 10 estimated pylons (real 6). Stations rebuilt from the photos: dark glass box below,
+white barrel roof on grey boards above; their sides and insides are estimated.
 ## Unknown
 Tower heights and exact places; which side the cabins go up; rope spacing (game uses 5.8 m); other cabin colours;
 upper station shape; station sides not photographed; night lighting; architect.

@@ -83,7 +83,7 @@ Two-storey cottage standing on its roof. A flat dark green slab on top (#24402f)
 Present state of the area south of the domes; exact wheel and house positions; which rides are running; apple fountain's look; railing design at the viewpoints; mosaic colours.
 
 ## For the model
-The game's present tower (`src/koktobe.js`) is a 159 m model scaled up: its pods, red-white banded mast and flared foot do not match the table above.
+Built to this table in `src/koktobe-tower.js` and `src/koktobe-park.js`. Not built: the "I love Almaty" sign, the southern rides, the zoo, the mosaic.
 
 ## Sources
 - https://ru.wikipedia.org/wiki/Алматинская_телебашня , https://en.wikipedia.org/wiki/Almaty_Tower
