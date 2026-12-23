@@ -1,5 +1,8 @@
 # From proof of concept to a real game
 
+**Owner's go-ahead, 23 December 2026:** KBTU confirmed ("looks great"); work through the night approved, results in the
+morning, then the time periods. The night's log is `docs/LOG.md`. Publishing was not part of it.
+
 The order matters. Each phase ends with something the owner can open on their phone and judge.
 Do not start a phase until the one before it is playable; a half-converted city helps nobody.
 
@@ -140,6 +143,16 @@ Move the hill, stations and tower to their true positions and proportions using 
 gondola at its real 1,620 m. Decide with the owner whether the ride takes the real six minutes or
 is shortened. The view from the top has to be affordable on a phone, which means a dedicated
 low-detail city for distance.
+
+## Time periods (asked for by the owner, 23 December 2026)
+
+Play and look at the city as it was: **Now, 2000, 1990-95**. `src/era.js` holds the year; `?year=1992` works already.
+
+- [ ] Choose the period on the title screen
+- [ ] Landmarks and other buildings appear and disappear by year (`from` / `to`)
+- [ ] Transport of the time: tram network and old rolling stock, no metro before 2011, the old two-cabin Kok-Tobe cable car
+- [ ] Street names, cars, clothes, kiosks, trees and signs of the time
+- Every dated fact goes in `data/facts/eras.json` with its source and `verified` or `estimated`
 
 ## Phase 6: Making it a game people keep
 

@@ -296,7 +296,7 @@ const block = (x0, z0, x1, z1) => [
   [x1, z1, x0, z1],
   [x0, z1, x0, z0],
 ];
-export const kbtu = {
+export default {
   id: 'kbtu',
   x: 6.15,
   z: 60.25,

@@ -6,7 +6,7 @@ import { H, KERB, map, nearestRoad, net, streetName } from './map.js';
 import { City, hash } from './chunks.js';
 import { W, groundAt, hold as keepIn, on, pushOut, solid } from './world.js';
 import { furnish } from './streets.js';
-import { placeLandmarks, settleLandmarks } from './landmarks/index.js';
+import { facades, placeLandmarks, settleLandmarks } from './landmarks/index.js';
 import { PLACES as LANDMARKS } from './places.js';
 import {
   paths,
@@ -89,7 +89,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   }
   addEventListener('resize', size);
 
-  const M = makeMaterials(),
+  const M = makeMaterials(facades),
     L = (o) => new THREE.MeshLambertMaterial(o);
   Object.assign(VMat, {
     v: L({ vertexColors: true }),
@@ -2482,7 +2482,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       return w > -14 && w < KT.L + 14 && Math.abs(dx * KT.r[0] + dz * KT.r[1]) < (w < 14 || w > KT.L - 14 ? 10 : 0);
     };
   function plant(c, g, near) {
-    if (near) placeLandmarks(c, g, M);
+    placeLandmarks(c, g, M, near);
     const cull = (g.userData.cull = []),
       put = (list, geo, mat, n, f, shadow, y = KERB) => {
         if (!list.length) return;

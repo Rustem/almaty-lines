@@ -1047,7 +1047,7 @@ const government = (g, e, W, H) => {
     part(g, '#bfa883', 225, b * bw - 11, 2.4 * m, 22, 0.75 * m);
   }
 };
-function makeMaterials() {
+function makeMaterials(extra = {}) {
   U.uN.value = softNoise();
   const L = (o) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
   const decal = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
@@ -1369,9 +1369,24 @@ function makeMaterials() {
     M.yard.userData.noCast =
       true;
   M.ao.userData.noCast = M.man.userData.noCast = true;
-  M.facades = ['lm', 'gh', 'ss', 'st0', 'st1', 'st2', 'st3', 'st4', 'st5', 'kh0', 'kh1', 'md0', 'md1', 'shop'].map(
-    (k) => M[k],
-  );
+  for (const k in extra) M[k] = facade(extra[k]);
+  M.facades = [
+    'lm',
+    'gh',
+    'ss',
+    'st0',
+    'st1',
+    'st2',
+    'st3',
+    'st4',
+    'st5',
+    'kh0',
+    'kh1',
+    'md0',
+    'md1',
+    'shop',
+    ...Object.keys(extra),
+  ].map((k) => M[k]);
   return M;
 }
 
@@ -3386,6 +3401,10 @@ let _rx = 991;
 const rx = () => (_rx = (_rx * 1664525 + 1013904223) >>> 0) / 4294967296;
 
 export {
+  plaster,
+  part,
+  glass,
+  lit,
   SLOPE,
   RIVER_X,
   NS,

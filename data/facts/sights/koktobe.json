@@ -1,0 +1,12 @@
+{
+  "slug": "koktobe",
+  "name": { "en": "Kok-Tobe", "ru": "Кок-Тобе", "kk": "Көктөбе" },
+  "osm": ["w1296886349", "r7717096", "w539144120", "w125728941", "n6490366185", "w1139102357", "w451608121", "w184780980", "w1379355543", "w1422659871"],
+  "x": 2665,
+  "z": 2460,
+  "facing": 315,
+  "height_m": { "value": 371.5, "status": "verified", "source": "TV tower above its own base; https://ru.wikipedia.org/wiki/Алматинская_телебашня and OSM r7717096" },
+  "floors": { "value": 3, "status": "verified", "source": "OSM w539144120, the technical building at the foot of the tower" },
+  "built": { "value": "tower 1975-1983 (in service 1984); park opened 2006", "status": "verified", "source": "https://ru.wikipedia.org/wiki/Алматинская_телебашня ; https://ru.wikipedia.org/wiki/Кок-Тобе" },
+  "blurb": "Kok-Tobe, the green hill above the city: the big wheel, the apple, four bronze musicians and the TV tower."
+}

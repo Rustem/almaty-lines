@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { H, KERB, map } from './map.js';
 import { col } from './city.js';
-import { skins } from './landmarks/index.js';
+import { farOut, skins } from './landmarks/index.js';
 
 const SURF = {
   // material, colour, height above the carriageway, colour from afar
@@ -149,7 +149,7 @@ function ledge(out, a, e, nx, nz, l, top, gy, skin) {
 }
 function building(q, ox, oz, near, out, solids) {
   const skin = skins.get(q.id); // a landmark's own dress; null: modelled by hand
-  if (near && skin === null) return;
+  if (skin === null && (near || farOut.has(q.id))) return;
   const rings = [q.p, ...(q.o || [])].map((r) => {
     const a = [];
     for (let i = 0; i < r.length; i += 2) a.push([ox + r[i] / 10, oz + r[i + 1] / 10]);

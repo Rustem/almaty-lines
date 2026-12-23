@@ -1,0 +1,28 @@
+{
+  "slug": "gondola",
+  "name": {
+    "en": "Kok-Tobe cable car",
+    "ru": "Канатная дорога на Кок-Тобе",
+    "kk": "Көк-Төбеге апаратын аспалы жол"
+  },
+  "osm": ["w51155893", "w24039731", "w125728941"],
+  "x": 1287,
+  "z": 1488,
+  "facing": 303,
+  "height_m": {
+    "value": 18,
+    "status": "estimated",
+    "source": "Lower station roof edge, scaled from door and cars in reference/gondola/lower-station-2019.jpg (OSM w51155893 says 12)"
+  },
+  "floors": {
+    "value": 3,
+    "status": "estimated",
+    "source": "OSM w51155893 building:levels; the glass wall hides the floors in the 2019 photo"
+  },
+  "built": {
+    "value": 2016,
+    "status": "verified",
+    "source": "https://nurbank.kz/en/bank/press-center/news/957-kanatnaya-doroga-kok-tobe-otkryta/ (gondola opened 4 March 2016; the first line opened 1967)"
+  },
+  "blurb": "Cable cars have climbed to Kok-Tobe since 1967; today's small glass cabins glide over the rooftops for 1.6 km."
+}

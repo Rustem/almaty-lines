@@ -1,0 +1,28 @@
+{
+  "slug": "central-mosque",
+  "name": {
+    "en": "Almaty Central Mosque",
+    "ru": "Центральная мечеть Алматы",
+    "kk": "Алматы орталық мешіті"
+  },
+  "osm": ["w1458254422", "w26990209", "w1348168867", "w1368462454", "w1458254423", "w1348168871", "w1368462449", "w1368462450", "w1368462451", "w1368462453", "w1368462452", "w1458254421", "w1458254446"],
+  "x": 810,
+  "z": -1396,
+  "facing": 86,
+  "height_m": {
+    "value": 47,
+    "status": "verified",
+    "source": "minaret height, https://ru.wikipedia.org/wiki/Центральная_мечеть_(Алма-Ата) ; main dome 36 m"
+  },
+  "floors": {
+    "value": 2,
+    "status": "estimated",
+    "source": "ground floor and gallery seen in reference/central-mosque/interior-2019.jpg"
+  },
+  "built": {
+    "value": 1999,
+    "status": "verified",
+    "source": "https://ru.wikipedia.org/wiki/Центральная_мечеть_(Алма-Ата)"
+  },
+  "blurb": "The Central Mosque, finished in 1999: white stone, a blue-tiled portal, golden domes and a 47 m minaret."
+}
