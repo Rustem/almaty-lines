@@ -39,7 +39,6 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `tools/osm/eras.py` | eras.json; run it after `bake.py` or after editing `data/facts/eras.json`. |
 | `tools/osm/walk.py` | walk.json, the footpaths people use; run it after `net.py`. |
 | `tools/osm/bikes.py` | bikes.json; run it after `bake.py`. |
-| `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
 

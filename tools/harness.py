@@ -4,8 +4,8 @@ The page's animation loop is stopped (G.stop = true) and tests advance the game 
 G.step(dt), so every run is deterministic. Rendering uses a software GPU: fine for correctness and
 for counting draw calls, meaningless for frame rate.
 
-Tests run against the built game in dist/, so run `npm run build` first (`npm test` does). Set GAME=poc to run
-them against the original prototype instead, to tell a regression from something that was always so.
+Tests run against the built game in dist/, so run `npm run build` first (`npm test` does). Set GAME=folder to
+run them against another build, to tell a regression from something that was always so.
 Set OFFLINE=1 to block the web fonts as well (text falls back to a system font).
 """
 import contextlib, http.server, os, pathlib, threading

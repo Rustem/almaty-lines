@@ -90,8 +90,7 @@ npm test          # builds, then plays the game: rides, gondola, timetable, traf
 npm run shots     # builds, then photographs 23 fixed views into tools/out/, with draw-call counts
 ```
 
-After a build, `.venv/bin/python tools/shots.py kbtu hotel` takes only those views, `--mobile` uses a phone shape, and
-`GAME=poc` in front runs either tool on the original prototype.
+After a build, `.venv/bin/python tools/shots.py kbtu hotel` takes only those views and `--mobile` uses a phone shape.
 
 Run `npm test` before calling a change done, and look at the screenshots: most mistakes here are visual and no test
 catches them. These run on a software graphics chip, so they say nothing about frame rate. Only a real phone does.
