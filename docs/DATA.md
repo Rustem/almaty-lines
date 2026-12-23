@@ -34,3 +34,9 @@ For the whole city:
   city's slope and Kok-Tobe, too coarse for kerbs.
 - Every shipped version must show "© OpenStreetMap contributors". Data derived from OSM and published stays under
   the ODbL; keep it in separate files from our own code and art.
+
+## Water you can hear
+
+`tools/osm/sound.py` writes `public/data/sound.json` from `data/raw/`: open stretches of river and stream (culverts are
+silent) and the fountains, jets close together counted as one. Run it after a new `fetch.mjs`. Aryks are mostly not
+mapped, so the game assumes one along every street (estimated).

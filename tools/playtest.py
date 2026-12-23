@@ -1,13 +1,14 @@
 """Plays the parts of the game that must keep working, and fails loudly if one breaks.
 
     python3 tools/playtest.py            # everything, sections in parallel
-    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic
+    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic, sound
 
 It drives the real game through its own controls (walk key, HUD buttons) wherever it can, so a
 passing run means a player can do these things, not only that the functions exist.
 """
 import subprocess, sys
-from harness import game
+from harness import game, open_game
+from soundcheck import measure
 
 FAILED = []
 def check(ok, what, detail=''):
@@ -101,7 +102,39 @@ def traffic(page):
     check(r['cars'] < .4, 'cars are not gridlocked', f"{r['cars'] * 100:.0f}% stopped")
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic}
+def sound(page):
+    """The sound starts only after a tap, goes off with its button, never clips and can be added to. Nobody listens:
+    the scenes are rendered into buffers and measured (tools/soundcheck.py does all of them and writes WAV files)."""
+    fresh = open_game(page.context.browser, page.url, start=False)
+    check(fresh.evaluate('G.audio.ctx === null'), 'no audio before the player taps')
+    fresh.click('#go')
+    check(fresh.evaluate('!!G.audio.ctx'), 'the tap on the title screen starts the audio')
+    fresh.click('#snd'); fresh.wait_for_timeout(500)
+    r = fresh.evaluate('[G.audio.muted, G.audio.ctx.state]')
+    check(r == [True, 'suspended'], 'the Sound button turns it off and lets the audio sleep', r)
+    fresh.click('#snd'); fresh.wait_for_timeout(500)
+    r = fresh.evaluate('[G.audio.muted, G.audio.ctx.state]')
+    check(r == [False, 'running'], 'and on again', r)
+    fresh.context.close()
+    page.set_default_timeout(120000)
+    for name in ('street', 'tram', 'in_tram', 'bells'):
+        r = measure(page, name, 4)
+        check(r['peak'] < .98 and r['hot'] < .98, f'{name}: nothing clips', f"peak {r['peak']:.2f}, before the limiter {r['hot']:.2f}")
+        check(-45 < r['rms'] < -12, f'{name}: neither silent nor too loud', f"{r['rms']:.0f} dB")
+        if name == 'in_tram': check(r['cut'] < 2000, 'inside a tram with the doors shut the street is muffled', f"{r['cut']:.0f} Hz")
+        if name == 'street': check(r['cut'] > 10000, 'and outside it is not', f"{r['cut']:.0f} Hz")
+    r = page.evaluate("""async () => { let steps = 0, built = 0, ran = 0, shot = 0;
+      G.audio.surface(() => { steps++; return null; });
+      G.audio.layer({ build: () => ++built, update: () => ran++ });
+      G.audio.one('test-chime', (kit, at, a, to) => { shot++; kit.tone(880, 0, .3, .1 * a, 'sine', to); });
+      G.ride = null; G.go({sx: -7, sz: 101, yaw: 0}); adv(20); key('KeyW', 1);
+      await G.audio.render(2, () => { for (let i = 0; i < 4; i++) G.step(.04); G.sound('test-chime'); });
+      key('KeyW', 0); return {steps, built, ran, shot}; }""")
+    check(2 <= r['steps'] <= 8, 'walking makes footsteps, a few a second', f"{r['steps']} in 2 s")
+    check(r['built'] >= 1 and r['ran'] > 5 and r['shot'] > 5, 'other systems can add their own sounds', r)
+
+
+SECTIONS = {'sound': sound, 'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     runs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in names]

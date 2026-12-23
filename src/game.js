@@ -30,6 +30,7 @@ import {
   peds,
 } from './transport.js';
 import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
+import { sound } from './sound.js';
 
 {
   const $ = (id) => document.getElementById(id),
@@ -738,158 +739,22 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     if (flakes) flakes.visible = w > 0.15;
   }
 
-  /* ---------- sound, all synthesised ---------- */
-  let AC,
-    snd = {};
+  /* ---------- sound: made in sound.js ---------- */
   G.mute = false;
-  function initSound() {
-    if (AC) return;
-    try {
-      AC = new (window.AudioContext || window.webkitAudioContext)();
-    } catch (e) {
-      return;
-    }
-    const out = AC.createGain();
-    out.gain.value = 0.5;
-    out.connect(AC.destination);
-    snd.out = out;
-    const nb = AC.createBuffer(1, AC.sampleRate * 3, AC.sampleRate),
-      d = nb.getChannelData(0);
-    let l = 0;
-    for (let i = 0; i < d.length; i++) {
-      l = l * 0.97 + (Math.random() * 2 - 1) * 0.1;
-      d[i] = l * 2.2 + (Math.random() * 2 - 1) * 0.12;
-    }
-    const noise = (type, f, q = 0.7) => {
-      const s = AC.createBufferSource();
-      s.buffer = nb;
-      s.loop = true;
-      const b = AC.createBiquadFilter();
-      b.type = type;
-      b.frequency.value = f;
-      b.Q.value = q;
-      const g = AC.createGain();
-      g.gain.value = 0;
-      s.connect(b).connect(g).connect(out);
-      s.start(0, Math.random() * 2);
-      return { g: g.gain, f: b.frequency };
-    };
-    snd.city = noise('lowpass', 420);
-    snd.river = noise('bandpass', 1100, 0.5);
-    snd.roll = noise('lowpass', 300);
-    const o = AC.createOscillator(),
-      o2 = AC.createOscillator(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
-    o.type = 'sawtooth';
-    o2.type = 'triangle';
-    f.type = 'lowpass';
-    f.frequency.value = 300;
-    g.gain.value = 0;
-    o.connect(f);
-    o2.connect(f);
-    f.connect(g).connect(out);
-    o.start();
-    o2.start();
-    snd.eng = { o, o2, f, g: g.gain };
-  }
-  function tone(f, t0, d, v, type = 'sine') {
-    if (!AC || G.mute) return;
-    const t = AC.currentTime + t0,
-      o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = type;
-    o.frequency.value = f;
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(v, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0008, t + d);
-    o.connect(g).connect(snd.out);
-    o.start(t);
-    o.stop(t + d + 0.05);
-  }
-  G.sound = (k, v) => {
-    const d = v ? Math.hypot(v.x - G.p.x, v.z - G.p.z) : 0,
-      a = v === G.ride?.v ? 1 : clamp(1 - d / 90, 0, 1);
-    if (a <= 0) return;
-    if (k === 'bell')
-      for (const t of [0, 0.16, 0.32]) {
-        tone(1480, t, 0.5, 0.16 * a);
-        tone(2370, t, 0.35, 0.09 * a);
-        tone(3890, t, 0.2, 0.05 * a);
-      }
-    if (k === 'horn') {
-      tone(330, 0, 0.4, 0.12 * a, 'sawtooth');
-      tone(415, 0, 0.4, 0.1 * a, 'sawtooth');
-    }
-    if (k === 'door') {
-      tone(160, 0, 0.25, 0.1 * a, 'sawtooth');
-      tone(90, 0.25, 0.15, 0.16 * a, 'square');
-    }
-    if (k === 'thud') tone(70, 0, 0.25, 0.5 * a, 'square');
-    if (k === 'ding') {
-      tone(784, 0, 0.5, 0.12);
-      tone(988, 0.18, 0.7, 0.12);
-    }
-    if (k === 'stamp') {
-      tone(523, 0, 0.3, 0.12);
-      tone(659, 0.1, 0.3, 0.12);
-      tone(784, 0.2, 0.6, 0.14);
-    }
-  };
-  let bird = 3;
-  /* metres to running water, roughly */
-  function wetness() {
-    for (const r of [0, 8, 18, 32])
-      for (let a = 0; a < 6; a++)
-        if (on('water', G.p.x + Math.sin(a * 1.05) * r, G.p.z + Math.cos(a * 1.05) * r)) return r;
-    return 99;
-  }
-  function updateSound(dt) {
-    if (!AC || !G.started) return;
-    const t = AC.currentTime,
-      set = (p, v) => p.setTargetAtTime(G.mute ? 0 : v, t, 0.15),
-      rd = wetness();
-    set(snd.city.g, 0.1);
-    set(snd.river.g, clamp(1 - rd / 45, 0, 1) * 0.35);
-    let b = null,
-      m = 70;
-    for (const v of fleet) {
-      const d = v === G.ride?.v ? 0 : Math.hypot(v.x - G.p.x, v.z - G.p.z);
-      if (d < m) {
-        m = d;
-        b = v;
-      }
-    }
-    if (b) {
-      const a = (1 - m / 70) ** 1.6,
-        s = Math.abs(b.v),
-        E = snd.eng;
-      set(E.g, a * (b.kind === 'bus' ? 0.1 : s > 0.3 ? 0.055 : 0.015));
-      const f = b.kind === 'tram' ? 60 + s * 17 : b.kind === 'trolley' ? 110 + s * 46 : 34 + (s % 5) * 9 + s * 2.2;
-      E.o.frequency.setTargetAtTime(f, t, 0.12);
-      E.o2.frequency.setTargetAtTime(f * 1.5, t, 0.12);
-      E.f.frequency.setTargetAtTime(b.kind === 'bus' ? 260 + s * 20 : 380 + s * 50, t, 0.2);
-      set(snd.roll.g, a * clamp(s / 10, 0, 1) * (b.kind === 'tram' ? 0.5 : 0.28));
-      if (b.kind === 'tram' && s > 1.5 && a > 0.15) {
-        b.clk = (b.clk || 0) - dt * s;
-        if (b.clk < 0) {
-          b.clk = 12;
-          for (const q of [0, 0.09]) tone(95, q, 0.07, 0.22 * a, 'square');
-        }
-      }
-    } else {
-      set(snd.eng.g, 0);
-      set(snd.roll.g, 0);
-    }
-    bird -= dt;
-    if (bird < 0) {
-      bird = rr(2, 7);
-      if (cur.night < 0.5 && !G.winter && !G.ride) {
-        const f = rr(2600, 4200);
-        for (let i = 0; i < 4; i++) tone(f * rr(0.9, 1.15), i * 0.11, 0.08, 0.018);
-      }
-    }
-  }
+  G.audio = sound; // tools/ measure through it
+  G.sound = (k, v) => sound.play(k, v);
+  const ears = { x: 0, z: 0, fx: 0, fz: 1 },
+    heard = { G, ear: ears },
+    gaze = new THREE.Vector3();
+  sound.connect(() => {
+    cam.getWorldDirection(gaze);
+    const l = Math.hypot(gaze.x, gaze.z) || 1;
+    ears.x = cam.position.x;
+    ears.z = cam.position.z;
+    ears.fx = gaze.x / l;
+    ears.fz = gaze.z / l;
+    return heard;
+  });
 
   /* ---------- controls ---------- */
   const keys = {},
@@ -2411,7 +2276,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       visible();
       hud();
       ledBoards();
-      updateSound(0.16);
+      sound.update();
       undergrowth();
       if (envDirty && G.time - envAt > 0.7) reflect();
     }
@@ -2460,8 +2325,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   function start() {
     if (G.started || !G.ready) return;
     G.started = true;
-    initSound();
-    AC?.resume?.();
+    sound.mute(G.mute);
+    sound.start();
     $('title').classList.add('off');
     setTimeout(() => ($('title').hidden = true), 700);
     $('hud').hidden = false;
@@ -2743,6 +2608,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   $('snd').onclick = () => {
     G.mute = !G.mute;
     $('snd').textContent = G.mute ? 'Sound off' : 'Sound on';
+    sound.mute(G.mute);
   };
   $('keys').hidden = touch;
   $('touchhelp').hidden = !touch;
