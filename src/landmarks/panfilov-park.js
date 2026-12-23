@@ -34,7 +34,8 @@ const A = {
   grille: [772, 522, 124, 124],
   leaf: [900, 522, 56, 56],
   gold: [964, 522, 56, 56],
-  fire: [900, 586, 120, 60],
+  fire: [900, 586, 56, 60],
+  marigold: [964, 586, 56, 60],
   flags: [0, 652, 256, 256],
   brick: [256, 652, 256, 256],
   coat: [512, 652, 256, 256],
@@ -45,6 +46,8 @@ const A = {
   bed: [0, 912, 512, 108],
   needles: [520, 914, 106, 106],
   leaves: [636, 914, 106, 106],
+  cone: [752, 914, 106, 106],
+  face: [866, 914, 106, 106],
 };
 // colour under the half scale set in sheet(), height straight on its own layer
 const part = (g, c, v, x, y, w, h) => {
@@ -92,6 +95,11 @@ function letters(g, s, x, y, size, width, color = '#b89a5a', align = 'center') {
     g.fillText(s, x + d, y + d, width);
   }
 }
+const PLINTH = [
+  ['„ВЕЛИКА РОССИЯ, А ОТСТУПАТЬ НЕКУДА.', 256, 546, 25, 480],
+  ['ПОЗАДИ МОСКВА!“', 256, 575, 25, 250],
+  ['политрук В. Клочков', 420, 601, 11, 120],
+];
 function sheet(g, e) {
   seed = 28;
   g.scale(0.5, 0.5);
@@ -139,9 +147,7 @@ function sheet(g, e) {
     g.restore();
   }
   granite(g, ...A.plinth, 69);
-  letters(g, '„ВЕЛИКА РОССИЯ, А ОТСТУПАТЬ НЕКУДА.', 256, 546, 25, 480);
-  letters(g, 'ПОЗАДИ МОСКВА!“', 256, 575, 25, 250);
-  letters(g, 'политрук В. Клочков', 420, 601, 11, 120);
+  for (const l of PLINTH) letters(g, ...l);
   for (const [r, s] of [
     [A.y17, '1917-1920'],
     [A.y41, '1941-1945'],
@@ -291,6 +297,22 @@ function sheet(g, e) {
       else part(g, c[i % 3], 150, x + rnd() * (w - 8), y + t * (h - 8), s, s * 0.8);
     }
   }
+  {
+    const [x, y, w, h] = A.marigold;
+    part(g, '#3c5a2b', 128, x, y, w, h);
+    for (let i = 0; i < 330; i++) {
+      const s = 2.5 + rnd() * 3;
+      part(
+        g,
+        i % 4 ? ['#e2b32a', '#f0c63c', '#c98f1c'][i % 3] : '#54773a',
+        140,
+        x + rnd() * (w - s),
+        y + rnd() * (h - s),
+        s,
+        s,
+      );
+    }
+  }
   // two sprays for the tall trees, on nothing: needles and leaves
   g.clearRect(514, 910, 510, 114);
   for (const [[x, y, w], needle] of [
@@ -312,8 +334,29 @@ function sheet(g, e) {
       g.fill();
       g.restore();
     }
+  // a whole conifer from the side, dark: the heart of the crown behind the sprays, closed to a point
+  {
+    const [x, y, w, h] = A.cone;
+    for (let j = 0; j < 15; j++) {
+      const t = j / 14,
+        r = 7 + 43 * t ** 0.9,
+        v = 128 + rnd() * 50;
+      g.fillStyle = `rgb(${v | 0},${v | 0},${(v * 0.92) | 0})`;
+      g.beginPath();
+      g.moveTo(x + w / 2, y + 1 + (h - 22) * t * 0.93);
+      for (const s of [1, -1]) {
+        const k = r * (0.82 + rnd() * 0.18);
+        if (s > 0) g.lineTo(x + w / 2 + k, y + 9 + (h - 14) * t + rnd() * 3);
+        g.lineTo(x + w / 2 + s * r * 0.45, y + 6 + (h - 14) * t);
+        if (s < 0) g.lineTo(x + w / 2 - k, y + 9 + (h - 14) * t + rnd() * 3);
+      }
+      g.fill();
+    }
+  }
+  paintFace(g);
   // night, estimated: the granite glows evenly, the plinth is lit, the years are lit letters; the bronze: settle()
-  glow(A.plinth, '#4a2a20', '#2a1610');
+  glow(A.plinth, '#54301f', '#331b12');
+  for (const [s, x, y, size, w] of PLINTH) letters(e, s, x, y, size, w, '#b98c48');
   for (const r of [A.ru0, A.ru1, A.kz0, A.kz1, A.coat, A.text, A.y17, A.y41]) glow(r, '#1a0e0a', '#1a0e0a');
   e.font = '700 58px "Golos Text",Arial,sans-serif';
   e.textAlign = 'center';
@@ -330,6 +373,50 @@ function sheet(g, e) {
   glow(A.leaf, '#3a2a18', '#3a2a18');
   glow(A.gold, '#7a4e1e', '#7a4e1e');
   glow(A.fire, '#ffa638', '#ff6a14');
+}
+/* what a chaser would sharpen last, seen straight from the front: lids, the edges of the nose, a closed mouth. It keeps the
+   two eyes apart and the face readable in shade; x -0.85 to 0.85 and y -1.15 to 0.75 of a head, see skull() */
+function paintFace(g) {
+  const [x, y, w, h] = A.face,
+    X = (v) => x + ((v + 0.85) / 1.7) * w,
+    Y = (v) => y + h - ((v + 1.15) / 1.9) * h,
+    k = w / 1.7;
+  part(g, '#3b332e', 128, x, y, w, h);
+  const blot = (cx, cy, rx, ry, c) => {
+      g.save();
+      g.translate(X(cx), Y(cy));
+      g.scale(rx * k, ry * k);
+      const q = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      q.addColorStop(0, `rgba(${c})`);
+      q.addColorStop(1, `rgba(${c.replace(/[^,]+$/, '0')})`);
+      g.fillStyle = q;
+      g.fillRect(-1, -1, 2, 2);
+      g.restore();
+    },
+    line = (c, width, ...p) => {
+      g.strokeStyle = c;
+      g.lineWidth = width * k;
+      g.lineCap = g.lineJoin = 'round';
+      g.beginPath();
+      p.forEach(([a, b], i) => (i ? g.lineTo(X(a), Y(b)) : g.moveTo(X(a), Y(b))));
+      g.stroke();
+    },
+    LIGHT = '112,99,88',
+    DARK = '10,8,7';
+  // calm and evenly dark: soft shade under the brow, beside the nose, under the lip; hardly any light and no hard lines
+  blot(0, -0.86, 0.36, 0.2, LIGHT + ',.22');
+  blot(0, 0.1, 0.14, 0.3, LIGHT + ',.2');
+  for (const s of [-1, 1]) {
+    blot(s * 0.5, -0.14, 0.26, 0.18, LIGHT + ',.2');
+    blot(s * 0.36, 0.16, 0.3, 0.17, DARK + ',.62');
+    blot(s * 0.17, -0.02, 0.09, 0.24, DARK + ',.3');
+    // lids half shut over a dark slit
+    line('rgba(84,74,66,.45)', 0.07, [s * 0.24, 0.1], [s * 0.36, 0.115], [s * 0.48, 0.09]);
+    line('rgba(10,8,7,.75)', 0.045, [s * 0.22, 0.045], [s * 0.36, 0.05], [s * 0.5, 0.03]);
+  }
+  blot(0, -0.235, 0.2, 0.05, DARK + ',.5');
+  line('rgba(10,8,7,.7)', 0.045, [-0.19, -0.585], [0, -0.54], [0.19, -0.585]);
+  blot(0, -0.68, 0.24, 0.06, DARK + ',.4');
 }
 const M = 'memorial',
   uvOf = ([x, y, w, h], p = 1) => [
@@ -370,7 +457,7 @@ function settle() {
     after(
       s,
       '#include <map_fragment>',
-      `vec2 sh=vec2(vMapUv.x,1.-vMapUv.y)*1024.;bool cu=${inside(A.bronze)};
+      `vec2 sh=vec2(vMapUv.x,1.-vMapUv.y)*1024.;bool fc=${inside(A.face)},cu=fc||${inside(A.bronze)};
 vec3 fa=abs(cross(dFdx(vW),dFdy(vW)));int ax=fa.y>max(fa.x,fa.z)?1:(fa.x>fa.z?0:2);
 vec2 hp=ax==1?vW.xz:(ax==0?vW.zy:vW.xy);float sn=smoothstep(.35,.75,vUp),nA=texture2D(uN,hp*.31).r;
 if(cu)sn=smoothstep(.72,.95,vUp)*smoothstep(.42,.6,nA)*.85;
@@ -382,16 +469,16 @@ else if(${inside(A.flags)}||${inside(A.brick)}||${inside(A.slab)})sn*=.55+.45*sm
     after(
       s,
       '#include <normal_fragment_maps>',
-      `if(cu){float hard=clamp(((sh.x-${A.bronze[0]}.)/${A.bronze[2]}.-.12)/.7,0.,1.);
+      `if(cu){float hard=fc?.05:clamp(((sh.x-${A.bronze[0]}.)/${A.bronze[2]}.-.12)/.7,0.,1.);
 vec3 t1=ax==0?vec3(0.,0.,1.):vec3(1.,0.,0.),t2=ax==1?vec3(0.,0.,1.):vec3(0.,1.,0.);
 #define DENT(p) texture2D(uN,p).r
 float n0=DENT(hp*1.15);
 // long sharp folds from the wings down to the feet, the same over figures and mass
 float lx=abs(dot(vW.xz-vec2(${OX},${OZ}),vec2(${cos(YAW).toFixed(4)},-${sin(YAW).toFixed(4)}))),fa_=vW.y*4.2-lx*3.1+1.5*sin(lx*.9+vW.y*.7)+1.2*sin(vW.y*1.7+lx*2.1+vW.x*.8),
-fh=(sqrt(pow(sin(fa_),2.)+.04)+.3*sqrt(pow(sin(vW.y*3.1+lx*2.3+1.7*sin(fa_*.5+lx)+vW.z*.7),2.)+.05))*.075*hard;
+fh=(sqrt(pow(sin(fa_),2.)+.04)+.3*sqrt(pow(sin(vW.y*3.1+lx*2.3+1.7*sin(fa_*.5+lx)+vW.z*.7),2.)+.05))*.04*hard;
 vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),r1=cross(dy,normal),r2=cross(normal,dx);float de=dot(dx,r1);
 normal=normalize(abs(de)*normal-sign(de)*(dFdx(fh)*r1+dFdy(fh)*r2));
-vec2 g=vec2(DENT(hp*1.15+vec2(.022,0.))-n0,DENT(hp*1.15+vec2(0.,.022))-n0)*(.5+hard)*1.7;
+vec2 g=vec2(DENT(hp*1.15+vec2(.022,0.))-n0,DENT(hp*1.15+vec2(0.,.022))-n0)*(.2+hard*1.3)*1.7;
 normal=normalize(normal-(viewMatrix*vec4(t1*g.x+t2*g.y,0.)).xyz/(1.+length(vViewPosition)*.03));}`,
     );
     const [fx, fz] = world(0, 72);
@@ -401,7 +488,7 @@ normal=normalize(normal-(viewMatrix*vec4(t1*g.x+t2*g.y,0.)).xyz/(1.+length(vView
       `if(cu){vec3 fl=normalize(vec3(normalize(vec2(${fx.toFixed(1)},${fz.toFixed(1)})-vW.xz)*.8,-.7).xzy);
 float fw=max(dot(normal,(viewMatrix*vec4(fl,0.)).xyz),0.);
 // dark metal: only what is turned down to the lamps glows, and nothing in the hollows
-totalEmissiveRadiance=emissive*vec3(.17,.092,.042)*vColor.g*vColor.g*(.012+.42*pow(fw,3.)*mix(1.,.3,smoothstep(2.,10.,vW.y)));}`,
+totalEmissiveRadiance=emissive*vec3(.17,.092,.042)*vColor.g*vColor.g*(fc?clamp(sampledDiffuseColor.g/.033,.4,1.3):1.)*(.035+.6*pow(fw,3.)*mix(1.,.3,smoothstep(2.,10.,vW.y)));}`,
     );
     before(
       s,
@@ -409,7 +496,8 @@ totalEmissiveRadiance=emissive*vec3(.17,.092,.042)*vColor.g*vColor.g*(.012+.42*p
       `#if NUM_DIR_LIGHTS>0&&NUM_HEMI_LIGHTS>0
 if(cu){vec3 ve=normalize(vViewPosition),up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
 float on_=smoothstep(.0,.2,reflectedLight.directDiffuse.g/(diffuseColor.g*directionalLights[0].color.g*.318+1e-4));
-float dry=1.-sn*uSnow;
+// faces are duller than the cloth, or every ridge glints
+float dry=(1.-sn*uSnow)*(fc?.45*clamp(sampledDiffuseColor.g/.033,.1,1.1):1.)*min(1.,vColor.g);
 outgoingLight+=dry*(directionalLights[0].color*on_*pow(max(dot(normal,normalize(ve+directionalLights[0].direction)),0.),22.)*.1
 +hemisphereLights[0].skyColor*pow(max(dot(reflect(-ve,normal),up)*.5+.5,0.),5.)*.085);}
 #endif`,
@@ -423,7 +511,8 @@ outgoingLight+=dry*(directionalLights[0].color*on_*pow(max(dot(normal,normalize(
     );
     s.fragmentShader = s.fragmentShader.replace(
       '#include <normal_fragment_begin>',
-      'float faceDirection=1.0;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;',
+      // a card seen from its edge is only a stray line
+      'if(abs(dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),normalize(vViewPosition)))<.2)discard;float faceDirection=1.0;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;',
     );
   });
   mats[LEAF] = l;
@@ -567,9 +656,9 @@ function hand(B, T, open = false) {
       limb(
         B,
         [
-          [x, 0.55, 0, 0.1],
-          [x * 1.35, 1.05, 0.1, 0.095],
-          [x * 1.5, 1.42 - abs(i - 1.4) * 0.1, 0.3, 0.06],
+          [x, 0.5, 0, 0.14],
+          [x * 1.2, 0.92, 0.12, 0.13],
+          [x * 1.35, 1.22 - abs(i - 1.4) * 0.1, 0.36, 0.1],
         ].map((p) => [...T(p), p[3] * T.s]),
         5,
         0,
@@ -608,6 +697,46 @@ function hand(B, T, open = false) {
       5,
       0,
     );
+}
+/* a plain round shaft with flat ends, rows of points [x, y, z, radius] */
+function can(B, pts, seg = 9) {
+  const n = pts.length,
+    [a, b] = [pts[0], pts[n - 1]];
+  let d = [0, 1, 2].map((i) => b[i] - a[i]),
+    l = hypot(...d);
+  d = d.map((v) => v / l);
+  let u = abs(d[1]) > 0.9 ? [1, 0, 0] : [d[2], 0, -d[0]];
+  const t = u[0] * d[0] + u[1] * d[1] + u[2] * d[2];
+  u = u.map((v, i) => v - t * d[i]);
+  l = hypot(...u);
+  u = u.map((v) => v / l);
+  const w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]],
+    ring = (p, r) =>
+      Array.from({ length: seg + 1 }, (_, k) => {
+        const q = ((k % seg) / seg) * 2 * PI;
+        return [0, 1, 2].map((i) => p[i] + (u[i] * cos(q) + w[i] * sin(q)) * r);
+      });
+  // every ring twice, so that edges stay sharp
+  const P = [ring(a, 0.001), ...pts.flatMap((p) => [ring(p, p[3]), ring(p, p[3])]), ring(b, 0.001)];
+  skin(
+    B,
+    P,
+    [0, 1, 2].map((i) => (a[i] + b[i]) / 2),
+    null,
+    A.bronze,
+    0.1,
+  );
+}
+/* a flat-sided bar from a to b, w wide as seen from the front, d deep */
+function bar(B, a, b, w, d, tint = '#fff') {
+  const l = hypot(b[0] - a[0], b[1] - a[1]),
+    [ux, uy] = [((b[1] - a[1]) / l) * (w / 2), ((a[0] - b[0]) / l) * (w / 2)],
+    p = (q, s, e) => [q[0] + ux * s, q[1] + uy * s, q[2] + (e * d) / 2],
+    uv = Array.from({ length: 4 }, () => at(A.bronze, 0.15, 0.5)).flat();
+  B.quad(M, p(a, -1, 1), p(a, 1, 1), p(b, 1, 1), p(b, -1, 1), [0, 0, 1], tint, uv);
+  for (const s of [-1, 1]) B.quad(M, p(a, s, -1), p(a, s, 1), p(b, s, 1), p(b, s, -1), [ux * s, uy * s, 0], tint, uv);
+  B.quad(M, p(b, -1, 1), p(b, 1, 1), p(b, 1, -1), p(b, -1, -1), [b[0] - a[0], b[1] - a[1], 0], tint, uv);
+  B.quad(M, p(a, -1, 1), p(a, 1, 1), p(a, 1, -1), p(a, -1, -1), [a[0] - b[0], a[1] - b[1], 0], tint, uv);
 }
 const posed = (p, s, ...r) => Object.assign(pose(p, s, ...r), { s });
 
@@ -988,7 +1117,18 @@ function* shaping(S, [x0, x1, y0, y1, z0, z1], cell, goal, { all = S, hidden = (
         if (w !== V[at_(i, j + 1, k)] < 0) quad([g(1, 0, 1), g(1, 0, 0), g(0, 0, 0), g(0, 0, 1)], !w);
         if (w !== V[at_(i, j, k + 1)] < 0) quad([g(1, 1, 0), g(0, 1, 0), g(0, 0, 0), g(1, 0, 0)], !w);
       }
-  const C = yield* thin(P, T, goal),
+  // crumbs that hang in the air beside a sharp fold go
+  const up = P.map((_, i) => i),
+    root = (i) => {
+      while (up[i] !== i) i = up[i] = up[up[i]];
+      return i;
+    },
+    size = new Map();
+  for (let i = 0; i < T.length; i += 3) for (const j of [1, 2]) up[root(T[i + j])] = root(T[i]);
+  for (let i = 0; i < T.length; i += 3) size.set(root(T[i]), (size.get(root(T[i])) || 0) + 1);
+  const whole = T.filter((_, i) => size.get(root(T[i - (i % 3)])) > 60);
+  yield;
+  const C = yield* thin(P, whole, goal),
     seen = new Map(),
     out = new Float32Array(C.length * 8);
   /* at each point left: the slope, how shut in it is (hollows are dark), and how sharp its part is */
@@ -1024,7 +1164,7 @@ function* shaping(S, [x0, x1, y0, y1, z0, z1], cell, goal, { all = S, hidden = (
       const d = q.f(...p);
       if (d < close && !q.cut) [close, hard] = [d, q.hard];
     }
-    const r = [n, max(0.2, 1.22 - 0.62 * shut), hard];
+    const r = [n, max(p[1] < 4 ? 0.5 : 0.34, 1.2 - 0.56 * shut), hard];
     seen.set(a, r);
     return r;
   };
@@ -1038,7 +1178,7 @@ function* shaping(S, [x0, x1, y0, y1, z0, z1], cell, goal, { all = S, hidden = (
     for (let e = 0; e < 3; e++) {
       const [n, t, hard] = look(C[i + e]),
         // hammered sheet: partly the plane of the facet, partly the round form under it
-        q = n.map((v_, j) => v_ * (1 - hard * 0.75) + (f[j] / l) * hard * 0.75),
+        q = n.map((v_, j) => v_ * (1 - min(0.95, hard)) + (f[j] / l) * min(0.95, hard)),
         m = hypot(...q) || 1;
       out.set([...P[C[i + e]], q[0] / m, q[1] / m, q[2] / m, t, hard], (i + e) * 8);
     }
@@ -1059,93 +1199,86 @@ function skull(ears) {
         ),
       );
   t([
-    [0, 0.42, -0.12, 0.74, 0.86],
-    [0, 0.3, -0.05, 0.74, 0.86],
+    [0, 0.42, -0.12, 0.76, 0.86],
+    [0, 0.3, -0.05, 0.76, 0.86],
   ]);
+  // broad cheeks, a square jaw
   trunk(
     S,
     [0, 0, 0.02],
     [0, 1, 0],
     [
-      [-1.02, 0.3, 0.24, 0.44],
-      [-0.8, 0.46, 0.42, 0.3],
-      [-0.4, 0.62, 0.62, 0.12],
-      [0.1, 0.71, 0.7, 0.05],
-      [0.6, 0.72, 0.74, 0.02],
+      [-1.0, 0.58, 0.34, 0.34],
+      [-0.78, 0.74, 0.54, 0.18],
+      [-0.4, 0.78, 0.62, 0.12],
+      [0.1, 0.78, 0.7, 0.05],
+      [0.6, 0.76, 0.74, 0.02],
     ],
     { r: 0.3, k: 0.1, hard: 0.3 },
   );
+  // the neck stands well back from the chin
   t([
-    [0, -0.5, -0.15, 0.52, 0.5],
-    [0, -1.7, -0.25, 0.6, 0.55],
+    [0, -0.5, -0.32, 0.5, 0.46],
+    [0, -1.7, -0.45, 0.54, 0.5],
   ]);
   // brow, cheekbones, chin
-  t([
-    [-0.55, 0.3, 0.58, 0.13],
-    [-0.2, 0.34, 0.74, 0.13],
-    [0.2, 0.34, 0.74, 0.13],
-    [0.55, 0.3, 0.58, 0.13],
-  ]);
-  both([
-    [0.5, -0.1, 0.5, 0.2],
-    [0.34, -0.2, 0.62, 0.15],
-  ]);
-  t([
-    [-0.14, -0.86, 0.62, 0.17],
-    [0.14, -0.86, 0.62, 0.17],
-  ]);
-  both(
+  t(
     [
-      [0.17, 0.12, 0.9, 0.1],
-      [0.46, 0.1, 0.78, 0.13],
+      [-0.56, 0.3, 0.6, 0.12],
+      [-0.2, 0.34, 0.73, 0.13],
+      [0.2, 0.34, 0.73, 0.13],
+      [0.56, 0.3, 0.6, 0.12],
     ],
-    { cut: true, k: 0.08 },
+    { k: 0.12 },
   );
   both(
     [
-      [0.27, 0.08, 0.61, 0.13],
-      [0.38, 0.08, 0.57, 0.12],
+      [0.52, -0.12, 0.46, 0.24],
+      [0.42, -0.2, 0.52, 0.18],
+    ],
+    { k: 0.25 },
+  );
+  t(
+    [
+      [-0.22, -0.84, 0.6, 0.17],
+      [0.22, -0.84, 0.6, 0.17],
+    ],
+    { k: 0.12 },
+  );
+  // shallow sockets under the brow, the closed curve of the lids in them
+  both(
+    [
+      [0.22, 0.13, 0.93, 0.11],
+      [0.46, 0.11, 0.81, 0.11],
+    ],
+    { cut: true, k: 0.14 },
+  );
+  both(
+    [
+      [0.23, 0.08, 0.68, 0.09],
+      [0.33, 0.09, 0.67, 0.1],
+      [0.44, 0.07, 0.6, 0.08],
     ],
     { k: 0.03 },
   );
   t(
     [
-      [0, 0.36, 0.8, 0.09],
-      [0, -0.1, 1.0, 0.11],
+      [0, 0.36, 0.8, 0.1],
+      [0, -0.12, 0.99, 0.12],
     ],
-    { k: 0.06 },
+    { k: 0.08 },
   );
   t([
-    [-0.11, -0.19, 0.84, 0.1],
-    [0.11, -0.19, 0.84, 0.1],
+    [-0.11, -0.17, 0.84, 0.1],
+    [0.11, -0.17, 0.84, 0.1],
   ]);
-  both(
-    [
-      [0.22, -0.22, 0.84, 0.03],
-      [0.36, -0.58, 0.68, 0.03],
-    ],
-    { cut: true, k: 0.06 },
-  );
-  // a closed mouth
-  for (const [y, r] of [
-    [-0.45, 0.075],
-    [-0.61, 0.08],
-  ])
-    t(
-      [
-        [-0.22, y - 0.03, 0.7, r * 0.6],
-        [0, y, 0.78, r],
-        [0.22, y - 0.03, 0.7, r * 0.6],
-      ],
-      { k: 0.05 },
-    );
+  // the mouth is a low swelling: its line is painted, see paintFace()
   t(
     [
-      [-0.28, -0.56, 0.76, 0.022],
-      [0, -0.53, 0.88, 0.03],
-      [0.28, -0.56, 0.76, 0.022],
+      [-0.11, -0.54, 0.64, 0.1],
+      [0.11, -0.54, 0.64, 0.1],
     ],
-    { cut: true, k: 0.04 },
+    { k: 0.12 },
   );
   if (ears)
     both([
@@ -1154,10 +1287,12 @@ function skull(ears) {
     ]);
   return S;
 }
-const ROWS = [-1.5, -1.05, -0.9, -0.7, -0.61, -0.53, -0.45, -0.32, -0.2, -0.1, 0.02, 0.1, 0.2, 0.32, 0.48, 0.8, 1.12],
-  COLS = [0, 0.09, 0.18, 0.3, 0.45, 0.68, 1.1, 1.9],
-  ROWS_ = [0, 1, 2, 4, 5, 6, 8, 9, 11, 13, 15, 16],
-  COLS_ = [0, 2, 4, 5, 7];
+const ROWS = [
+    -1.5, -1.16, -1.03, -0.9, -0.7, -0.61, -0.53, -0.45, -0.32, -0.2, -0.1, 0.02, 0.1, 0.2, 0.32, 0.48, 0.8, 1.12,
+  ],
+  COLS = [0, 0.1, 0.2, 0.32, 0.48, 0.7, 1.0, 1.5, 2.2],
+  ROWS_ = [0, 1, 2, 3, 5, 6, 7, 9, 10, 12, 14, 16, 17],
+  COLS_ = [0, 2, 4, 6, 8];
 /* points of the face where rays from the axis meet the skull, close together round eyes, nose and mouth; the slopes come
    from the shape itself, so that few triangles are enough */
 function mask(fine, ears) {
@@ -1194,16 +1329,23 @@ function mask(fine, ears) {
         l = hypot(...g) || 1,
         n = g.map((v) => v / l),
         far_ = (h) => max(0, 1 - max(0, of(p[0] + n[0] * h, p[1] + n[1] * h, p[2] + n[2] * h)) / h);
-      return [p, n, max(0.25, 1.2 - 0.45 * far_(0.12) - 0.8 * far_(0.3))];
+      // hollows darken a little, never to black holes; under the jaw it is dark, so that the chin stands clear of the neck
+      const t = y < -1.1 ? 0.6 : max(0.8, 1.12 - 0.25 * far_(0.12) - 0.4 * far_(0.3));
+      // under the nose the shade of a real head would read as a moustache from below: kept light, the slope softened
+      if (y < -0.15 && y > -0.48 && abs(p[0]) < 0.3) {
+        const m = hypot(n[0], n[1] * 0.35, n[2]);
+        return [p, [n[0] / m, (n[1] * 0.35) / m, n[2] / m], 1.02];
+      }
+      return [p, n, t];
     }),
   );
 }
 const HATS = {
   helmet: [
-    [0.74, 0.44],
-    [1.2, 0.24, -0.04],
-    [1.22, 0.3, -0.04],
-    [1.01, 0.54],
+    [0.74, 0.5],
+    [1.12, 0.34, 0.06],
+    [1.15, 0.4, 0.06],
+    [0.99, 0.62, 0.02],
     [0.96, 0.82],
     [0.8, 1.16],
     [0.46, 1.4],
@@ -1216,6 +1358,16 @@ const HATS = {
     [0.95, 0.98],
     [0.72, 1.2],
     [0.02, 1.28],
+  ],
+  // a soft cloth cap, low, with a turned-up edge
+  soft: [
+    [0.72, 0.44],
+    [0.86, 0.42, 0.05],
+    [0.88, 0.66, 0.05],
+    [0.8, 0.72],
+    [0.82, 0.95],
+    [0.55, 1.2, -0.06],
+    [0.02, 1.3, -0.1],
   ],
   dome: [
     [0.7, 0.42],
@@ -1259,11 +1411,12 @@ function head(B, T, hat = 'helmet', tint = 1, fine = false) {
         m = T(n).map((v, j) => v - O[j]),
         l = hypot(...m),
         // under the brim it is dark
-        d = t * tint * (hat === 'helmet' && p[1] > 0 ? 0.75 : 1);
+        d = t * tint * (hat === 'helmet' && p[1] > 0.42 ? 0.75 : 1);
       b.p.push(X + x, y, Z + z);
       b.n.push(...put(m[0] / l, m[1] / l, m[2] / l));
       b.c.push(d, d, d);
-      b.u.push(...at(A.bronze, 0.15, 0.5));
+      // the painted face lies on the front only
+      b.u.push(...at(A.face, max(0.01, min(0.99, 0.5 + p[0] / 1.7)), max(0.01, min(0.99, (p[1] + 1.15) / 1.9))));
     }
   for (let i = 0; i < G.length - 1; i++)
     for (let j = 0; j < C - 1; j++) {
@@ -1308,33 +1461,35 @@ function head(B, T, hat = 'helmet', tint = 1, fine = false) {
    between them; width and height of the whole from photo1. The wings sweep back beside the pylon. */
 const MASS = [
   [-7.3, 5.3],
-  [-7.55, 6.4],
-  [-7.35, 7.3],
+  [-7.6, 6.4],
+  [-7.3, 7.2],
+  [-7.95, 8.75],
   [-7.2, 8.45],
-  [-6.5, 8.5],
-  [-6.1, 9.0],
-  [-5.5, 9.0],
-  [-5.0, 9.55],
-  [-4.4, 8.95],
-  [-3.3, 8.8],
-  [-1.9, 7.85],
+  [-6.5, 8.2],
+  [-6.2, 8.8],
+  [-5.35, 8.6],
+  [-5.0, 9.0],
+  [-4.3, 8.35],
+  [-3.8, 8.8],
+  [-2.5, 8.25],
+  [-1.9, 7.6],
   [-1.1, 6.4],
   [1.4, 6.3],
-  [1.8, 6.9],
-  [2.5, 7.45],
-  [3.5, 7.35],
-  [3.9, 7.7],
-  [4.7, 7.55],
-  [5.7, 7.85],
-  [6.7, 7.5],
+  [1.8, 7.2],
+  [2.5, 7.5],
+  [3.1, 7.2],
+  [3.6, 7.75],
+  [4.9, 7.6],
+  [5.5, 7.8],
+  [6.5, 7.5],
   [7.05, 6.9],
   [6.5, 5.9],
   [6.2, 4.95],
   [5.0, 4.45],
   [3.75, 3.9],
   [3.0, 3.1],
-  [3.05, 1.75],
-  [-2.6, 1.75],
+  [3.05, 1.2],
+  [-2.6, 1.2],
   [-2.7, 2.6],
   [-3.4, 3.4],
   [-4.05, 3.75],
@@ -1345,153 +1500,222 @@ const smooth = (a, b, x) => {
   const t = max(0, min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+/* broken plates: every cell of a loose net has a height and a slope of its own, with a sharp step to the next; -0.5 to 0.5 */
+const plates = (u, v, n) => {
+  const I = floor(u),
+    J = floor(v);
+  let best = 1e9,
+    h = 0;
+  for (let i = I - 1; i <= I + 1; i++)
+    for (let j = J - 1; j <= J + 1; j++) {
+      const a = u - i - 0.5 - 0.42 * nz(i, j, n),
+        b = v - j - 0.5 - 0.42 * nz(i, j, n + 1),
+        d = a * a + b * b;
+      if (d < best) [best, h] = [d, 0.32 * nz(i, j, n + 2) + 0.55 * a * nz(i, j, n + 3) + 0.55 * b * nz(i, j, n + 4)];
+    }
+  return max(-0.5, min(0.5, h));
+};
+/* sheet metal beaten into folds: a long slope and a short steep side, never two alike; -0.5 to 0.5 */
+const pleat = (u, n) => {
+  const i = floor(u),
+    f = u - i,
+    e = 0.24 + 0.1 * nz(i * 2.3, n);
+  return ((f < 1 - e ? f / (1 - e) : (1 - f) / e) - 0.5) * (0.75 + 0.35 * nz(i * 1.7, n + 3));
+};
 function mass(S) {
   const o = outline(MASS);
   const f = (x, y, z) => {
-    // ragged at the edge: broken in steps, not wavy
-    const ex = 0.34 * nz(x * 0.9, y * 1.3, 3) + 0.16 * nz(x * 2.6, y * 2.9, 5),
-      ey = 0.34 * nz(x * 1.1, y * 0.9, 13) + 0.18 * nz(x * 2.9, y * 2.3, 15),
-      a = o(x + ex, y + ey) + 0.3,
+    // the edge is broken in straight pieces, not wavy; the top climbs a little towards the back
+    const a =
+        o(x, y - 0.07 * max(0, min(2, -0.8 - z)) * smooth(6, 7.5, y)) + 0.1 + 0.22 * plates(x * 0.9 + 40, y * 0.9, 50),
       low = 1 - smooth(2.2, 4.8, y),
-      front = 0.55 - 0.03 * x * x + low * (0.7 - 0.05 * x * x),
+      front = 0.55 - 0.03 * x * x + low * (0.7 - 0.12 * x * x),
       back = max(-3.1, -1.75 - 0.012 * x * x + 0.25 * low),
-      b = max(z - front, back - z) + 0.3;
-    return min(max(a, b), 0) + hypot(max(a, 0), max(b, 0)) - 0.3;
+      b = max(z - front, back - z) + 0.1;
+    return min(max(a, b), 0) + hypot(max(a, 0), max(b, 0)) - 0.1;
   };
-  // long folds from the wings down to the feet, broken across by smaller ones
+  // folds run in long lines from the wings down to the feet; higher up the sheet is crumpled into sharp plates
   const fold = (x, y, z) => {
     const X = x - 0.3,
       Y = y - 0.6,
       r = hypot(X, Y),
-      t = Math.atan2(X, Y),
-      w = 0.55 * nz(x * 0.55, y * 0.55, 21);
+      // slanting, not upright: the rays from the feet are bent sideways
+      t = Math.atan2(X, Y) + 0.2 * r * sign(X) * min(1, abs(X)) * (1 - smooth(3.5, 5, y)),
+      up = smooth(5.8, 7.6, y);
     return (
-      0.5 * crease(t * 5 + w, r * 0.26, 7 + z * 0.2) +
-      0.18 * crease(x * 0.95 + w, y * 1.15, z * 0.9 + 31) +
-      0.1 * crease(x * 2.2, y * 2, z * 2)
+      (0.62 - 0.3 * up) * pleat(t * 4.4 + 0.55 * nz(r * 0.55, t * 1.2, 5) + 0.5 * plates(t * 2.2, r * 0.5, 9), 7) +
+      (0.36 + 0.5 * up) * plates(x * 1.15 + y * 0.5, y * 1.2 - x * 0.35 + z * 0.4, 31)
     );
   };
-  S.push({ f: folded(f, fold), c: [-0.2, 5.6, -0.6], R: 9, k: 0.12, hard: 1 });
+  S.push({ f: folded(f, fold), c: [-0.2, 5.6, -0.6], R: 9, k: 0.06, hard: 1 });
 }
-function leader(S, D = S) {
-  // legs: one knee pushed out to the viewer, the other leg trailing to the left; wide breeches, boots
-  tube(
-    S,
-    [
-      [1.05, 4.0, 1.45, 0.66, 0.62],
-      [1.35, 3.55, 2.2, 0.62, 0.56],
-      [1.42, 3.3, 2.45, 0.5, 0.46],
-    ],
-    { rough: 0.09 },
-  );
-  tube(
-    S,
-    [
-      [1.42, 3.3, 2.4, 0.5, 0.44],
-      [1.3, 2.75, 2.2, 0.43, 0.42],
-      [1.2, 2.2, 1.95, 0.27, 0.3],
-    ],
-    { k: 0.05, rough: 0.05 },
-  );
-  tube(
-    S,
-    [
-      [1.2, 2.08, 1.85, 0.25, 0.22],
-      [1.3, 2.05, 2.45, 0.27, 0.19],
-    ],
-    { k: 0.05, rough: 0.02 },
-  );
-  tube(
-    S,
-    [
-      [0.15, 4.0, 1.4, 0.68, 0.6],
-      [-0.5, 3.35, 1.5, 0.62, 0.55],
-      [-0.95, 2.85, 1.35, 0.46, 0.44],
-    ],
-    { rough: 0.1 },
-  );
-  tube(
-    S,
-    [
-      [-0.95, 2.85, 1.35, 0.44, 0.42],
-      [-1.4, 2.4, 1.05, 0.34, 0.34],
-      [-1.6, 2.12, 0.95, 0.24, 0.24],
-    ],
-    { k: 0.05, rough: 0.05 },
-  );
-  tube(
-    S,
-    [
-      [-1.45, 2.08, 1.15, 0.24, 0.2],
-      [-2.05, 2.05, 1.35, 0.24, 0.18],
-    ],
-    { k: 0.05, rough: 0.02 },
-  );
-  // the body leans forward: belly, a heavy flat chest over it, broad square shoulders
-  const o = [0.58, 4.42, 1.5],
-    up = [-0.2, 1.8, 0.85],
-    side = [1, 0.03, 0];
+/* the body leans forward in a heavy tunic: blown out over the belt, nearly as wide there as at the chest, a short skirt
+   flaring over the thighs. All of it hangs on the frame WAIST */
+const WAIST = [
+  [0.58, 4.42, 1.5],
+  [-0.2, 1.8, 0.85],
+  [1, 0.03, 0],
+];
+const FRONT = [
+    [0.85, 4.25, 1.45, 0.58, 0.56],
+    [1.02, 3.75, 2.0, 0.61, 0.56],
+    [1.1, 3.3, 2.34, 0.55, 0.5],
+  ],
+  TRAIL = [
+    [0.2, 4.2, 1.35, 0.6, 0.57],
+    [-0.35, 3.65, 1.45, 0.6, 0.56],
+    [-0.8, 3.1, 1.4, 0.51, 0.48],
+  ];
+function tunic(S, skirt = true) {
+  const [o, up, side] = WAIST;
   trunk(
     S,
     o,
     up,
     [
-      [-0.75, 1.12, 0.68, 0.02],
-      [-0.2, 0.98, 0.62],
-      [0.1, 0.95, 0.6],
+      [-0.4, 1.0, 0.68, 0.02],
+      [0.15, 1.12, 0.7],
     ],
-    { side, r: 0.4, k: 0.16, fold: (x, y, z) => 0.11 * crease(x * 1.3 + z, y * 1.1, z) },
+    { side, r: 0.4, k: 0.1 },
   );
   trunk(
     S,
     o,
     up,
     [
-      [0.0, 0.96, 0.58],
-      [0.35, 0.98, 0.62],
-      [0.72, 1.04, 0.66, 0.02],
-      [0.95, 1.14, 0.76, 0.05],
-      [1.35, 1.24, 0.78, 0.04],
-      [1.75, 1.34, 0.66, 0],
-      [2.0, 1.15, 0.52, 0],
+      [0.1, 1.12, 0.72],
+      [0.42, 1.12, 0.72],
+      [0.56, 1.22, 0.82, 0.02],
+      [0.75, 1.23, 0.82, 0.02],
+      [0.95, 1.21, 0.76, 0.02],
+      [1.1, 1.3, 0.84, 0.05],
+      [1.35, 1.36, 0.82, 0.04],
+      [1.75, 1.44, 0.68, 0],
+      [2.0, 1.24, 0.52, 0],
       [2.16, 0.55, 0.4, 0.02],
     ],
     {
       side,
       r: 0.36,
       k: 0.05,
-      hard: 0.12,
+      hard: 0.3,
+      // folds hang from the shoulders and gather over the belt
       fold: (x, y, z) =>
-        0.05 * crease(x * 1.1 + 0.6 * y, y * 1.4 - 0.4 * x, z) - 0.06 * exp(-(((y - 0.8) / 0.07) ** 2)),
+        0.11 * crease(x * 1.1 + 0.6 * y, y * 1.4 - 0.4 * x, z) +
+        0.12 * exp(-(((y - 0.66) / 0.3) ** 2)) * crease(x * 2.4 + y * 0.8, y * 0.9, z * 1.5 + 9),
     },
   );
-  // belt, and the short skirt of the tunic under it
-  trunk(
-    S,
-    o,
-    up,
+  if (!skirt) return;
+  // the short skirt lies on both thighs and ends in an edge
+  const L = [],
+    T = frame(o, up, side);
+  for (const p of [FRONT, TRAIL]) tube(L, p, { rough: 0 });
+  S.push({
+    f: (x, y, z) => {
+      const [X, Y, Z] = T(x, y, z);
+      return max(
+        soft(L[0].f(x, y, z), L[1].f(x, y, z), 0.5) - 0.13 - 0.07 * crease(X * 2.3, Y * 0.7, Z * 2),
+        -0.24 + 0.08 * sin(X * 2.4 + 1) - Y,
+        Y - 0.1,
+      );
+    },
+    c: [0.6, 3.95, 1.7],
+    R: 1.9,
+    k: 0.02,
+    hard: 0.4,
+  });
+}
+/* the belt: a band laid round the tunic at heights y of its frame, [height, how far it stands out, light] */
+function band(B, rows, seg = 22) {
+  const S = [];
+  tunic(S, false);
+  const [o, up, side] = WAIST,
+    T = frame(o, up, side),
+    e = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ].map((v) => T(o[0] + v[0], o[1] + v[1], o[2] + v[2])),
+    // the frame is a rotation, so its transpose leads back
+    back = (a, b, c) => o.map((v, i) => v + e[i][0] * a + e[i][1] * b + e[i][2] * c),
+    P = rows.map(([y, d]) => {
+      let R = Array.from({ length: seg }, (_, k) => {
+        const t = (k / seg) * 2 * PI;
+        let r = 2.2;
+        for (let i = 0; i < 24; i++) r -= 0.8 * min(...S.map((q) => q.f(...back(sin(t) * r, y, cos(t) * r))));
+        return r;
+      });
+      // drawn tight over the folds
+      R = R.map((r, k) => max(r, (R[(k + 1) % seg] + R[(k + seg - 1) % seg]) / 2));
+      return Array.from({ length: seg + 1 }, (_, k) => {
+        const t = ((k % seg) / seg) * 2 * PI,
+          r = R[k % seg] + d;
+        return back(sin(t) * r, y, cos(t) * r);
+      });
+    });
+  skin(B, P, back(0, rows[0][0], 0), (i) => rows[i][2], A.bronze, 0.1);
+}
+function leader(S, D = S) {
+  // a long lunge: one knee bent high and forward over a long shin, the other leg stretched back to the left in one line;
+  // wide breeches over boots
+  tube(S, FRONT, { rough: 0.08 });
+  const leg = (p, o = {}) => tube(S, p, { k: 0.04, rough: 0.05, ...o });
+  leg([
+    [1.1, 3.34, 2.34, 0.54, 0.5],
+    [1.12, 2.95, 2.24, 0.47, 0.43],
+    [1.13, 2.68, 2.12, 0.37, 0.36],
+  ]);
+  leg(
     [
-      [-0.16, 1.1, 0.78],
-      [0.1, 1.07, 0.75],
-    ],
-    { side, r: 0.36, k: 0.015, hard: 0.9, fold: (x, y, z) => 0.06 * crease(x * 2.2 + y * 3, y * 2, z * 2) },
-  );
-  // collar and a short thick neck
-  tube(
-    S,
-    [
-      [0.36, 6.18, 2.32, 0.52, 0.5],
-      [0.34, 6.3, 2.44, 0.45, 0.44],
-    ],
-    { k: 0.05, rough: 0 },
-  );
-  tube(
-    S,
-    [
-      [0.35, 6.2, 2.45, 0.34, 0.34],
-      [0.31, 6.6, 2.85, 0.31, 0.32],
+      [1.13, 2.8, 2.14, 0.33, 0.34],
+      [1.13, 2.15, 1.9, 0.26, 0.28],
     ],
     { k: 0.03, rough: 0 },
+  );
+  leg(
+    [
+      [1.12, 2.08, 1.8, 0.28, 0.22],
+      [1.17, 2.04, 2.16, 0.3, 0.18],
+    ],
+    { rough: 0 },
+  );
+  tube(S, TRAIL, { rough: 0.09 });
+  leg([
+    [-0.8, 3.1, 1.4, 0.51, 0.48],
+    [-1.08, 2.76, 1.3, 0.43, 0.41],
+    [-1.28, 2.5, 1.22, 0.35, 0.34],
+  ]);
+  leg(
+    [
+      [-1.22, 2.6, 1.24, 0.32, 0.32],
+      [-1.62, 2.16, 1.12, 0.26, 0.27],
+    ],
+    { k: 0.03, rough: 0 },
+  );
+  leg(
+    [
+      [-1.6, 2.1, 1.12, 0.27, 0.21],
+      [-2.15, 2.05, 1.38, 0.27, 0.19],
+    ],
+    { rough: 0 },
+  );
+  tunic(S);
+  // a stand-up collar, a short thick neck well behind the chin
+  tube(
+    S,
+    [
+      [0.36, 6.1, 2.25, 0.56, 0.52],
+      [0.33, 6.36, 2.5, 0.42, 0.4],
+    ],
+    { k: 0.04, rough: 0 },
+  );
+  tube(
+    S,
+    [
+      [0.33, 6.2, 2.4, 0.25, 0.25],
+      [0.31, 6.6, 2.82, 0.24, 0.25],
+    ],
+    { k: 0.02, rough: 0 },
   );
   // arms flung wide in heavy sleeves
   tube(
@@ -1514,15 +1738,20 @@ function leader(S, D = S) {
     ],
     { k: 0.16, rough: 0.17, freq: 1.4 },
   );
-  // a coat tail blown to the right, cloth sweeping back from his hips into both wings, folds between the feet
-  tube(
+  // a coat tail blown to the right, cloth sweeping back from his hips into both wings
+  plate(
     D,
     [
-      [1.6, 4.1, 1.6, 0.42, 0.3],
-      [2.3, 3.7, 1.45, 0.52, 0.2],
-      [3.0, 3.15, 1.1, 0.16, 0.1],
+      [1.4, 4.5],
+      [2.1, 4.55],
+      [3.15, 3.5],
+      [2.65, 3.35],
+      [2.5, 2.75],
+      [1.7, 3.2],
     ],
-    { k: 0.06, rough: 0.12 },
+    0.5,
+    1.3,
+    { k: 0.03, hard: 1, r: 0.05, fold: (x, y) => 0.22 * pleat(Math.atan2(x - 1.3, 5.2 - y) * 5.5, 20) },
   );
   for (const p of [
     [
@@ -1539,19 +1768,6 @@ function leader(S, D = S) {
       [1.7, 4.2, 1.1, 0.4],
       [2.9, 4.35, 0.8, 0.35],
       [4.6, 4.75, 0.2, 0.3],
-    ],
-    [
-      [0.1, 3.4, 1.3, 0.3],
-      [0.3, 2.6, 1.5, 0.36],
-      [0.2, 1.95, 1.75, 0.42],
-    ],
-    [
-      [0.5, 2.9, 1.3, 0.25],
-      [0.75, 2.1, 1.75, 0.34],
-    ],
-    [
-      [2.1, 2.9, 1.0, 0.4],
-      [2.4, 2.0, 1.3, 0.5],
     ],
   ])
     tube(D, p, { k: 0.2, rough: 0.17, freq: 1.3, hard: 1 });
@@ -1591,10 +1807,10 @@ const CROWD = [
   [-3.6, 7.42, 0.62, 0.5, 0.05, 0.02, 0, 'helmet', 0],
   [-2.95, 8.2, -0.05, 0.42, 0.18, 0, 0.05, 'cap', 0.8],
   [-1.92, 6.72, 0.85, 0.43, 0.3, 0.05, 0, 'hair', 0.75],
-  [2.95, 6.3, 0.62, 0.42, 0.85, 0, 0.1, 'cap', 0.85],
+  [2.95, 6.3, 0.62, 0.42, 0.75, 0, 0.1, 'band', 0.85],
   [4.35, 6.25, 0.72, 0.45, 0.35, 0, 0.1, 'helmet', 0],
   [5.55, 6.98, -0.3, 0.42, 0.3, 0.06, 0.04, 'cap', 0.85],
-  [5.3, 5.55, 0.6, 0.47, 0.75, -0.2, 0.18, 'hair', 0.7, 0.75],
+  [5.3, 5.55, 0.6, 0.47, 0.7, -0.08, 0.14, 'hair', 0.7, 0.75],
 ];
 function crowd(S) {
   for (const [x, y, z, s, yaw, , , , w, d = 1.4] of CROWD) bust(S, [x, y, z], s, w || 0.8, yaw, w ? d : 0.5);
@@ -1676,11 +1892,11 @@ const group = () => {
 };
 FORMS.feat = () => {
   const [S, , o] = group();
-  return [S, [-8.3, 7.8, 1.7, 10.2, -3.4, 2.6], 0.21, 5000, o];
+  return [S, [-8.3, 7.8, 1.7, 10.2, -3.4, 2.6], 0.18, 4400, o];
 };
 FORMS.leader = () => {
   const [, L, o] = group();
-  return [L, [-3, 3.7, 1.7, 8, 0, 3.6], 0.13, 2300, o];
+  return [L, [-3, 3.7, 1.7, 8, 0, 3.6], 0.12, 2200, o];
 };
 FORMS.featFar = () => {
   const S = [];
@@ -1695,32 +1911,57 @@ FORMS.featFar = () => {
 function feat(B) {
   sculpt(B, 'feat');
   sculpt(B, 'leader');
-  for (const [x, y, z, s, yaw, pitch, roll, hat] of CROWD) head(B, posed([x, y, z], s, yaw, pitch, roll), hat);
-  head(B, posed([0.3, 6.72, 3.05], 0.43, -0.12, 0.02, 0), 'helmet', 1, true);
-  const shaft = (a, b, r, r2 = r) =>
-    limb(
-      B,
-      [
-        [...a, r],
-        [...b, r2],
-      ],
-      7,
-      0,
-    );
+  band(B, [
+    [0.24, -0.1, 0.3],
+    [0.245, 0.05, 0.8],
+    [0.27, 0.07, 1.15],
+    [0.44, 0.07, 1.1],
+    [0.47, 0.04, 0.7],
+    [0.48, -0.1, 0.35],
+  ]);
+  for (const [x, y, z, s, yaw, pitch, roll, hat] of CROWD) {
+    // the big man in the helmet: a finer face, his chin clear of the cape
+    const big = s === 0.5;
+    head(B, posed(big ? [x, y + 0.16, z + 0.14] : [x, y, z], s, yaw, pitch, roll), hat, 1, big);
+  }
+  head(B, posed([0.3, 6.78, 3.05], 0.44, -0.12, 0.02, 0), 'helmet', 1, true);
+  // the stand-up collar, open round a thick neck
+  const C = frame([0, 0, 0], [-0.05, 1, 0.42]),
+    ex = [1, 0, 0].map((_, i) => C(...[0, 1, 2].map((q) => +(q === i))));
+  skin(
+    B,
+    [
+      [0.47, -0.14],
+      [0.45, 0.0],
+      [0.39, 0.01],
+      [0.35, -0.16],
+    ].map(([d, h]) =>
+      Array.from({ length: 15 }, (_, k) => {
+        const t = ((k % 14) / 14) * 2 * PI,
+          p = [sin(t) * d, h - 0.05 * cos(t), cos(t) * d];
+        return [0.33, 6.3, 2.58].map((v, i) => v + ex[i][0] * p[0] + ex[i][1] * p[1] + ex[i][2] * p[2]);
+      }),
+    ),
+    [0.33, 6.0, 2.6],
+    (i) => [0.9, 1.35, 0.9, 0.3][i],
+    A.bronze,
+    0.1,
+  );
   // what they hold: a bundle of grenades, plain shafts
   hand(B, posed([-2.08, 7.85, 1.15], 0.44, 0, 0, -0.15));
-  shaft([-2.05, 8.15, 1.12], [-2.1, 8.72, 1.05], 0.36, 0.35);
-  shaft([-1.72, 8.1, 0.85], [-1.74, 8.55, 0.8], 0.24);
-  shaft([-2.1, 8.7, 1.05], [-2.12, 9.08, 1.02], 0.12);
-  hand(B, posed([3.22, 7.02, 2.1], 0.5, 0, -0.1, 1.0), true);
+  const shaft = (...p) => can(B, p);
+  shaft([-2.07, 8.12, 1.12, 0.36], [-2.1, 8.3, 1.1, 0.36], [-2.1, 8.3, 1.1, 0.4], [-2.12, 8.68, 1.05, 0.4]);
+  shaft([-1.68, 8.05, 0.8, 0.22], [-1.72, 8.55, 0.75, 0.22]);
+  shaft([-2.12, 8.6, 1.05, 0.13], [-2.14, 8.95, 1.02, 0.13]);
+  hand(B, posed([3.22, 7.02, 2.1], 0.5, 0, -0.1, 0.85), true);
   hand(B, posed([-5.95, 5.72, -0.1], 0.4, 0.15, 0, 0));
-  shaft([-5.95, 5.4, -0.05], [-5.95, 6.45, -0.15], 0.13);
+  bar(B, [-5.95, 5.3, -0.12], [-5.93, 6.45, -0.15], 0.26, 0.16);
   hand(B, posed([-1.85, 5.55, 1.3], 0.42, 0.2, 0, 0.1));
-  shaft([-1.85, 5.6, 1.3], [-1.82, 6.12, 1.28], 0.27, 0.31);
+  shaft([-1.85, 5.6, 1.28, 0.3], [-1.83, 6.0, 1.28, 0.33], [-1.83, 6.0, 1.28, 0.36], [-1.82, 6.14, 1.28, 0.36]);
   hand(B, posed([1.95, 4.6, 1.6], 0.4, 0, 0, -1.4));
   hand(B, posed([5.4, 4.72, 0.95], 0.38, 0.2, 0, 1.4));
-  shaft([3.62, 5.75, 0.95], [3.72, 6.75, 0.7], 0.09);
-  shaft([4.95, 6.6, 0.1], [4.95, 7.95, -0.1], 0.08);
+  bar(B, [3.6, 5.7, 0.9], [3.45, 6.75, 0.65], 0.2, 0.12);
+  bar(B, [4.95, 6.6, 0.1], [4.95, 7.85, -0.1], 0.15, 0.12);
 }
 
 /* ---------- stone ---------- */
@@ -1936,6 +2177,7 @@ function tree(B, g, x, z, h, kind, n = 15, wide = 1, low = 0.14) {
       spruce: [0.04, 0.96, 0.24, '#5d8068', A.needles, '#6d5a4d'],
       elm: [0.3, 0.97, 0.29, '#88a354', A.leaves, '#4a4038'],
     }[kind],
+    cone = kind === 'spruce' || kind === 'fir',
     r0 = min(0.33, h * 0.018);
   B.lathe(
     'plain',
@@ -1944,16 +2186,32 @@ function tree(B, g, x, z, h, kind, n = 15, wide = 1, low = 0.14) {
     [
       [r0 * 1.3, y - 0.3],
       [r0 * 0.85, y + h * 0.3],
-      [r0 * 0.3, y + h * (kind === 'elm' ? 0.75 : 0.95)],
+      // it ends inside the crown
+      [r0 * (cone ? 0.35 : 0.3), y + h * { elm: 0.75, pine: 0.88, fir: 0.62, spruce: 0.62 }[kind]],
     ],
     6,
     bark,
     (i, j) => (kind === 'pine' && !j ? '#6d5a4d' : bark),
   );
+  // three upright cards crossed: they close the crown to a point and hide the trunk
+  if (cone)
+    for (let k = 0; k < 3; k++) {
+      const a = (k * PI) / 3 + x + z,
+        w = h * R * wide * 0.8,
+        b = (h * (1.01 - foot)) / 2;
+      sprig(
+        B,
+        [x, y + h * foot + b, z],
+        [cos(a) * w, 0, sin(a) * w],
+        [0, b, 0],
+        [-sin(a), 0.5, cos(a)],
+        tone(c, 0.95),
+        A.cone,
+      );
+    }
   for (let k = 0; k < n; k++) {
     const v = (k + 0.5) / n,
       a = k * 2.39996 + x * 3 + z,
-      cone = kind === 'spruce' || kind === 'fir',
       q =
         h *
         R *
@@ -1961,7 +2219,7 @@ function tree(B, g, x, z, h, kind, n = 15, wide = 1, low = 0.14) {
         (cone ? (1 - v) ** (kind === 'fir' ? 0.6 : 1) * 0.72 : sin(PI * (0.14 + 0.8 * v)) * (k % 4 ? 0.85 : 0.35)),
       s = h * R * wide * (cone ? 0.72 * (1.12 - v) + 0.1 : 0.62) * (0.9 + 0.2 * nz(k * 1.7, x)) * (n < 19 ? 1.12 : 1),
       o = [cos(a), 0, sin(a)],
-      c0 = [x + o[0] * q, y + h * (foot + (top - foot) * v) - (cone ? s * 0.2 : 0), z + o[2] * q],
+      c0 = [x + o[0] * q, y + h * (foot + (top - foot) * v * (cone ? 0.93 : 1)) - (cone ? s * 0.2 : 0), z + o[2] * q],
       tilt = cone ? -0.5 : 0.9 * nz(k * 2.3, z, x);
     sprig(
       B,
@@ -2150,6 +2408,8 @@ function wing(B, s, g, low) {
 }
 /* north: a horn, a great head in a close helmet, three faces, a banner. Outlines are read off photo3: 1 unit is 4.3 mm */
 const q = (x, y) => [7.38 + x * 0.00432, 4.65 - y * 0.00432];
+// the profile head towers over the others: drawn a fifth larger from the root of its neck
+const big = (x, y) => [1000 + (x - 1000) * 1.2, 330 + (y - 330) * 1.2];
 const relief = () => {
   const Q = (s) => s.split(' ').map((p) => q(...p.split(',').map(Number))),
     T = (...pts) => pts.map(([x, y, z, r, d]) => [...q(x, y), z, r, d ?? r]),
@@ -2158,12 +2418,8 @@ const relief = () => {
       (a, fx, fy, tilt = 0) =>
       (x, y, z) =>
         a * crease(x * fx + 5, (y + tilt * x) * fy + 0.35 * nz(x * 1.3, y * 0.8), z * 0.6);
-  // the cape of the first man, the ground behind all, the chest with its lapels
-  plate(S, Q('22,660 60,598 130,572 260,560 440,556 446,592 400,618 270,650 150,680'), -0.25, 0.9, {
-    swell: 0.4,
-    fold: cloth(0.12, 0.7, 2.6, 0.2),
-  });
-  plate(S, Q('34,690 230,640 450,600 700,500 700,860 330,860 95,850 90,790 32,770'), -0.25, 0.2, {
+  // the ground behind all, the chest with its lapels; the cloak of the first man is a form of its own
+  plate(S, Q('150,690 260,640 450,600 700,500 700,860 330,860 95,850 100,790'), -0.25, 0.2, {
     fold: cloth(0.14, 1.5, 1.6),
   });
   plate(
@@ -2232,47 +2488,76 @@ const relief = () => {
     hidden = (x, y, z) => z < 0 && y < 2.6;
 
   // the great head, in profile: helmet cut off straight at the back, two straps, a neck; the face is a head turned aside
-  const K = [];
-  plate(K, Q('870,330 1062,300 1058,420 940,520 866,400'), -0.05, 0.5, { swell: 0.12, r: 0.05, hard: 0.3 });
+  const K = [],
+    Q_ = (s) => s.split(' ').map((p) => q(...big(...p.split(',').map(Number))));
+  plate(K, Q_('870,330 1062,300 1058,420 940,520 866,400'), -0.05, 0.5, { swell: 0.12, r: 0.05, hard: 0.06 });
   plate(
     K,
-    Q('846,146 856,108 892,70 962,40 1142,24 1152,82 1122,96 1118,182 1000,216 942,222 934,176 950,132 900,136'),
+    Q_('846,158 852,112 885,68 950,38 1040,26 1142,24 1150,62 1122,96 1118,182 1000,210 942,216 936,176 905,166'),
     -0.12,
     0.7,
     {
-      swell: 0.14,
-      r: 0.07,
+      swell: 0.26,
+      r: 0.16,
       k: 0.02,
-      hard: 0.3,
+      hard: 0.06,
     },
   );
-  plate(K, Q('1005,78 1142,24 1152,82 1090,86'), 0, 0.9, { r: 0.03, k: 0.03, hard: 0.3 });
-  plate(K, Q('942,236 1075,205 1172,180 1172,234 1160,282 1086,276 1068,250 968,268'), -0.1, 0.84, {
+  plate(K, Q_('1005,78 1142,24 1152,82 1090,86'), 0, 0.9, { r: 0.03, k: 0.03, hard: 0.06 });
+  plate(K, Q_('942,236 1075,205 1172,180 1172,234 1160,282 1086,276 1068,250 968,268'), -0.1, 0.84, {
     r: 0.03,
     k: 0.02,
-    hard: 0.3,
+    hard: 0.06,
   });
-  plate(K, Q('830,312 900,288 1066,250 1078,314 990,324 836,344'), -0.1, 0.9, { r: 0.03, k: 0.02, hard: 0.3 });
+  plate(K, Q_('830,312 900,288 1066,250 1078,314 990,324 836,344'), -0.1, 0.9, { r: 0.03, k: 0.02, hard: 0.06 });
   all.push(...S, ...K);
   return [S, K, { all, hidden }];
 };
+/* the west end: a soft cap whose cloth streams away to the left in torn layers, one over the other */
+FORMS.cloak = () => {
+  const S = [],
+    Q = (s) => s.split(' ').map((p) => q(...p.split(',').map(Number))),
+    // long folds along the cloth
+    fold = (n) => (x, y) =>
+      0.09 * pleat((y - 0.22 * x) * 4.3 + 0.7 * nz(x * 1.1, y * 1.3, n), n) + 0.035 * plates(x * 2.4, y * 3.4, n + 5);
+  const o = { swell: 0.1, r: 0.04, k: 0.02, hard: 0.95 };
+  plate(S, Q('14,700 30,640 200,610 330,600 330,880 82,880 78,812 14,790 4,765 22,740'), -0.2, 0.48, {
+    ...o,
+    fold: fold(41),
+  });
+  plate(
+    S,
+    Q('0,648 18,628 58,606 110,583 200,578 300,560 440,566 450,628 400,640 270,650 215,672 170,682 22,680'),
+    -0.2,
+    0.78,
+    { ...o, fold: fold(47) },
+  );
+  plate(S, Q('130,592 260,556 300,552 425,560 432,618 330,628 240,632 180,640'), 0, 1.16, { ...o, fold: fold(53) });
+  // cloth falling beside his face
+  plate(S, Q('215,650 270,640 262,760 285,880 205,880 232,770'), 0, 0.62, {
+    ...o,
+    fold: (x) => 0.09 * pleat(x * 5, 3),
+  });
+  return [S, [7.1, 9.6, 0.7, 2.6, -0.4, 1.7], 0.085, 700, { hidden: (x, y, z) => z < -0.05 }];
+};
 FORMS.horn = () => {
   const [S, , o] = relief();
-  return [S, [7.2, 15.8, -1.4, 4.6, -0.6, 1.6], 0.13, 2000, o];
+  return [S, [7.2, 15.8, -1.4, 4.6, -0.6, 1.6], 0.13, 1500, o];
 };
 FORMS.profile = () => {
   const [, K, o] = relief();
-  return [K, [10.85, 12.6, 2.3, 4.7, -0.3, 1.2], 0.06, 900, o];
+  return [K, [10.6, 12.9, 2.3, 5.2, -0.3, 1.5], 0.07, 1000, o];
 };
 
 function trumpeters(B, y0) {
   sculpt(B, 'horn', y0);
   sculpt(B, 'profile', y0);
+  sculpt(B, 'cloak', y0);
   const q_ = (x, y) => [7.38 + x * 0.00432, y0 + 4.65 - y * 0.00432];
-  head(B, posed([...q_(966, 194), 0.26], 0.53, -1.42, 0, 0), 'none', 1, true);
-  head(B, posed([...q_(345, 635), 0.74], 0.56, 0.45, -0.1, -0.15), 'dome', 1, true);
-  head(B, posed([...q_(568, 592), 0.98], 0.6, 0.2, -0.08, -0.5), 'band', 1, true);
-  head(B, posed([...q_(772, 652), 0.98], 0.62, 0.14, -0.08, -0.1), 'hair', 1, true);
+  head(B, posed([...q_(...big(966, 194)), 0.28], 0.63, -1.42, 0, 0), 'dome', 1, true);
+  head(B, posed([...q_(352, 668), 0.72], 0.55, 0.45, -0.3, 0.1), 'soft', 1, true);
+  head(B, posed([...q_(568, 592), 0.98], 0.6, 0.2, -0.25, -0.5), 'band', 1, true);
+  head(B, posed([...q_(772, 652), 0.98], 0.62, 0.14, -0.2, -0.1), 'hair', 1, true);
   // horn and hand
   const L = (pts, seg, t) =>
     limb(
@@ -2296,15 +2581,12 @@ function trumpeters(B, y0) {
     1.05,
   );
   hand(B, posed([...q_(555, 262), 0.68], 0.56, 0, 0, 1.45));
-  // a square shaft in his other fist
-  L(
-    [
-      [1130, 800, 0.95, 0.15],
-      [1425, 335, 0.8, 0.15],
-    ],
-    4,
-    1,
-  );
+  // a broad flat-sided weapon with a square end in his other fist
+  const at3 = (x, y, z) => [...q_(x, y), z];
+  bar(B, at3(1288, 590, 0.86), at3(1428, 332, 0.8), 0.27, 0.26, '#f4efe8');
+  bar(B, at3(1452, 384, 0.8), at3(1466, 360, 0.8), 0.13, 0.16, '#d8d0c8');
+  bar(B, at3(1262, 606, 0.86), at3(1328, 484, 0.84), 0.42, 0.34, '#e4dcd2');
+  bar(B, at3(1118, 812, 0.86), at3(1228, 672, 0.86), 0.34, 0.22, '#e4dcd2');
   hand(B, posed([...q_(1268, 622), 1.0], 0.6, 0, 0, 0.55));
   // stepped blocks with a narrow slot
   const b = (x0, x1, h) => block(B, x0, x1, -0.1, 1.55, y0 - 1.6, y0 + h);
@@ -2407,7 +2689,8 @@ FORMS.cloth = () => {
   ]);
   return [S, [-16.4, -8.2, -0.1, 4.6, -0.8, 1], 0.2, 450, { hidden: (x, y, z) => z < 0 && y < 2.6 }];
 };
-/* south: a young rider in a pointed cloth helmet between the horses of his fallen friends */
+/* south: a young soldier who leads the horses of his fallen friends. ESTIMATED: only the end of the last horse is on a photo
+   (photo1); the rest follows the name and the description of the work */
 function oath(B, y0) {
   const L = (pts, seg, c, t) =>
       limb(
@@ -2420,65 +2703,68 @@ function oath(B, y0) {
     H_ = (x, y, z, s, roll = 0) => posed([x, y0 + y, z], s, 0, 0, roll);
   sculpt(B, 'cloth', y0);
   horse(B, H_(-13.0, 3.75, 0.45, 0.95));
-  // the rider: cape, face turned to the axis, tall hat
+  // a young soldier on foot in a greatcoat: shoulders, a low soft cap, his face to the visitor and a little to the axis
   L(
     [
-      [-11.5, 1.6, 0, 0.95, 0.55],
-      [-11.3, 2.7, 0.1, 0.85, 0.5],
-      [-11.0, 3.2, 0.15, 0.5, 0.4],
+      [-11.05, 0.9, 0.25, 0.86, 0.52],
+      [-11.05, 1.9, 0.3, 0.72, 0.5],
+      [-11.0, 2.7, 0.32, 0.8, 0.5],
+      [-10.95, 3.02, 0.3, 0.6, 0.4],
+      [-10.95, 3.2, 0.3, 0.3, 0.3],
     ],
-    10,
-    0.12,
+    9,
+    0.08,
   );
-  head(B, posed([-10.85, y0 + 3.75, 0.3], 0.52, 0.95, -0.1, 0), 'none');
+  head(B, posed([-10.92, y0 + 3.78, 0.42], 0.5, 0.35, -0.08, 0), 'soft', 1, true);
+  // a turned-down collar and a belt
+  for (const s of [-1, 1])
+    L(
+      [
+        [-10.95 + s * 0.36, 3.2, 0.42, 0.15, 0.13],
+        [-10.95 + s * 0.09, 2.9, 0.78, 0.13, 0.08],
+      ],
+      6,
+      0,
+      1.1,
+    );
+  bar(B, [-11.75, y0 + 1.88, 0.62], [-10.35, y0 + 1.88, 0.62], 0.2, 0.42, '#f0e8de');
+  // both arms, a fist at each end, and the reins that run from the fists to the bits of the two horses
   L(
     [
-      [-11.0, 3.7, 0.12, 0.6, 0.56],
-      [-10.95, 4.15, 0.2, 0.5, 0.52],
-      [-10.85, 4.5, 0.22, 0.26, 0.28],
-      [-10.8, 4.85, 0.22, 0.05],
-    ],
-    10,
-    0.05,
-    1.05,
-  );
-  L(
-    [
-      [-11.55, 2.9, 0.4, 0.36],
-      [-11.4, 2.5, 0.8, 0.34],
-      [-10.7, 2.75, 0.95, 0.24],
+      [-11.65, 2.85, 0.3, 0.33],
+      [-11.95, 2.2, 0.75, 0.29],
+      [-11.55, 2.3, 1.2, 0.2],
     ],
     8,
-    0.1,
-  );
-  hand(B, posed([-10.5, y0 + 2.8, 1.0], 0.36, 0, 0, 0.3));
-  hand(B, posed([-9.75, y0 + 2.7, 1.0], 0.36, 0, 0, 0.3));
-  L(
-    [
-      [-10.9, 2.95, 1.05, 0.05],
-      [-8.8, 2.5, 1.0, 0.04],
-    ],
-    6,
-    0,
+    0.08,
   );
   L(
     [
-      [-11.9, 3.2, -0.1, 0.11],
-      [-12.25, 4.6, -0.1, 0.13],
+      [-10.3, 2.85, 0.3, 0.33],
+      [-10.0, 2.15, 0.7, 0.29],
+      [-9.85, 2.2, 1.2, 0.2],
     ],
-    6,
-    0,
+    8,
+    0.08,
   );
-  L(
-    [
-      [-11.65, 3.2, -0.15, 0.09],
-      [-11.95, 4.35, -0.15, 0.1],
-    ],
-    6,
-    0,
-  );
-  // the second horse, smaller, bows its head beside his knee; the third looks ahead
-  horse(B, H_(-9.95, 1.75, 0.62, 0.6, 0.5));
+  hand(B, posed([-11.45, y0 + 2.38, 1.32], 0.36, 0, 0, 0.25));
+  hand(B, posed([-9.75, y0 + 2.28, 1.3], 0.36, 0, 0, 0.35));
+  const strap = (...p) =>
+    L(
+      p.map(([x, y, z]) => [x, y, z, 0.055, 0.04]),
+      5,
+      0,
+      1.3,
+    );
+  strap([-11.42, 2.4, 1.45], [-11.6, 2.9, 1.25], [-11.95, 3.32, 0.9]);
+  strap([-11.45, 2.3, 1.45], [-11.5, 1.75, 1.35], [-11.4, 1.2, 1.2]);
+  strap([-9.72, 2.3, 1.42], [-8.9, 1.98, 1.15], [-7.78, 1.8, 0.78]);
+  strap([-9.75, 2.2, 1.42], [-9.85, 1.6, 1.35], [-9.8, 1.0, 1.2]);
+  // bridles: a cheek strap and a band round the nose
+  strap([-13.05, 4.45, 0.92], [-12.45, 3.85, 1.0], [-11.98, 3.36, 0.88]);
+  strap([-8.6, 2.65, 0.7], [-8.1, 2.15, 0.78], [-7.74, 1.8, 0.7]);
+  // the second horse looks over his shoulder from behind, the third stands before the wall further right
+  horse(B, H_(-9.75, 3.05, -0.02, 0.66, 0.12), 0.85);
   horse(B, H_(-8.35, 2.15, 0.35, 0.78, 0.15));
   const b = (x0, x1, h, z = 1.45) => block(B, x0, x1, -0.1, z, y0 - 1.6, y0 + h);
   b(-15.8, -12.7, 1.0);
@@ -2685,6 +2971,15 @@ function clearing(cx, cz) {
   WOOD.add(d);
   d.trees = d.trees.filter((t) => {
     const [x, z] = here(c.x + t[0] / 10, c.z + t[1] / 10);
+    // nobody sees far into the wood behind the rows of grove(): a quarter of the trees is enough there
+    if (
+      z > WEST - 9 &&
+      z < 98 &&
+      (x > RIGHT + 11.5 || x < LEFT - 11.5) &&
+      abs(x) < 85 &&
+      nz(t[0] * 0.37, t[1] * 0.41, 6) > -0.32
+    )
+      return false;
     if (z < WEST - 9 || z > 98 || x < -40 || x > 38) return true;
     if (x > LEFT - 2.6 && x < RIGHT + 2.6) return false;
     const q = x > 0 ? x - RIGHT : LEFT - x; // out from the bend
@@ -2952,7 +3247,37 @@ const square = {
     {
       const y = g(-0.5, 7) + KERB + 0.3;
       block(B, -1.15, 0.15, 6.2, 6.9, y - 0.2, y + 0.55);
-      B.box('plain', -0.5, y + 0.55, 6.5, 1.1, 0.14, 0.45, '#b9a23c');
+      // yellow flowers and leaves, uneven, spilling over the edge a little
+      // small tiles of the painted bed, so that the blooms stay small; the rim hangs over the stone
+      const nx = 5,
+        nz_ = 3,
+        p = (i, j) => {
+          const rim = i <= 0 || j <= 0 || i >= nx || j >= nz_,
+            low = i < 0 || j < 0 || i > nx || j > nz_,
+            I = max(0, min(nx, i)),
+            J = max(0, min(nz_, j)),
+            n = nz(I * 1.7, J * 2.3, 3);
+          return [
+            -0.5 + (I / nx - 0.5) * (low ? 1.36 : 1.24) + 0.05 * n,
+            y + (low ? 0.5 : rim ? 0.66 : 0.78) + (low ? 0.02 : rim ? 0.05 : 0.12) * n,
+            6.55 + (J / nz_ - 0.5) * (low ? 0.76 : 0.64) + 0.04 * n,
+          ];
+        };
+      for (let i = -1; i <= nx; i++)
+        for (let j = -1; j <= nz_; j++) {
+          const out = [i < 0 ? -1 : i === nx ? 1 : 0, j < 0 ? -1 : j === nz_ ? 1 : 0];
+          if (out[0] && out[1]) continue;
+          B.quad(
+            M,
+            p(i, j + 1),
+            p(i + 1, j + 1),
+            p(i + 1, j),
+            p(i, j),
+            [out[0], 0.8, out[1]],
+            ['#fff', '#e6e6e6', '#f4f4f4'][(i * i + 2 * j * j + 3) % 3],
+            uvOf(A.marigold),
+          );
+        }
     }
     wings(B, api);
     // the pine that was left in the paving
