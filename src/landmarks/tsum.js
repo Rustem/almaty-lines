@@ -1331,6 +1331,7 @@ const tsum = {
         ]
       : [[16, 21, 16, 21]]),
   ],
+  bare: STREET ? (x, z) => x > PX0 && x < PX1 && z > PZ0 && z < PZ1 && !holed(x, z) : undefined,
   build,
   far,
 };

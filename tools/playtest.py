@@ -409,6 +409,9 @@ def people(page):
       return {n: m.length, kin, looks: new Set(m.map(w => w.look.h.toFixed(3) + w.look.summer.top + w.look.style)).size, bad: peds.some(w => !Number.isFinite(w.x + w.z + w.yaw + w.ph)) }; }""")
     check(r['n'] >= 60 and not r['bad'], 'a busy place is full of people', r['n'])
     check(r['looks'] > .95 * r['n'] and r['kin'] > 5, 'they differ from one another, and some walk together', r)
+    r = page.evaluate("""async () => { await at(-84, -672, -1.8, 20); let wet = 0, n = 0; for (let i = 0; i < 60; i++) { adv(1);
+      for (const w of near(110)) { n++; if (W.city.on('water', w.x, w.z)) wet++; } } return {wet, n}; }""")
+    check(r['n'] > 600 and r['wet'] < .004 * r['n'], 'nobody wades through the fountain on the Arbat', r)
     r = page.evaluate("""async () => { let pop = 0, wall = 0, n = 0, steps = 0, slide = 0; const was = peds.map(w => w.on), c = G.cam;
       for (let i = 0; i < 2400; i++) { G.p.yaw = i * .002; const p0 = peds.map(w => [w.x, w.z, w.ph]); G.step(.05);
         peds.forEach((w, k) => { if (w.on && !was[k] && w.mode != 'ride' && !fleet.some(v => Math.hypot(v.x - w.x, v.z - w.z) < 9)) {

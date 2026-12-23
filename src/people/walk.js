@@ -140,6 +140,21 @@ function next(w) {
   w.waited = 0;
 }
 
+/* a mapped path may run down the middle of a street where a long pool lies: walk along its bank, always the same one */
+function bank(w, q) {
+  if (!on('water', q[0], q[1])) return q;
+  const c = Math.cos(q[2]),
+    s = Math.sin(q[2]);
+  if (!w.bank) w.bank = (w.x - q[0]) * c - (w.z - q[1]) * s < 0 ? -1 : 1;
+  for (const k of [w.bank, -w.bank])
+    for (let a = 0.8; a < 7; a += 0.6) {
+      const x = q[0] + c * k * a,
+        z = q[1] - s * k * a;
+      if (!on('water', x, z)) return [x + c * k * 0.5, z - s * k * 0.5, q[2]];
+    }
+  return q;
+}
+
 /* put a walker on some pavement within `r1` of p, not nearer than r0 and not where it would pop up in view;
    gather 0..1: how much they keep to the busiest paths, such as a pedestrian street, and come this way */
 export function place(w, p, r0, r1, seen, gather = 0) {
@@ -167,6 +182,8 @@ export function place(w, p, r0, r1, seen, gather = 0) {
     }
     const r = Math.hypot(q[0] - p.x, q[1] - p.z);
     if (r > r1 || r < r0 || on('road', q[0], q[1]) || W.blocked(q[0], q[1]) || seen?.(q[0], q[1], r)) continue;
+    w.bank = 0;
+    q = bank({ ...w, x: q[0] + rnd() - 0.5, z: q[1] + rnd() - 0.5 }, q);
     const c = { x: q[0], z: q[1] };
     if (pushOut(c, 0.3)) continue;
     Object.assign(w, { line: l, s, x: q[0], z: q[1], yaw: q[2], mode: 'walk', stuck: 0, dodge: 0 });
@@ -225,14 +242,14 @@ export function walkOn(w, dt, G) {
     return;
   }
   // aim a little ahead on the line; reaching the start of a new line is how corners and crossings happen
-  let q = point(w.line, w.s),
+  let q = bank(w, point(w.line, w.s)),
     d = Math.hypot(q[0] - w.x, q[1] - w.z),
     v = w.v * (w.mode === 'cross' ? 1.15 : 1);
   if (d < 1.2) {
     if (w.mode === 'cross') w.mode = 'walk';
     w.s += v * dt + (1.2 - d) * 0.5;
     if (w.s >= w.line.len) return next(w);
-    q = point(w.line, w.s);
+    q = bank(w, point(w.line, w.s));
     d = Math.hypot(q[0] - w.x, q[1] - w.z);
   }
   if (d < 0.01) return;
