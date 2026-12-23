@@ -1,0 +1,16 @@
+[
+  {
+    "osm": "w27482800",
+    "name": "Radchenko merchant house, Tulebaev 25",
+    "value": { "building:colour": "#c5d8c8" },
+    "status": "verified",
+    "source": "Read by eye from the photo reference/facades/merchant-radchenko.jpg (see reference/facades/CREDITS.md). The map's #8dddc2 is far too strong."
+  },
+  {
+    "osm": "w27482800",
+    "name": "Radchenko merchant house, Tulebaev 25",
+    "value": { "roof:colour": "#80675f" },
+    "status": "estimated",
+    "source": "The map says #864646. The photo shows only the weathered grey-brown edge, so the map's red is dulled towards it."
+  }
+]

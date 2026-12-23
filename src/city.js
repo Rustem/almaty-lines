@@ -440,9 +440,10 @@ let HX = null,
   MX = null,
   _tx = 77;
 const rt = () => (_tx = (_tx * 1664525 + 1013904223) >>> 0) / 4294967296;
+const GREY = Array.from({ length: 256 }, (_, i) => `rgb(${i},${i},${i})`);
 const lift = (v, x, y, w, h) => {
   if (HX) {
-    HX.fillStyle = `rgb(${v},${v},${v})`;
+    HX.fillStyle = GREY[v & 255];
     HX.fillRect(x, y, w, h);
   }
 };
@@ -525,24 +526,23 @@ function lit(e, x, y, w, h, p) {
 function normalTex(ctx, k) {
   const W = ctx.canvas.width,
     H = ctx.canvas.height,
-    s = ctx.getImageData(0, 0, W, H).data,
+    q = new Uint32Array(ctx.getImageData(0, 0, W, H).data.buffer),
+    s = new Uint8Array(W * H),
     o = ctx.createImageData(W, H),
-    d = o.data;
+    d = new Uint32Array(o.data.buffer),
+    // slopes are whole numbers from -255 to 255, so their bytes are worked out once
+    len = new Float32Array(255 * 255 * 2 + 1);
+  for (let i = 0; i < len.length; i++) len[i] = 127 / Math.sqrt(i * k * k + 1);
+  for (let i = 0; i < q.length; i++) s[i] = q[i] & 255;
   for (let y = 0; y < H; y++) {
     const u = ((y + H - 1) % H) * W,
       v = ((y + 1) % H) * W,
       r = y * W;
     for (let x = 0; x < W; x++) {
-      const a = (x + W - 1) % W,
-        b = (x + 1) % W,
-        dx = (s[(r + a) * 4] - s[(r + b) * 4]) * k,
-        dy = (s[(v + x) * 4] - s[(u + x) * 4]) * k,
-        l = 127 / Math.sqrt(dx * dx + dy * dy + 1),
-        i = (r + x) * 4;
-      d[i] = dx * l + 128;
-      d[i + 1] = dy * l + 128;
-      d[i + 2] = l + 128;
-      d[i + 3] = 255;
+      const dx = s[r + ((x + W - 1) % W)] - s[r + ((x + 1) % W)],
+        dy = s[v + x] - s[u + x],
+        l = len[dx * dx + dy * dy];
+      d[r + x] = 0xff000000 | ((l + 128) << 16) | ((dy * k * l + 128) << 8) | (dx * k * l + 128);
     }
   }
   const c = document.createElement('canvas');
@@ -565,31 +565,41 @@ function layer(W, H, fill, k = 1) {
   g.fillRect(0, 0, W, H);
   return g;
 }
+/* painted when a wall that wears it is first drawn, not at the start */
 function facade(draw, W = 512, H = 512) {
-  const g = layer(W, H, '#fff', FINE),
-    e = layer(W, H, '#000'),
-    tex = (c, s) => {
-      const t = new THREE.CanvasTexture(c.canvas);
+  const blank = (s) => {
+      const t = new THREE.CanvasTexture(document.createElement('canvas'));
+      t.version = 0;
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.anisotropy = 8;
+      t.anisotropy = 4;
       if (s) t.colorSpace = THREE.SRGBColorSpace;
       return t;
-    };
-  HX = layer(W, H, '#808080');
-  MX = layer(W, H, '#000');
-  draw(g, e, W, H);
-  const m = new THREE.MeshLambertMaterial({
-    map: tex(g, 1),
-    emissiveMap: tex(e, 1),
-    emissive: 0xffffff,
-    emissiveIntensity: 0,
-    vertexColors: true,
-    normalMap: normalTex(HX, 0.02),
-    specularMap: tex(MX),
-    combine: THREE.MixOperation,
-    reflectivity: 0.8,
-  });
-  HX = MX = null;
+    },
+    m = new THREE.MeshLambertMaterial({
+      map: blank(1),
+      emissiveMap: blank(1),
+      emissive: 0xffffff,
+      emissiveIntensity: 0,
+      vertexColors: true,
+      normalMap: blank(),
+      specularMap: blank(),
+      combine: THREE.MixOperation,
+      reflectivity: 0.8,
+    });
+  m.onBeforeRender = () => {
+    if (m.map.version) return;
+    const g = layer(W, H, '#fff', FINE),
+      e = layer(W, H, '#000');
+    HX = layer(W, H, '#808080');
+    MX = layer(W, H, '#000');
+    draw(g, e, W, H);
+    m.map.image = g.canvas;
+    m.emissiveMap.image = e.canvas;
+    m.normalMap.image = normalTex(HX, 0.02).image;
+    m.specularMap.image = MX.canvas;
+    for (const k of ['map', 'emissiveMap', 'normalMap', 'specularMap']) m[k].needsUpdate = true;
+    HX = MX = null;
+  };
   return dress(m, 'wall');
 }
 /* old plaster: soft blotches, hairline cracks, patches of repair */
@@ -1059,7 +1069,7 @@ function makeMaterials(extra = {}) {
       (g, S) => {
         g.fillStyle = '#626263';
         g.fillRect(0, 0, S, S);
-        grit(g, S, 26000, 'rgba(20,20,24,.32)', 'rgba(215,210,200,.22)', 2.2, 90);
+        grit(g, S, 17000, 'rgba(20,20,24,.32)', 'rgba(215,210,200,.22)', 2.2, 90);
       },
       0.012,
       'asph',
@@ -1092,7 +1102,7 @@ function makeMaterials(extra = {}) {
       (g, S) => {
         g.fillStyle = '#66793f';
         g.fillRect(0, 0, S, S);
-        for (let i = 0; i < 15000; i++) {
+        for (let i = 0; i < 10000; i++) {
           const x = rt() * S,
             y = rt() * S,
             a = rt() * 6.3,
@@ -1117,7 +1127,7 @@ function makeMaterials(extra = {}) {
       (g, S) => {
         g.fillStyle = '#918a7c';
         g.fillRect(0, 0, S, S);
-        grit(g, S, 20000, 'rgba(30,25,15,.2)', 'rgba(255,250,235,.16)', 2.4, 70);
+        grit(g, S, 13000, 'rgba(30,25,15,.2)', 'rgba(255,250,235,.16)', 2.4, 70);
       },
       0.01,
       'ground',
@@ -3402,6 +3412,7 @@ let _rx = 991;
 const rx = () => (_rx = (_rx * 1664525 + 1013904223) >>> 0) / 4294967296;
 
 export {
+  DRESS,
   plaster,
   part,
   glass,

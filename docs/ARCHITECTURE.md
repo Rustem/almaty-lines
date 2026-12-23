@@ -11,6 +11,8 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/chunks.js` | `City`: streams 256 m squares; near ones get facades, kerbs and collision, far ones one coloured mesh. |
 | `src/streetscape.js` | What makes a street: aryks and their slabs, river channels, road paint, railings, fences (into the chunk meshes); shapes of lamps, signals, benches, bins. |
 | `src/pool.js` | `Pools`: trees, lamps, parked cars, signals, benches. One draw call per kind for all chunks together. |
+| `src/facades.js` | Ordinary buildings: the one wall material, roofs, balconies, air conditioners, shop signs. |
+| `src/sheets.js` | What those walls look like, painted: 15 types and a shop floor, 16 cells each. |
 | `src/world.js` | What you stand on and walk into: `groundAt`, `on('road' / 'water' / 'grass')`, `pushOut`, `solid`. |
 | `src/streets.js` | Cars and walkers on the network; lamps, parked cars and signals per chunk (`furnish`). |
 | `src/places.js` | The sights: position, where you arrive, text. |
@@ -20,7 +22,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
-| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks) with `streetscape.py` (rules for pavements, aryks, crossings, paint), then `net.py` (net.json; reads the chunks, so run it after every bake). |
+| `tools/osm/` | `fetch.mjs` (downloads, once); `bake.py` (city.json and chunks) with `streetscape.py` (pavements, aryks, crossings, paint), `styles.py` (type, colour, shops of a building) and `roofs.py`; then `net.py` (net.json; reads the chunks, so run it after every bake). |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -53,8 +55,37 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
   fences, lamps, signals and benches. No bus bays are mapped, so there are none.
 - **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, trolleybus 1's way back along Tole Bi.
 - **Placeholder:** the tram's route and stops (waits for `docs/research/tram-history.md`), bus 2, building facades,
+- **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, trolleybus 1's way back along Tole Bi,
+  the type of every ordinary building.
+- **Placeholder:** the tram's route and stops (waits for `docs/research/tram-history.md`), bus 2,
   every landmark's appearance, the hilltop park's layout, the mountain skyline.
 - Lines are edited in `data/facts/lines.json`; run `tools/osm/net.py`, then `tools/calibrate.py`.
+
+## Ordinary buildings
+
+- `styles.py` picks a type for each footprint from its tags, floors, width, year, colour and street, and finds the walls that
+  face a street. `roofs.py` makes the pitched roof. Both are rules, so change the rule, then run `bake.py`.
+- **All walls are one material and one mesh per chunk, near and far.** A wall is a quad whose `uv` counts bays and floors;
+  attribute `sty` says type, floors, seed and switches. The shader looks up the cell of the painted sheet for each bay and
+  floor, rolls curtains, balcony glazing and night lights, and applies the wall colour only where the sheet says "paint".
+- Below the ground floor the bare wall goes on, and `plinth()` puts a stone foot in front, stepping down with the street every
+  8 m or so, with vents, low windows or door steps where the street falls away. Shops step every two bays and archways reach
+  down to the pavement. All of it is ESTIMATED.
+- `roofs.py` first computes the exact hipped roof. Where the outline is too odd it lays a hipped roof on each of the few
+  rectangles that make up the building (`k` in the data); gaps stay flat. `bake.py` stops if a mapped hipped or gabled roof is
+  missing, and lists the domes, vaults and single slopes that are still drawn flat.
+- `chimney()` in `facades.js` finds the ridge from the roof's triangles and uses a spot only if the whole foot is under the
+  roof. The playtest checks every house. Do not read meaning into the order of the roof's points. Position ESTIMATED.
+- Mapped colours are softened to weathered plaster, greens and blues much more than ochres. A colour in
+  `data/facts/buildings.json` is used exactly as written.
+- The dice are a small table of bytes that `roll()` reads in JavaScript too: that is how a real balcony stands exactly where
+  the shader paints one. **Change the rule in both places.**
+- Balconies, signs, awnings, canopies and air conditioners are separate meshes, shown within `fine` metres.
+- Mapped cafes, banks and pharmacies get a sign with the plain word for what they are. Shops between them are seeded.
+- To add a type: a painter and a line in `SHEETS`, a palette in `PAINT`, a number in `styles.py`.
+- Verified: outlines, tagged floors, colours, years, roof shapes, places of business. Estimated: the type, colours without a
+  tag, floor heights, balcony rhythm, sun-screen patterns, seeded shops, every courtyard side.
+- `facade()` in `city.js` still makes textures for landmarks. It paints on first use, so unused ones cost nothing.
 
 ## Parts worth keeping
 
@@ -80,7 +111,8 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 ## Known weak spots
 
 - A near chunk is built on the main thread in one go; a slower phone may hitch. Moving it to a worker is the next step.
-- Start-up spends most of its time painting facade textures, not loading the map.
+- Start-up is now spread over ground textures, shader compiling and the first chunks. Measured on a desktop chip slowed
+  five times, phone shape: ready in 2.6 s (was 3.9), first picture in 3.6 s (was 4.3). A real phone has not been measured.
 - Cars at junctions without signals give way only roughly. Walkers cross without waiting for the light.
 - Walkers cross at corners, not on the painted crossings. Kerbs are not lowered at crossings and driveways.
 - Lane paint follows the map's lane tags; cars use their own lanes, so on odd lane counts they may straddle a line.

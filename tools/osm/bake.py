@@ -11,11 +11,16 @@ c/<i>_<j>.json  one 256 m chunk. Coordinates are whole decimetres from the chunk
                 triangles. Every triangle lies inside one terrain triangle, so real heights leave no cracks. walk and worn are
                 pavements put beside streets by rule (streetscape.py); aryk and river are holes for the channels below.
                 kerb, bank: polylines around carriageway and water, where the ground steps up
-                buildings: see building_rows(); trees: [x, z, kind]
                 aryks: [width dm, 1 water + 2 closed at the start + 4 closed at the end, x,z ...]
                 river: [left x,z, right x,z, bed height dm] x 2 per piece, 1 or 2 if a culvert begins or ends there; rail: [1 on a bridge, x,z ...], water on the left
                 zebra: [x,z, x,z, traffic direction x,z x100]; marks: [0 solid, 1 broken, 2 double, 3 stop line, x,z ...]
                 fence: [0 fence, 1 wall, 2 hedge, x,z ...]; bench: [x, z, yaw x100]; bin: [x, z]
+                buildings: id, p outline, o courtyards, h height of the walls, b height of the bottom, l floors, e floors are
+                estimated, n name; and, from styles.py: s type, c wall colour, d roof colour, f walls (by first corner)
+                that face a street, m that street is a major one, w businesses [wall, distance along it, kind],
+                r pitched roof {p: [x, z, height ...], the outline's corners first, t: triangles, g: a gable wall,
+                k: made of this many rectangles, whose corners come first; the rest of the roof is flat}
+                trees: [x, z, kind]
 Data (c) OpenStreetMap contributors, ODbL 1.0.
 """
 import collections, hashlib, json, math, multiprocessing, re, sys, time
@@ -26,6 +31,8 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, polygonize, unary_union
 from geo import AREA, RAW, ROOT, Ground, xz
 import streetscape as st
+import styles
+from roofs import roof, wings
 
 T0 = time.time()
 def say(*a): print(f'{time.time() - T0:5.1f}s', *a, flush=True)
@@ -149,13 +156,12 @@ say('surfaces merged')
 
 # ---------------------------------------------------------------- buildings
 B = [e for e in load('buildings')]
-def colour(v):
-    named = dict(white='#f2efe8', yellow='#e3c67a', red='#a4523f', brown='#8a6248', grey='#a9a9a4', gray='#a9a9a4', beige='#dccfae', green='#7f9a7c', blue='#7d9bb5', black='#3b3b3c', orange='#d08a4c', pink='#dcaaa0')
-    return v.lower() if re.fullmatch(r'#[0-9a-fA-F]{6}', v or '') else named.get(v)
+FACTS = collections.defaultdict(dict)       # what we know better than the map
+for q in json.loads((ROOT / 'data' / 'facts' / 'buildings.json').read_text()): FACTS[q['osm']].update(q['value'])
 KIND = dict(house=1, detached=1, garages=1, garage=1, shed=1, service=1, kiosk=1, roof=1, warehouse=1, retail=1, kindergarten=2, school=3, university=4, college=4, hospital=4, office=5, commercial=3, apartments=5, dormitory=5, hotel=7, church=2, mosque=2)
 rows = []
 for e in B:
-    t = e.get('tags', {})
+    fact = FACTS.get(e['type'][0] + str(e['id']), {}); t = {**e.get('tags', {}), **fact}
     part = 'building:part' in t and 'building' not in t
     if not part and t.get('building') in (None, 'no', 'construction', 'ruins'): continue
     g = area(e)
@@ -164,7 +170,7 @@ for e in B:
         if q.geom_type != 'Polygon' or q.area < 6: continue
         s = q.simplify(.25)
         if s.geom_type != 'Polygon' or not s.is_valid: s = q
-        rows.append(dict(g=s, t=t, id=e['type'][0] + str(e['id']), part=part, l=number(t.get('building:levels')), h=number(t.get('height')), base=number(t.get('min_height'), (number(t.get('building:min_level'), 0)) * 3.1)))
+        rows.append(dict(g=s, t=t, facts=fact, id=e['type'][0] + str(e['id']), part=part, l=number(t.get('building:levels')), h=number(t.get('height')), base=number(t.get('min_height'), (number(t.get('building:min_level'), 0)) * 3.1)))
 whole = [r for r in rows if not r['part']]; parts = [r for r in rows if r['part']]
 if parts:   # a building drawn as parts is only its parts, where they cover most of it
     tree = STRtree([r['g'] for r in parts])
@@ -188,23 +194,28 @@ made = 0
 for r in rows:
     r['est'] = not (r['h'] or r['l'])
     r['l'] = max(1, round(r['l'] or (r['h'] / 3.1 if r['h'] else guess(r))))
-    tall = 3.6 if r['t'].get('building') in ('university', 'college', 'public', 'theatre', 'office', 'commercial', 'retail', 'civic') else 3.05
-    r['h'] = r['h'] or r['l'] * tall + .8
     made += r['est']
 say(len(rows), 'buildings,', f'{100 * made / len(rows):.0f}% with estimated floors')
-def style(r):
-    """0 house, 1 Stalin-era, 2 five-storey panel or brick, 3 tall Soviet, 4 glass tower, 5 public, 6 low retail, 7 shed. Estimated, except where start_date says."""
-    k, l, a = r['t'].get('building', 'yes'), r['l'], r['g'].area
-    year = number(r['t'].get('start_date'))
-    if k in ('garage', 'garages', 'shed', 'service', 'kiosk', 'roof', 'warehouse', 'industrial'): return 7
-    if k in ('house', 'detached') or l <= 2 and a < 260: return 0
-    if k in ('university', 'college', 'school', 'hospital', 'public', 'theatre', 'civic', 'museum', 'kindergarten', 'government'): return 5
-    if k in ('retail', 'commercial') and l <= 3 or l <= 2: return 6
-    if year and year > 1995 or l >= 13 or k in ('office', 'commercial', 'hotel') and l >= 6: return 4
-    if l >= 7: return 3
-    c = r['g'].centroid
-    if l <= 4 and -900 < c.x < 1250 and -700 < c.y < 1600: return 1
-    return 2
+solid = STRtree([r['g'] for r in rows]); shapes_ = [r['g'] for r in rows]
+say(styles.businesses(places, rows, solid, xz), 'businesses placed in buildings')
+streets_ = styles.Streets(roads)
+def dress(r):
+    """Type, fronts, roof and the height of the walls; done per building, in the chunk workers."""
+    r['fronts'] = streets_.fronts(r, solid, shapes_)
+    r['s'] = styles.style(r, any(m for _, m in r['fronts']))
+    kind, pitch = styles.roof_kind(r)
+    known = r['h']
+    r['h'] = known or r['l'] * styles.FLOOR[r['s']] + .7
+    r['roof'] = None
+    if kind:
+        ring = lambda q: list(shapely.geometry.polygon.orient(Polygon(q), 1).exterior.coords)[:-1]
+        a = ring(r['g'].exterior), [ring(q) for q in r['g'].interiors if Polygon(q).area > 4], pitch, 2.6 if r['s'] == 0 else 3.6, .45
+        try: r['roof'] = roof(*a, kind == 'gabled')
+        except shapely.errors.GEOSException: pass
+        r['roof'] = r['roof'] or wings(*a, 0 if r['t'].get('roof:shape') else .7)       # a mapped roof is never left out
+    shape = r['t'].get('roof:shape')
+    r['lost'] = shape if shape and shape != 'flat' and not r['roof'] else None
+    if r['roof'] and known: r['h'] = max(known - r['roof']['rise'] * .7, r['l'] * 2.6)     # a mapped height includes the roof
 
 # ---------------------------------------------------------------- pavements, aryks, crossings, rivers (rules in streetscape.py)
 # exactly the surface that src/map.js draws
@@ -423,23 +434,36 @@ def chunk(ij):
     out.update(street(ij, frame, local['river'], dm))
     for r in sorted(B_[i, j], key=lambda r: r['id']):
         ring = lambda q: [v for p in list(shapely.geometry.polygon.orient(Polygon(q), 1).exterior.coords)[:-1] for v in dm(*p)]
-        o = dict(id=r['id'], p=ring(r['g'].exterior), h=round(r['h'], 1), l=r['l'], s=style(r))
+        dress(r)
+        o = dict(id=r['id'], p=ring(r['g'].exterior), h=round(r['h'], 1), l=r['l'], s=r['s'])
         if r['g'].interiors: o['o'] = [ring(q) for q in r['g'].interiors if Polygon(q).area > 4]
         if r['base']: o['b'] = round(r['base'], 1)
-        if colour(r['t'].get('building:colour')): o['c'] = colour(r['t']['building:colour'])
-        if r['t'].get('roof:shape') in ('hipped', 'gabled', 'pyramidal'): o['r'] = 1
+        c, rc, w, f = styles.wall_colour(r), styles.roof_colour(r), styles.on_walls(r, r['fronts']), r['fronts']
+        if c: o['c'] = c
+        if rc: o['d'] = rc
+        if f: o['f'] = [i for i, _ in f]
+        if any(m for _, m in f): o['m'] = 1
+        if w: o['w'] = w
+        if r['roof']:
+            q = r['roof']; o['r'] = dict(p=[v for x, z, h in q['p'] for v in (*dm(x, z), round(h * 10))], t=q['t'])
+            for k in 'gk':
+                if k in q: o['r'][k] = q[k]
         if r['est']: o['e'] = 1
         if r['t'].get('name'): o['n'] = r['t'].get('name:en') or r['t'].get('name:ru') or r['t']['name']
         out['buildings'].append(o)
     s = json.dumps(out, separators=(',', ':'), ensure_ascii=False)
     (OUT / 'c' / f'{i}_{j}.json').write_text(s)
-    return len(s), {n: len(f) // 6 for n, f in tri.items()}
+    return len(s), {n: len(f) // 6 for n, f in tri.items()}, [(r['lost'], r['id']) for r in B_[i, j] if r['lost']]
 
 
-total, tri_n = 0, collections.Counter()
+total, tri_n, lost = 0, collections.Counter(), collections.defaultdict(list)
 with multiprocessing.get_context('fork').Pool(5) as pool:      # five, to leave the machine usable
-    for size, count in pool.imap_unordered(chunk, [(i, j) for i in range(I0, I1) for j in range(J0, J1)], 4): total += size; tri_n.update(count)
+    for size, count, gone in pool.imap_unordered(chunk, [(i, j) for i in range(I0, I1) for j in range(J0, J1)], 4): 
+        total += size; tri_n.update(count)
+        for shape, id_ in gone: lost[shape].append(id_)
 say((I1 - I0) * (J1 - J0), 'chunks,', f'{total / 1e6:.1f} MB,', dict(tri_n))
+assert not {'hipped', 'gabled', 'mansard'} & set(lost), lost      # a mapped pitched roof is never left out
+if lost: say('mapped roof shapes drawn flat:', {k: (len(v), sorted(v)[:4]) for k, v in lost.items()})
 
 sights = []
 for f in sorted((ROOT / 'data' / 'facts' / 'sights').glob('*.json')):

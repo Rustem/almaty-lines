@@ -1,7 +1,7 @@
 """Plays the parts of the game that must keep working, and fails loudly if one breaks.
 
     python3 tools/playtest.py            # everything, sections in parallel
-    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic, streets
+    python3 tools/playtest.py gondola    # one section: see SECTIONS at the end
 
 It drives the real game through its own controls (walk key, HUD buttons) wherever it can, so a
 passing run means a player can do these things, not only that the functions exist.
@@ -154,7 +154,57 @@ def streets(page):
     check(max(r) < 300, 'ordinary street views stay under 300 draw calls', r)
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets}
+def facades(page):
+    """Ordinary buildings: right floors, believable colours and mix, solid, the same every time, painted only when seen."""
+    r = page.evaluate("""async () => { G.go({sx: 180, sz: 300, yaw: .1}); await G.settle(); draw(); const M = KCX.M;
+      return {walls: M.walls && city() && [...city().c.values()].some(c => c.nearG), old: M.facades.filter(m => m.map && m.map.version > 0).length, all: M.facades.length}; }""")
+    check(r['walls'] and r['old'] <= 3, 'wall textures are painted only when a building that wears them is seen', f"{r['old']} of {r['all'] - 1} older ones")
+    r = page.evaluate("""() => { let walls = 0, cut = 0, dark = 0, floors = new Set();
+      for (const c of city().c.values()) for (const g of [c.nearG, c.farG]) g && g.traverse(m => { const s = m.geometry?.attributes.sty; if (!s || m.parent.userData.cull?.some(q => q.m === m)) return;
+        const u = m.geometry.attributes.uv, k = m.geometry.attributes.color;
+        for (let i = 0; i < s.count; i += 4) { walls++; const top = u.getY(i + 2), b = u.getX(i + 1); if (Math.abs(top - Math.round(top)) > .01 || top > s.getY(i) + .01 || Math.abs(b - Math.round(b)) > .01) cut++;
+          if (k.getX(i) * .3 + k.getY(i) * .6 + k.getZ(i) * .1 < .12) dark++; floors.add(s.getY(i)); } });
+      return {walls, cut, dark, floors: floors.size}; }""")
+    check(r['walls'] > 2000 and r['cut'] == 0, 'every wall shows whole floors and whole windows', f"{r['walls']} walls, {r['cut']} cut")
+    check(r['dark'] == 0, 'no wall is painted nearly black', r['dark'])
+    r = page.evaluate("""() => { const n = {}; let all = 0, pitched = 0, trade = 0; for (const c of city().c.values()) for (const q of c.d?.buildings || []) { n[q.s] = (n[q.s] || 0) + 1; all++; pitched += !!q.r; trade += (q.w || []).length; }
+      return {kinds: Object.keys(n).length, most: Math.max(...Object.values(n)) / all, pitched: pitched / all, trade}; }""")
+    check(r['kinds'] >= 12 and r['most'] < .4, 'the centre mixes many types of building', f"{r['kinds']} types, commonest {r['most'] * 100:.0f}%")
+    check(.25 < r['pitched'] < .85, 'many roofs are pitched, not all', f"{r['pitched'] * 100:.0f}%")
+    check(r['trade'] > 50, 'cafes, banks and pharmacies from the map are on their buildings', r['trade'])
+    r = page.evaluate("""async () => { const of = async (f, id) => (await (await fetch(`data/c/${f}.json`)).json()).buildings.find(q => q.id == id);
+      return {odd: [!!(await of('2_1', 'w50898920')).r, !!(await of('1_-1', 'w50568033')).r, !!(await of('1_2', 'w50898905')).r], radchenko: (await of('1_-5', 'w27482800')).c}; }""")
+    check(all(r['odd']), 'houses with odd corners that are hipped on the map have a pitched roof', r['odd'])
+    check(r['radchenko'] == '#c5d8c8', 'a fact in data/facts/buildings.json beats the map', r['radchenko'])
+    r = page.evaluate("""async () => { let n = 0, float = 0, off = 0, worst = 0; const bad = [];
+      const keys = []; for (let i = map.i0; i < map.i1; i++) for (let j = map.j0; j < map.j1; j++) keys.push(i + '_' + j);
+      for (const d of await Promise.all(keys.map(async k => (await fetch(`data/c/${k}.json`)).json())))
+        for (const q of d.buildings) { const a = chimney(q); if (!a) continue; n++; const { p, t } = q.r; let miss = false, gap = -9;
+          // the four corners of the foot against the roof triangles above or below them, in metres
+          for (const [u, w] of [[-.3, -.3], [.3, -.3], [.3, .3], [-.3, .3]]) { const x = a.x + u, z = a.z + w; let y = null;
+            for (let i = 0; i < t.length; i += 3) { const [A, B, D] = [0, 1, 2].map(j => [0, 1, 2].map(m => p[t[i + j] * 3 + m] / 10)),
+                area = (B[0] - A[0]) * (D[1] - A[1]) - (B[1] - A[1]) * (D[0] - A[0]); if (Math.abs(area) < 1e-6) continue;
+              const v = ((x - A[0]) * (D[1] - A[1]) - (z - A[1]) * (D[0] - A[0])) / area, s = ((B[0] - A[0]) * (z - A[1]) - (B[1] - A[1]) * (x - A[0])) / area;
+              if (v > -1e-6 && s > -1e-6 && v + s < 1 + 1e-6) y = Math.max(y ?? -9, A[2] + v * (B[2] - A[2]) + s * (D[2] - A[2])); }
+            if (y === null) miss = true; else gap = Math.max(gap, a.y - y); }
+          off += miss; if (gap > 0) float++; worst = Math.max(worst, gap); if ((miss || gap > 0) && bad.length < 4) bad.push(q.id); }
+      return {n, float, off, worst, bad}; }""")
+    check(r['n'] > 5000 and not r['float'] and not r['off'], 'every chimney stands in the roof of its house',
+          f"{r['n']} chimneys, {r['float']} float by up to {max(0, r['worst']):.1f} m, {r['off']} beyond the roof {r['bad']}")
+    r = page.evaluate("""() => { const C = city(), c = C.at(180, 300), sum = () => { let h = 0; c.nearG.traverse(m => { const p = m.geometry?.attributes.position; if (p && !m.isInstancedMesh) for (let i = 0; i < p.array.length; i++) h = (h * 31 + p.array[i] * 100) % 1e9; }); return h; };
+      const a = sum(); C.drop(c, 'nearG'); const t = performance.now(); C.make(c, true); return [a === sum(), performance.now() - t]; }""")
+    check(r[0], 'a block looks the same every time it is built', f'{r[1]:.0f} ms to build')
+    r = page.evaluate("""() => { let tried = 0, through = 0; const C = city();
+      for (const c of C.c.values()) { if (!c.nearG) continue;
+        for (const q of c.d.buildings) { if (!q.f || q.b || q.h < 5 || tried > 24) continue; const i = q.f[0] * 2, n = q.p.length,
+            a = [c.x + q.p[i] / 10, c.z + q.p[i + 1] / 10], b = [c.x + q.p[(i + 2) % n] / 10, c.z + q.p[(i + 3) % n] / 10], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l, nz = (a[0] - b[0]) / l;
+          const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; tried++; Object.assign(G.p, {x: x + nx * 3, z: z + nz * 3, mx: 0, mz: 0, yaw: Math.atan2(-nx, -nz), top: false}); key('KeyW', 1); adv(80, .05); key('KeyW', 0);
+          if (((G.p.x - x) * nx + (G.p.z - z) * nz) < 0 && Math.hypot(G.p.x - x, G.p.z - z) < l / 2) { through++;  } } }
+      return [tried, through]; }""")
+    check(r[0] > 10 and r[1] == 0, 'the player cannot walk through the front of a house', f'{r[0]} tried, {r[1]} walked through')
+
+
+SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     runs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in names]
