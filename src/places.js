@@ -1,5 +1,7 @@
 /* Almaty Lines - places to find. x, z: the place; sx, sz: where you arrive, looking at it (or along yaw).
-   Positions are OpenStreetMap's. Texts are checked against docs/sights/ as those are finished. */
+   The place to arrive is chosen by eye, off the road; arrive.js moves it only if something is in the way.
+   Positions are OpenStreetMap's. Texts are checked against docs/sights/ as those are finished.
+   aka: other and former names that the search of the city map understands, from docs/sights/. */
 const P = (id, n, x, z, sx, sz, t, more) => ({ id, n, x, z, sx, sz, yaw: Math.atan2(x - sx, z - sz), t, ...more });
 export const PLACES = [
   P(
@@ -10,6 +12,7 @@ export const PLACES = [
     -7,
     101,
     "The grandest of the city's Stalin-era buildings, facing Old Square across Tole Bi.",
+    { aka: ['Old Square', 'Дом правительства', 'Старая площадь'] },
   ),
   P(
     'opera',
@@ -29,6 +32,7 @@ export const PLACES = [
     750,
     -330,
     'Built of timber in the early 1900s, it rode out the 1911 earthquake.',
+    { aka: ['Zenkov Cathedral', 'Зенковский собор'] },
   ),
   P('arasan', 'Arasan Baths', 450, -370, 462, -290, 'The great domed bath house beside Panfilov Park.'),
   P(
@@ -46,12 +50,12 @@ export const PLACES = [
     'Academy of Sciences',
     808,
     1085,
-    795,
-    960,
+    798.9,
+    961,
     'The great archway on Shevchenko, with fountains on either side.',
   ),
   P('lermontov', 'Lermontov Theatre', 82, 1375, 100, 1465, 'The Russian drama theatre on Abay Avenue.', { yaw: -2.5 }),
-  P('library', 'National Library', -9, 1603, -2, 1510, 'A long Soviet-era reading palace facing Abay Avenue.'),
+  P('library', 'National Library', -9, 1603, -2, 1533, 'A long Soviet-era reading palace facing Abay Avenue.'),
   P(
     'hotel',
     'Hotel Kazakhstan',
@@ -63,6 +67,7 @@ export const PLACES = [
   ),
   P('palace', 'Palace of the Republic', 1290, 1330, 1154, 1413, 'The concert hall at the top of Abay Avenue.', {
     yaw: 2,
+    aka: ['Lenin Palace of Culture', 'Дворец имени Ленина'],
   }),
   P('arman', 'Arman Cinema', 1170, 1525, 1163, 1475.5, 'The cinema with the stone reliefs, across from the Palace.', {
     yaw: 0.15,
@@ -75,7 +80,7 @@ export const PLACES = [
     1240,
     2014,
     "The golden dome and observatory tower of the old Pioneers' Palace, opened in 1983.",
-    { yaw: 1.92 },
+    { yaw: 1.92, aka: ["Pioneers' Palace", 'Дворец пионеров'] },
   ),
   P('museum', 'Central State Museum', 617, 2206, 520, 2215, 'Blue domes over the story of the whole country.'),
   P(
@@ -86,23 +91,34 @@ export const PLACES = [
     222,
     2062,
     'The great square of the 1980s, with the mountains behind it.',
-    { yaw: -0.12 },
+    {
+      yaw: -0.12,
+      aka: ['New Square', 'Brezhnev Square', 'Площадь Республики', 'Новая площадь', 'Площадь Брежнева', 'Акимат'],
+    },
   ),
-  P('auezov', 'Auezov Theatre', -2050, 1545, -2050, 1650, 'The Kazakh drama theatre at Abay and Zhandosov.'),
+  P(
+    'auezov',
+    'Auezov Theatre',
+    -2050,
+    1545,
+    -2050,
+    1650,
+    'The Kazakh drama theatre on Abay Avenue, white pylons and a wide flight of steps.',
+  ),
   P(
     'spire',
     'The House with the Spire',
     200,
     50,
-    146,
-    86,
+    148.3,
+    86.9,
     'A yellow eight-sided tower with a thin green spire, on the corner of Panfilov and Tole Bi.',
     { yaw: 2.3 },
   ),
   P('tsum', 'TsUM', -120, -700, -84, -672, 'The department store of the 1960s, on the walking part of Zhibek Zholy.', {
     yaw: -1.8,
   }),
-  P('bazaar', 'Green Bazaar', 978, -812, 940, -772, 'The big market hall under nine pyramid roofs.', { yaw: 2.75 }),
+  P('bazaar', 'Green Bazaar', 978, -812, 940.6, -775.4, 'The big market hall under nine pyramid roofs.', { yaw: 2.75 }),
   P(
     'glory',
     'Memorial of Glory',

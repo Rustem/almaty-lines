@@ -18,7 +18,10 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/world.js` | What you stand on and walk into: `groundAt`, `on('road' / 'water' / 'grass')`, `pushOut`, `solid`. |
 | `src/streets.js` | Cars on the network, pavements beside streets (`pavement`); lamps, parked cars and signals per chunk (`furnish`). |
 | `src/people/` | The people. `index.js` who is out and what they do, `walk.js` routes and crossings, `paths.js` real footpaths, `look.js` age, face and clothes, `body.js` and `shape.js` the figures, `pose.js` walking and sitting, `crowd.js` drawing. |
-| `src/places.js` | The sights: position, where you arrive, text. |
+| `src/places.js` | The sights: position, where you arrive, text, other names for the search. |
+| `src/points.js` | `points()`: every place on the city map in one list (sights, metro, stops, bicycles, scooters, gondola), and what its card says. |
+| `src/arrive.js` | `arriveAt(point)`: the only way to jump across the city. Finds where one can stand. See "The city map and arriving". |
+| `src/travelmap.js` | The city map on the full screen: drawing, fingers, filters, search, card. `G.travel.open(point?)`. |
 | `src/landmarks/` | Places modelled by hand, one file each (`kbtu.js` is the example); `index.js` explains the format. |
 | `src/transport.js` | Lines, stops, rails and wires, `Vehicle` (how they move, bend and are boarded), arrival prediction. |
 | `src/vehicles.js` | What trams, trolleybuses and buses look like, outside and inside, by type and year. |
@@ -160,6 +163,32 @@ is right without knowing about years.
   turn at the west edge of the map, colours of the older vehicles, all interiors, which trolleybuses ran in 1992 and 2000.
 - **Placeholder:** building facades,
   every landmark's appearance, the hilltop park's layout, the mountain skyline.
+
+## The city map and arriving
+
+- `arriveAt(point)` loads the squares at the other end while the player stays put behind a cover (`settle(far, at)`), then
+  looks for a place and only then calls `go()`. If the streets do not load within 25 s the player stays where they were.
+  `G.go({sx, sz, yaw})` still puts the player at an exact place, faults and all: it is for tools and tests.
+- The rule (`wrong()`, `choose()`): never on a road, in water or an aryk, on metro stairs, rails or against a wall, post,
+  trunk or person, nor in a yard without a way out. Then the cheapest place wins, counted in metres: distance from the
+  best spot, the floor (`FLOOR`: pavement 0, driveway 3, yard 4, lawn 6), the wrong side of the thing, a post or a back in
+  the middle of the view. No road may lie between the player and the point. A sight has its place in `places.js`, chosen by
+  eye; the rule moves the player from it only for a fault.
+- At a stop one arrives just past the sign, looking back at sign, shelter and the vehicle that comes. At bicycles one stands
+  behind the row, within reach of one. Every station and scooter bay has at least one (`row()` in `bikes.js`); a rack that
+  never has any is not on the map; an emptied row gets one back when the player arrives.
+- `tools/playtest.py arrive-2026-1` to `-6`, `arrive-2000-1`, `-2`, `arrive-1992-1`, `-2` jump to every point and judge the
+  spot without using the rule. After changing streets, kerbs, trees or stops, run them.
+- The map has two layers. The city is painted into a canvas 110 px larger than the screen and only again when the view has
+  come to rest or leaves it; points, vehicles and the player go on top at each move. Nothing runs while the map is closed or
+  untouched; while it is open or the player is on the way (`G.arriving`), the game stands still.
+- Points closer than 44 px join the most important one among them (`group()`); entrances of one station and stops of one
+  name stay one sign. Stops that share a shelter are one point.
+- Street names come from `nameOf()` in `map.js`, as on the street sign. The search compares sounds, not letters (`fold()`),
+  over English, Russian, Kazakh and former names, and reads `eras.json` for those.
+- Measured in phone shape (390 x 844, picture 2x) with the processor slowed six times: painting the city takes 19 to 24 ms of script, a
+  move 3 to 4 ms, and no frame of a long drag took more than 17 ms. Opening takes 190 ms. The painting itself is done by
+  the graphics chip, which a real phone has and the test computer does not: there it takes 120 to 520 ms.
 
 ## Transit by year
 
@@ -328,7 +357,7 @@ Every pitch and level is estimated, and as of December 2026 **nobody has listene
 `game.js` exposes a `G` object. Tests set `G.stop = true` to halt the animation loop and then drive
 the game deterministically:
 
-`G.start()`, `G.step(dt)`, `G.render()`, `G.visible()`, `G.hud()`, `G.reflect()`,
+`points()`, `G.arriveAt(point)`, `G.travel`, `G.start()`, `G.step(dt)`, `G.render()`, `G.visible()`, `G.hud()`, `G.reflect()`,
 `G.undergrowth()`, `G.go({sx, sz, yaw, top})`, `G.setTod(0..3, true)`, `G.boardV(vehicle, drive)`,
 `G.p` (player), `G.ride`, `G.gon`, `G.bike`, `G.renderer.info.render`. Opening the page with `?test` also puts `fleet`,
 `stops`, `paths`, `cabins`, `LANDMARKS`, `KT` and a few more on `window` (see the end of `src/game.js`). Keep an equivalent of

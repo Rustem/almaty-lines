@@ -426,6 +426,7 @@ function buildLineside(world, M) {
       const a = side(i, p.poles[k + 1] / 10);
       if (!fresh(a, 16)) continue;
       B.cyl('plain', a[0], 0, a[1], 0.12, 7, '#6f7b78', 7, 0.08);
+      linePoles.push(a);
       const e = above(i, tram ? 0 : -0.3);
       w([a[0], 6.7, a[1]], [e[0], WIRE + 0.03, e[1]]);
     }
@@ -483,6 +484,7 @@ function buildLineside(world, M) {
       if (!poles.some((q) => Math.hypot(q[0] - px, q[1] - pz) < 1.2)) break; // signs of other lines
     }
     poles.push([px, pz]);
+    linePoles.push([px, pz]);
     B.cyl('plain', px, 0, pz, 0.045, 3, '#d8dbdc', 6);
     s.signX = px;
     s.signZ = pz;
@@ -543,6 +545,7 @@ function zhetysuPlatform(B) {
   B.at();
 }
 const poles = [],
+  linePoles = [], // every post beside the lines, wire poles and signs: [x, z]
   blank = new THREE.MeshLambertMaterial({ color: 0xfffdf5 }),
   // front and back of a stop sign in one mesh
   signGeo = (() => {
@@ -1030,6 +1033,7 @@ const updateCars = (dt, G) => moveCars(dt, G, fleet, signalGreen);
 export {
   LINES,
   RATE,
+  linePoles,
   paths,
   stops,
   buildPaths,

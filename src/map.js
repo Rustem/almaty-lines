@@ -82,7 +82,11 @@ const named = (s) => s.s >= 0;
 export function streetName(x, z) {
   const q = nearestRoad(x, z, 90, named) || nearestRoad(x, z, 300, named); // far only on squares and in parks
   if (!q) return null;
-  const [kk, ru, en, old, now] = map.names[q.road.s]; // now: today's name, when an earlier year is shown
+  return nameOf(q.road.s);
+}
+/* the same for a street by its number, `s` of a road: the sign and the city map both read this */
+export function nameOf(s) {
+  const [kk, ru, en, old, now] = map.names[s]; // now: today's name, when an earlier year is shown
   // tags list every former name; numbered ones ("16th Kalinina") mean nothing to a walker today
   const once = (old || '').split(';').find((n) => n && !/\d/.test(n)) || '';
   return { kk, ru, en, old: once.trim(), now };

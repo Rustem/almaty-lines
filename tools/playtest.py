@@ -901,7 +901,112 @@ def two_minutes(page):
 TWO_MINUTES_MISSED = 2      # of ten, with today's number of vehicles; 0 once there are twice as many
 
 
-SECTIONS = {'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-years': guide_years, 'two-minutes': two_minutes}
+def travel_map(page):
+    """The city map: opening, closing, dragging, pinching, finding, tapping, going there; and that nothing hears a key behind it"""
+    bad = page.evaluate("""async () => { const bad = []; for (const l of LANDMARKS) { if (l.top) continue; G.go(l); await G.settle(150); const p = G.p, C = W.city;
+      for (const n of ['road', 'water', 'river', 'aryk']) if (C.on(n, p.x, p.z)) bad.push(l.n + ': ' + n); } return bad; }""")
+    check(not bad, 'the place chosen for each sight is off roads and out of water', bad)
+    shut = "() => document.getElementById('map').hidden"
+    r = page.evaluate("""() => { const v = fleet.find(v => v.kind == 'tram'), hit = (...c) => c.forEach(c => { key(c, 1); key(c, 0); }); G.boardV(v, true); adv(4); const was = [G.tod, v.doorT, !!G.ride?.drive, G.view]; hit('KeyM');
+      const open = !document.getElementById('map').hidden; hit('KeyT', 'KeyG', 'KeyF', 'KeyC', 'KeyV', 'KeyB', 'KeyE', 'Space'); const now = [G.tod, v.doorT, !!G.ride?.drive, G.view]; hit('KeyM'); return [open, was, now, document.getElementById('map').hidden]; }""")
+    check(r[0] and r[3], 'M opens the map, also while driving, and M closes it')
+    check(r[1] == r[2], 'behind the open map no key changes the time, opens doors or leaves the cab', f'{r[1]} -> {r[2]}')
+    page.evaluate("G.ride.v.release(); G.ride = null; G.go(LANDMARKS[0])")
+    ok = []
+    for opens in ('mini', 'mapo'):
+        for closes in ('Escape', 'mapx'):
+            page.evaluate(f"tap('{opens}')"); a = page.evaluate(shut)
+            page.evaluate("key('Escape', 1)" if closes == 'Escape' else "tap('mapx')"); ok.append(not a and page.evaluate(shut))
+    check(all(ok), 'the small map and its label open the map; Escape and the button close it', ok)
+    # a wide screen
+    page.evaluate("tap('mapo')"); page.wait_for_timeout(100)
+    k = page.evaluate("G.travel.view.k"); page.mouse.move(700, 300); page.mouse.wheel(0, -300); page.wait_for_timeout(250)
+    x = page.evaluate("[G.travel.view.k, G.travel.view.x]"); page.mouse.down(); page.mouse.move(600, 300, steps=4); page.mouse.up(); page.wait_for_timeout(200)
+    y = page.evaluate("G.travel.view.x"); check(x[0] > k * 1.2 and abs((y - x[1]) * x[0] - 100) < 12, 'the wheel zooms, dragging moves the map with the hand', [k, *x, y])
+    check(page.evaluate("document.querySelectorAll('#mapr .pt').length") > 3, 'on a wide screen the panel lists what is in view')
+    page.keyboard.press('ArrowRight'); page.keyboard.press('+'); check(page.evaluate("G.travel.view.x") > y and page.evaluate("G.travel.view.k") > x[0], 'arrows and + move and zoom it')
+    for text, want in (('Комсомольская', 'Tole Bi Street'), ('komsomolsk', 'Tole Bi Street'), ('furmanov', 'Nazarbayev Avenue'), ('Lenin Avenue', 'Dostyk Avenue'), ('проспект ленина', 'Dostyk Avenue'), ('абылай хан', 'Abyl'), ('Дворец пионеров', 'Palace of Schoolchildren'), ('opera', 'Abay Opera House'), ('цум', 'TsUM'), ('Brezhnev', 'Republic Square'), ('көк базар', 'Green Bazaar')):
+        page.fill('#mapq', text); page.wait_for_timeout(60); r = page.evaluate("t => G.travel.results(t)", text)
+        check(any(want in n for n in r[:3]), f'the search finds “{text}”', r[:3])
+    page.fill('#mapq', 'mmm'); check(not page.evaluate(shut), 'letters typed in the search do not close the map')
+    page.keyboard.press('Escape'); check(page.evaluate(shut), 'Escape closes it from the search')
+    page.evaluate("G.winter = true; tap('mapo')"); r = page.evaluate("[...document.querySelectorAll('#mapf button')].map(b => b.dataset.kind)")
+    check('scooter' not in r and 'bike' in r, 'in winter the scooters are put away, on the map too', r); page.evaluate("tap('mapx'); G.winter = false")
+    # a phone
+    ph = open_game(page.context.browser, page.url, width=390, height=844, mobile=True)
+    r = ph.evaluate("(() => { const b = document.getElementById('mapo').getBoundingClientRect(), m = document.getElementById('mini').getBoundingClientRect(); return [document.getElementById('mapo').textContent, b.width, b.left >= m.left - 12 && b.right <= innerWidth]; })()")
+    check(r[0] == 'Map' and r[2], 'a visible label says that the small map opens the map', r)
+    ph.tap('#mapo'); ph.wait_for_timeout(200)
+    r = ph.evaluate("""() => { const T = G.travel, out = []; document.querySelectorAll('#mapf [aria-pressed=false]').forEach(b => b.click()); for (const k of [.06, .2, .36, .8, 1.5, 3, 5]) { T.look(0, 60, k); const g = T.groups(); let m = 1e9;
+      for (let i = 0; i < g.length; i++) for (let j = 0; j < i; j++) m = Math.min(m, Math.hypot(g[i].x - g[j].x, g[i].z - g[j].z)); out.push([g.reduce((a, q) => a + q.n, 0), g.length, Math.round(m)]); } return [out, points().length]; }""")
+    check(all(o[0] == r[1] and o[2] >= 43 for o in r[0]) and r[0][0][1] < r[0][-1][1], 'every point is there at every zoom, and none is closer to another than a finger', r)
+    r = ph.evaluate("""() => { const c = document.getElementById('mapn').getBoundingClientRect(), small = [...document.querySelectorAll('#map button')].filter(b => b.offsetParent && b.offsetHeight < 44).map(b => b.id || b.textContent); return [document.getElementById('mapn').textContent, c.bottom <= innerHeight + 1 && c.height > 10, small]; }""")
+    check('OpenStreetMap contributors' in r[0] and r[1] and not r[2], 'the credit is on the map, and no button is smaller than a finger', r)
+    cdp = ph.context.new_cdp_session(ph)
+    def touch(kind, *pts): cdp.send('Input.dispatchTouchEvent', {'type': 'touch' + kind, 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, (x, y) in enumerate(pts)]})
+    ph.evaluate("G.travel.look(0, 60, .5)"); touch('Start', (200, 400))
+    for i in range(1, 6): touch('Move', (200 - i * 20, 400 + i * 10))
+    touch('End'); r = ph.evaluate("[G.travel.view.x, G.travel.view.z]"); check(abs(r[0] - 200) < 20 and abs(r[1] + 40) < 20, 'one finger drags the map', r)
+    ph.evaluate("G.travel.look(0, 60, .5)"); touch('Start', (150, 400), (250, 400))
+    for i in range(1, 6): touch('Move', (150 - i * 10, 400), (250 + i * 10, 400))
+    touch('End'); r = ph.evaluate("[G.travel.view.k, G.travel.view.x]"); check(.85 < r[0] < 1.15 and abs(r[1]) < 15, 'two fingers zoom it about the place between them', r)
+    ph.wait_for_timeout(250)
+    r = ph.evaluate("""() => { const T = G.travel, o = LANDMARKS.find(l => l.id == 'opera'); T.look(o.x, o.z, 1.5); const q = T.groups().find(g => g.id == 'opera'); return [q.x, q.z, q.n]; }""")
+    ph.touchscreen.tap(r[0] + 15, r[1] - 12); ph.wait_for_timeout(150)
+    r = ph.evaluate("[document.querySelector('#mapcard h3')?.textContent, document.querySelector('#mapcard p')?.textContent, document.getElementById('mapway')?.hidden]")
+    check(r[0] == 'Abay Opera House' and 'away' in r[1] and r[2], 'a tap near a point opens its card; no “Take me there” while there is no guide', r)
+    r = ph.evaluate("""() => { let got; const was = G.guide; G.guide = {...was, to: p => got = p}; const p = points().find(p => p.kind == 'tram'); tap('mapx'); G.travel.open(p); const b = document.getElementById('mapway'), seen = !b.hidden && b.offsetHeight >= 44; b.click(); G.guide = was; return [seen, got === p, document.getElementById('map').hidden]; }""")
+    check(all(r), 'with a guide “Take me there” is shown and hands it the point', r)
+    r = ph.evaluate("""async () => { const s = points().find(p => p.kind == 'scooter'); G.travel.open(s); const n = document.querySelector('#mapcard p').textContent; tap('mapgo'); for (let i = 0; i < 900 && (i < 3 || G.arriving); i++) await new Promise(r => setTimeout(r, 20));
+      adv(4); G.hud(); return [n, document.getElementById('a0').textContent, document.getElementById('tA').textContent, s.name, Math.hypot(G.p.x - s.x, G.p.z - s.z), document.getElementById('map').hidden]; }""")
+    check('here now' in r[0] and r[1] == 'Take the scooter' and r[2] == r[3] and r[4] < 5 and r[5], '“Go here” brings one to a scooter that can be taken, and says where that is', r)
+    r = ph.evaluate("""async () => { const v = fleet.find(v => v.kind == 'bus'); G.boardV(v, true); adv(3); const p = points().find(p => p.id == 'tsum'); G.travel.open(p); const t = document.getElementById('mapcard').textContent; tap('mapx'); await G.arriveAt(p); adv(3); return [t.includes('You will leave the bus'), !G.ride, Math.hypot(G.p.x - p.sx, G.p.z - p.sz)]; }""")
+    check(r[0] and r[1] and r[2] < 4, 'a jump from the driving seat leaves the bus behind, and the card says so', r)
+
+
+ARRIVE = """
+  // judged without the rule of arrive.js: the game's own ground, walls, vehicles and cars, and the player's own legs
+  window.inHouse = (x, z) => [...W.city.c.values()].some(c => c.d && Math.abs(c.x + 128 - x) < 300 && Math.abs(c.z + 128 - z) < 300 && c.d.buildings.some(q => { if (q.s === 15) return false;
+    let i = false; const p = q.p, X = (x - c.x) * 10, Z = (z - c.z) * 10; for (let a = 0, b = p.length - 2; a < p.length; b = a, a += 2) if (p[a + 1] > Z !== p[b + 1] > Z && X < (p[b] - p[a]) * (Z - p[a + 1]) / (p[b + 1] - p[a + 1]) + p[a]) i = !i; return i; }));
+  window.hitBy = () => { const p = G.p; for (const v of fleet) { const [a, b] = v.toLocal(p.x, p.z); if (Math.abs(a) < v.S.hw + .1 && Math.abs(b) < v.S.L / 2) return v.kind; }
+    return cars.some(c => c.on && Math.hypot(c.x - p.x, c.z - p.z) < 1.2) ? 'car' : ''; };
+  window.standing_ = () => { const p = G.p, bad = [], q = {x: p.x, z: p.z}, C = W.city;
+    if (!p.top) { if (C.on('road', p.x, p.z)) bad.push('on a road'); if (C.on('water', p.x, p.z) || C.on('river', p.x, p.z)) bad.push('in water'); if (C.on('aryk', p.x, p.z) && C.groundAt(p.x, p.z) < .1) bad.push('in a ditch');
+      if (METRO.clear(p.x, p.z)) bad.push('on the metro stairs'); if (inHouse(p.x, p.z)) bad.push('inside a house'); if (paths.some(l => l.p.some(o => Math.hypot(o[0] - p.x, o[1] - p.z) < 1.9))) bad.push('on a line');
+      for (const n of ['trunk0', 'trunk1', 'trunk2', 'lamp', 'signal']) for (const l of pools.all[n].lists.values()) for (let i = 12; i < l.n * 16; i += 16) if (Math.hypot(l.m[i] - p.x, l.m[i + 2] - p.z) < .4) bad.push('in a ' + n); }
+    pushOut(q, .4); if (Math.hypot(q.x - p.x, q.z - p.z) > .05) bad.push('in a wall'); if (hitBy()) bad.push('under a ' + hitBy());
+    if (peds.some(w => w.on && w.mode != 'ride' && Math.hypot(w.x - p.x, w.z - p.z) < .6)) bad.push('in somebody'); return bad; };
+  window.visit = async p => { if (METRO.inside) METRO.quit(); const ok = await G.arriveAt(p); if (!ok) return ['no place found']; const bad = standing_(), P = G.p, x = P.x, z = P.z, yaw = P.yaw, said = document.getElementById('tA').textContent;
+    if (said != p.name) bad.push('its name is not shown: ' + said);
+    const at = p.row ? [...standing.values()].flat().filter(o => o.ride && Math.hypot(o.x - x, o.z - z) < 2) : [p];   // a bicycle of the row, not its middle
+    const off = Math.min(9, ...at.map(o => Math.atan2(o.x - x, o.z - z) - yaw).map(t => Math.abs(Math.atan2(Math.sin(t), Math.cos(t))))), far = Math.hypot(p.x - x, p.z - z); if (off > (p.sx === undefined ? .8 : .75)) bad.push('looks away by ' + off.toFixed(2)); if (p.sx === undefined && far > 15) bad.push(far.toFixed(0) + ' m off');
+    if (p.row) { G.hud(); if (!/scooter|bicycle/.test(document.getElementById('a0').hidden ? '' : document.getElementById('a0').textContent)) bad.push('nothing to take'); }
+    for (let i = 0; i < 8; i++) { G.step(.05); if (hitBy()) { bad.push('run over by a ' + hitBy()); break; } } if (G.ride || G.gon || METRO.inside) bad.push('carried off'); if (Math.hypot(P.x - x, P.z - z) > .5) bad.push('pushed away');
+    let away = 0; key('KeyW', 1); for (const t of [Math.PI, 1.6, -1.6, 2.4, -2.4, .8, -.8, 0]) { Object.assign(P, {x, z, yaw: yaw + t, mx: 0, mz: 0}); for (let i = 0; i < 26 && away < 3; i++) { G.step(.05); if (METRO.inside || G.ride) break; away = Math.max(away, Math.hypot(P.x - x, P.z - z)); } if (away >= 3) break; } key('KeyW', 0);
+    if (away < 3) bad.push('cannot walk away'); return bad; };
+  window.PT = points().map((p, i) => [p, Math.floor(p.x / 256), Math.floor(p.z / 256), i]).sort((a, b) => a[1] - b[1] || (a[1] % 2 ? b[2] - a[2] : a[2] - b[2]) || a[3] - b[3]).map(q => q[0]); PT.length"""
+
+
+def arrive(part, parts):
+    """Jump to every point of the city map and stand there: `part` of `parts`, neighbours together"""
+    def run(page):
+        n = page.evaluate(ARRIVE)
+        a, b, bad, kinds = n * part // parts, n * (part + 1) // parts, {}, {}
+        for i in range(a, b):
+            r = page.evaluate("async i => [PT[i].kind, PT[i].id + ' ' + PT[i].name, await visit(PT[i])]", i)
+            kinds[r[0]] = kinds.get(r[0], 0) + 1
+            if r[2]: bad[r[1]] = r[2]
+        for k, v in bad.items(): print('       ', k, v)
+        check(b > a and not bad, 'at every point the player stands clear, faces it, reads its name and can walk away', f'{b - a} of {n}: {kinds}, {len(bad)} bad')
+    return run
+
+
+SECTIONS = {'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'map': travel_map, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-years': guide_years, 'two-minutes': two_minutes}
+YEARS = {'metro-before': 2000}      # sections that need another year
+for year, parts in ((2026, 6), (2000, 2), (1992, 2)):      # about a minute each
+    for i in range(parts):
+        SECTIONS[f'arrive-{year}-{i + 1}'] = arrive(i, parts)
+        if year != 2026: YEARS[f'arrive-{year}-{i + 1}'] = year
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     from concurrent.futures import ThreadPoolExecutor
@@ -915,7 +1020,7 @@ if len(sys.argv) != 2:      # several sections: one process each, side by side
     sys.exit(1 if bad else 0)
 for name in sys.argv[1:]:
     print('\n== ' + name)
-    with game(**({'year': 2000} if name == 'metro-before' else {})) as page:      # a fresh game for each section
+    with game(year=YEARS.get(name)) as page:      # a fresh game for each section
         SECTIONS[name](page)
 print('\n' + (f'{len(FAILED)} FAILED: ' + '; '.join(FAILED) if FAILED else 'all passed'))
 sys.exit(1 if FAILED else 0)

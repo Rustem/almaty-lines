@@ -30,6 +30,7 @@ let mat, world, touch;
 const pool = {}, // instanced meshes for what stands around the player
   grid = new Map(), // what stands where: bicycles, docks, hoops, paint
   slots = new Map(), // free or filled places in docking stations
+  rows = [], // stations, racks and bays as wholes, for the city map: { k, x, z, yaw, n, gap, spots }
   riders = [],
   crew = {}, // instanced meshes for the riders, by kind
   own = new Map(); // the player's bicycle by kind and colour
@@ -84,27 +85,38 @@ function setOut(d) {
       }
       return true;
     };
+  // every station and bay has something to take; a rack without a bicycle stands there but is not on the map
+  const row = (k, s, gap, spots, filled) => {
+    const r = { k, ...s, gap, spots };
+    if (!filled && k !== 'own') restock(r);
+    if (filled || k !== 'own') rows.push(r);
+  };
   if (DOCKS)
     for (const s of d.stands.map(at).filter(free)) {
+      const spots = [];
+      let filled = 0;
       for (let i = 0; i < s.n; i++) {
         const o = beside(s, (i - s.n / 2) * 0.7);
         put(grid, { k: 'dock', ...o });
         block(beside(o, 0.17, 0.5), 0.1);
         const slot = put(slots, { ...o, bike: null });
-        if (hash(s.id + i) < 0.68) slot.bike = put(grid, { k: 'city', ride: true, slot, turn: true, ...o });
+        spots.push({ k: 'city', ride: true, slot, turn: true, ...o });
+        if (hash(s.id + i) < 0.68 && ++filled) slot.bike = put(grid, { ...spots[i] });
       }
+      row('city', s, 0.7, spots, filled);
       const t = beside(s, (s.n / 2) * 0.7 + 0.45, 0.45);
       put(grid, { k: 'terminal', ...t });
       block(t, 0.28);
     }
   for (const s of d.racks.map(at).filter(free)) {
     if (!RACKS && hash(s.id + 'old') > 0.3) continue;
+    const spots = [];
     for (let i = 0; i < s.n; i++) {
       const o = beside(s, (i - (s.n - 1) / 2) * 0.75),
         h = hash(s.id + 'r' + i);
       if (RACKS) put(grid, { k: 'hoop', ...o });
       if (RACKS ? h > 0.42 : i) continue;
-      put(grid, {
+      spots.push({
         k: 'own',
         ride: true,
         turn: true,
@@ -112,26 +124,31 @@ function setOut(d) {
         lean: 0.09,
         ...beside(o, 0.16, h - 0.2),
       });
+      put(grid, { ...spots.at(-1) });
     }
+    row('own', s, 0.75, spots, spots.length);
   }
   if (SCOOTERS)
     for (const s of d.bays.map(at).filter(free)) {
-      const full = 0.35 + hash(s.id) * 0.5;
+      const full = 0.35 + hash(s.id) * 0.5,
+        spots = [];
+      let filled = 0;
       for (let i = 0; i < s.n; i++) {
         const o = beside(s, (i - (s.n - 1) / 2) * 0.65);
         put(grid, { k: 'bay', ...o });
         const h = hash(s.id + 's' + i);
-        if (h < full)
-          put(grid, {
-            k: 'scooter',
-            ride: true,
-            turn: true,
-            bay: true,
-            lean: 0.07,
-            ...o,
-            yaw: o.yaw + (h / full - 0.5) * 0.35,
-          });
+        spots.push({
+          k: 'scooter',
+          ride: true,
+          turn: true,
+          bay: true,
+          lean: 0.07,
+          ...o,
+          yaw: o.yaw + (Math.min(1, h / full) - 0.5) * 0.35,
+        });
+        if (h < full && ++filled) put(grid, { ...spots[i] });
       }
+      row('scooter', s, 0.65, spots, filled);
     }
   /* lines for the other riders: real cycle paths and lanes, else the edge of the street */
   ends = new Map();
@@ -153,6 +170,32 @@ function setOut(d) {
     add(e.p, true, off, cut(e.a), cut(e.b), { gate: e.g[0] });
     if (!e.one) add(e.p, false, off, cut(e.b), cut(e.a), { gate: e.g[1] });
   }
+}
+/* what can be taken at a row just now */
+export function waiting(r, G) {
+  const c = Math.cos(r.yaw),
+    s = Math.sin(r.yaw),
+    list = [];
+  if (r.k !== 'scooter' || !G.winter)
+    each(grid, r.x, r.z, r.n * r.gap, (o) => {
+      const dx = o.x - r.x,
+        dz = o.z - r.z;
+      if (
+        o.ride &&
+        o.k === r.k &&
+        Math.abs(dx * c - dz * s) < (r.n * r.gap) / 2 + 0.8 &&
+        Math.abs(dx * s + dz * c) < 1.5
+      )
+        list.push(o);
+    });
+  return list;
+}
+/* somebody brought one back: for a row the player comes to and finds empty */
+export function restock(r) {
+  const o = { ...r.spots[r.spots.length >> 1] };
+  if (o.slot) o.slot.bike = o;
+  put(grid, o);
+  dirty = true;
 }
 const lineOf = (o) => (o.line ||= Object.assign(o.make(), { gate: o.gate ?? -1, track: !!o.track }));
 
@@ -897,12 +940,11 @@ export function stepBikes(dt, G, cam) {
   beams.visible = nb > 0;
   if (nb) beams.instanceMatrix.needsUpdate = true;
 }
-/* docking stations on the city map, and their line in its key */
-export const bikeKey = DOCKS ? [{ name: 'City bicycles', S: { color: '#5f9e2f' } }] : [];
+/* docking stations on the small map */
 export function mapBikes(g, mx, mz) {
   g.fillStyle = '#5f9e2f';
   each(grid, 0, 0, 5000, (o) => {
     if (o.k === 'terminal') g.fillRect(mx(o.x) - 2.5, mz(o.z) - 2.5, 5, 5);
   });
 }
-export { riders, grid as standing, slots, KIND };
+export { riders, grid as standing, slots, rows, KIND };
