@@ -1515,7 +1515,7 @@ const LANDMARKS = placesThen(PLACES);
   /* nobody blocks a line for ever: who stands before shut doors for long is walked out of the way, to the kerb if they can */
   G.aside = (v, dt) => {
     const p = G.p,
-      [a] = v.toLocal(p.x, p.z),
+      a = (p.x - v.x) * Math.cos(v.yaw) - (p.z - v.z) * Math.sin(v.yaw),
       k = (a > 0.5 ? 1 : -1) * (v.stuck > 17 ? -1 : 1) * 1.4 * dt;
     p.x += Math.cos(v.yaw) * k;
     p.z -= Math.sin(v.yaw) * k;
@@ -1802,11 +1802,11 @@ const LANDMARKS = placesThen(PLACES);
       turned = null;
     const called = fleet.find((v) => v.req === 'wave'),
       open = openDoors(),
-      stuck = fleet.find((v) => v.stuck > 4),
+      stuck = fleet.find((v) => v.stuck > 4) || cars.find((c) => c.stuck > 4),
       secs = (t) => (t < 1.5 ? 'here' : `${Math.round(t)} s`);
     layMats(open?.v);
     if (stuck) {
-      a = `You stand in the way of ${low(stuck)}`;
+      a = `You stand in the way of ${stuck.S ? low(stuck) : 'the cars'}`;
       b = 'Step onto the pavement';
     } else if (nearV) {
       a = 'Doors open';

@@ -147,7 +147,7 @@ function spawn(c, p, far) {
       q = point(l, s),
       r = Math.hypot(q[0] - p.x, q[1] - p.z);
     if (r > 270 || r < far || cars.some((o) => o !== c && Math.hypot(o.x - q[0], o.z - q[1]) < 9)) continue;
-    Object.assign(c, { lane: l, on: l, s, x: q[0], z: q[1], yaw: q[2], v: c.vm * 0.6, age: 0, still: 0 });
+    Object.assign(c, { lane: l, on: l, s, x: q[0], z: q[1], yaw: q[2], v: c.vm * 0.6, age: 0, still: 0, stuck: 0 });
     choose(c);
     return;
   }
@@ -237,7 +237,12 @@ function updateCars(dt, G, fleet, green) {
         if (a < -1 && a > -10 && d > 1.5) lim = Math.min(lim, brake(d - 3));
       }
     }
-    if (!G.ride && !p.top) look(p.x, p.z, 1.1);
+    if (!G.ride && !p.top) {
+      const was = lim;
+      look(p.x, p.z, 1.1);
+      c.stuck = lim < was && c.v < 0.3 ? c.stuck + dt : 0; // seconds behind a player who stands in the lane
+      if (c.stuck > 12) G.aside?.(c, dt);
+    } else c.stuck = 0;
     for (const w of crossing) if (G.time - w.t < 0.3) look(w.x, w.z, 0.5);
     for (const r of G.riders || []) if (r.line && G.time - r.t < 1) look(r.x, r.z, 0.45);
     c.v = c.v < lim ? Math.min(lim, c.v + 2 * dt) : Math.max(lim, c.v - 6 * dt);

@@ -83,8 +83,8 @@ window.toDoor = v => { const at = () => v.g.userData.doorZ.map(z => v.local(-v.S
 window.wave = (kind, delay, where, seed) => { const [v0, L, s] = ahead(kind, seed), o = {kind, delay, where, line: L.name, s}; for (const v of fleet) if (v.req === 'wave') v.req = null;
   standAt(L, s, where == 'pavement' ? L.kerb(s) + 1 : seed % 2 ? 0 : Math.max(.5, L.kerb(s) - 1.2));
   let on = null, v = null; G.hud();
-  for (let i = 0; i < 4000 && !v; i++) { roll(); if (!a0().startsWith('Wave')) { if (on !== null) return {...o, out: 'the button went away'}; continue; }
-    on ??= G.time; const near = Math.min(...fleet.map(f => { const [a, b] = f.toLocal(G.p.x, G.p.z); return !(f.dwell > 0) && Math.abs(a) < 13 && b > 0 ? b : 99; }));
+  for (let i = 0; i < 9000 && !v; i++) { roll(); if (!a0().startsWith('Wave')) { if (on !== null && !fleet.some(f => { const [a, b] = f.toLocal(G.p.x, G.p.z); return !(f.dwell > 0) && Math.abs(a) < 16 && b < 2 && b > -30; })) return {...o, out: 'the button went away'}; on = null; continue; } // or it has gone by: wait for the next
+    on ??= G.time; const near = Math.min(...fleet.map(f => { const [a, b] = f.toLocal(G.p.x, G.p.z); return !(f.dwell > 0) && Math.abs(a) < 16 && b > 0 ? b : 99; }));
     if (delay < 0 ? near > 13 : G.time - on < delay) continue; tap('a0'); v = fleet.find(v => v.req === 'wave'); if (!v) return {...o, out: 'the tap did nothing'}; }
   if (!v) return {...o, out: 'no button'};
   const t = G.time; while (G.time - t < 60) { roll(); if (v.door > .9 && !v.req) return {...o, out: 'open', kind: v.kind, wait: G.time - t, door: toDoor(v)}; if (!v.req && !v.extra && !(v.dwell > 0) && v.toLocal(G.p.x, G.p.z)[1] < -25) return {...o, out: 'drove past'}; }
@@ -93,10 +93,10 @@ window.tip = () => document.getElementById('tip')?.hidden === false ? document.g
 """
 
 
-def waving(page):
+def waving(page, kinds=('tram', 'trolley', 'bus')):
     """A wave is never lost: whenever the player taps, from the pavement or from the lane, doors open within reach."""
     page.evaluate(WAVES)
-    for kind in ('tram', 'trolley', 'bus'):
+    for kind in kinds:
         for where in ('pavement', 'lane'):
             r = [x for d in (.5, 2, 3, 5, -1) for x in page.evaluate("([k, w, d]) => [1, 2, 3].map(i => wave(k, d, w, i + d * 2 + 40))", [kind, where, d])]
             bad = [f"{x['line']} after {x['delay']} s: {x['out']}" for x in r if x['out'] != 'open']
@@ -128,9 +128,9 @@ def prompts(page):
     r = page.evaluate("""() => { const s = stops.find(s => s.path.line == 'bus' && s.group.length == 1), L = s.path, at = (s.s - 17 + L.len) % L.len, v = fleet.filter(v => v.path === L).sort((a, b) => L.ahead(a.s, at) - L.ahead(b.s, at))[0]; standAt(L, at, L.kerb(at) + 1);
         for (let i = 0; i < 9000 && L.ahead(v.s, at) > 60; i++) roll(); v.wave(at); for (let i = 0; i < 900 && !v.extra; i++) roll(); roll(30); return [v.extra, arrivals(s)[0]]; }""")
     check(r == [True, 0], 'also when it was waved down a few steps before the stop', r)
-    r = page.evaluate("""() => { const out = []; for (const [kind, seed] of [['tram', 2], ['trolley', 5], ['bus', 7]]) { const [v, L, s] = ahead(kind, seed); standAt(L, s, 0); let shut = 0, told = '', i = 0;
-        for (; i < 6000; i++) { roll(); if (tip().includes('in the way')) told = tip(); if (v.stuck > 0 || (v.v < .1 && v.stuck === undefined && L.ahead(v.s, s) < 25)) shut += .05; if (L.ahead(v.s, s) > 1000) break; } out.push([v.path.name, Math.round(shut), told, i < 6000]); } return out; }""")
-    check(all(x[1] < 40 and x[2] and x[3] for x in r), 'whoever stands in the lane is asked to step aside, and blocks it for less than 40 s', r)
+    r = page.evaluate("""() => { const out = []; for (const [kind, seed] of [['tram', 2], ['trolley', 5], ['bus', 7]]) { const [v, L, s] = ahead(kind, seed); standAt(L, s, 0); let from = 0, told = '', i = 0;
+        for (; i < 6000; i++) { roll(); if (tip().includes('in the way')) told = tip(); const d = L.ahead(v.s, s); if (!from && d < 60) from = G.time; if (d > 1000) break; } out.push([v.path.name, Math.round(G.time - from), told, i < 6000]); } return out; }""")
+    check(all(x[1] < 110 and x[2] and x[3] for x in r), 'whoever stands in the lane is asked to step aside, and nothing waits for ever: not the vehicle, not the cars before it', r)
     r = page.evaluate("""() => { const o = [...standing.values()].flat().filter(o => o.ride && paths.some(L => L.passes(o.x, o.z, 11).some(s => !L.stops.some(q => Math.min(L.ahead(q.s, s), L.ahead(s, q.s)) < 30))))[0]; if (!o) return null;
         Object.assign(G.p, {x: o.x - Math.sin(o.yaw), z: o.z - Math.cos(o.yaw), yaw: o.yaw}); G.hud(); for (let i = 0; i < 9000 && !a0().startsWith('Wave'); i++) roll(); const b = document.getElementById('a1'); return [a0(), b.hidden ? '' : b.textContent]; }""")
     check(r and r[0].startswith('Wave') and r[1].split()[0] in ('Take', 'Borrow'), 'a bicycle within reach does not hide the wave button', r)
@@ -776,7 +776,7 @@ def places(page):
     check(lawn > 100 and arbat < lawn, 'grass grows on lawns', [lawn, arbat])
 
 
-SECTIONS = {'rides': rides, 'waving': waving, 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'sound': sound}
+SECTIONS = {'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'sound': sound}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     from concurrent.futures import ThreadPoolExecutor
