@@ -10,6 +10,9 @@ a tram stop that no longer exists. One JSON file per subject. Every entry has:
 
 These override map data when `public/data/` is built. Fix a wrong building here, not in the generated files.
 
+`names.json` is the one table of names, by period, for every street, stop, square and landmark the player can read. Its
+`about` explains the shape and which name each view shows. Check it with `tools/osm/check_names.py`.
+
 `eras.json` has another shape: `buildings` (by `osm` ids or `within` [x, z, radius], `from` the year built, `was` what
 stood there before), `streets` (`until` the year the old name went), `places`, `look`, and the `rules` for buildings
 nobody has dated. Run `tools/osm/eras.py` after editing it.
