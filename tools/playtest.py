@@ -1,7 +1,7 @@
 """Plays the parts of the game that must keep working, and fails loudly if one breaks.
 
     python3 tools/playtest.py            # everything, sections in parallel
-    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic
+    python3 tools/playtest.py gondola    # one section: transit, rides, gondola, timetable, traffic
 
 It drives the real game through its own controls (walk key, HUD buttons) wherever it can, so a
 passing run means a player can do these things, not only that the functions exist.
@@ -22,7 +22,8 @@ def rides(page):
         r = page.evaluate("""k => { const s = stops.filter(s => s.path.line == k)[2]; let v;
           for (let i = 0; i < 9000; i++) { Object.assign(G.p, {x: s.sx, z: s.sz, mx: 0, mz: 0}); G.step(.04);
             v = fleet.find(v => v.path === s.path && v.next === s && v.door > .9); if (v) break; }
-          if (!v) return null; const q = v.local(-3.4, v.g.userData.doorZ[1]);
+          if (!v) return null; let q;   // a car may still be passing beside a tram: wait for a gap, as one would
+          for (let i = 0; i < 100; i++) { q = v.local(-3.4, v.g.userData.doorZ[1]); if (!cars.some(c => Math.hypot(c.x - q.x, c.z - q.z) < 4.5)) break; G.step(.04); }
           Object.assign(G.p, {x: q.x, z: q.z, yaw: v.yaw + Math.PI / 2, pitch: 0}); adv(1, .04); window.V = v; return v.door; }""", kind)
         check(r is not None, 'a vehicle arrives at the stop and opens its doors')
         if r is None: continue
@@ -32,10 +33,10 @@ def rides(page):
         r = page.evaluate("""() => { const r = G.ride; let lo = 9, hi = -9; while (V.door > .05) G.step(.04);
           for (let i = 0; i < 3000 && G.ride; i++) { if (i % 40 == 0) r.yaw = (i / 40 * 2.4) % 6.28 - 3.14; if (i % 400 < 200) r.yaw = i % 800 < 400 ? 0 : Math.PI;
             key('KeyW', 1); V.dwell = 0; if (V.door > .3) V.doorT = 0; G.step(.04); if (!G.ride) break; lo = Math.min(lo, r.lx); hi = Math.max(hi, r.lx); }
-          key('KeyW', 0); return [!!G.ride, lo, hi]; }""")
-        check(r[0] and r[1] >= -.99 and r[2] <= .99, 'the player cannot walk through the walls while the doors are shut', f'{r[1]:.2f}..{r[2]:.2f}')
-        r = page.evaluate("""() => { const r = G.ride; Object.assign(r, {lx: -.15, lz: 0, mx: 0, mz: 0}); adv(3, .04); G.hud();
-          if (document.getElementById('a3').hidden) { r.lz = -1.5; adv(1, .04); G.hud(); }
+          key('KeyW', 0); return [!!G.ride, lo, hi, V.S.hw - .26]; }""")
+        check(r[0] and r[1] >= -r[3] and r[2] <= r[3], 'the player cannot walk through the walls while the doors are shut', f'{r[1]:.2f}..{r[2]:.2f}')
+        r = page.evaluate("""() => { const r = G.ride; for (const z of [0, -1.5, -3, 1.5, 3]) { Object.assign(r, {lx: -.15, lz: z, mx: 0, mz: 0}); adv(3, .04); G.hud();
+            if (!document.getElementById('a3').hidden) break; }
           tap('a3'); adv(30, .04); const m = r.mode; tap('a3'); adv(5, .04); return [m, r.mode]; }""")
         check(r == ['seat', 'walk'], 'sit down and stand up', r)
         r = page.evaluate("""() => { V.req = null; let i = 0; while ((V.dwell > 0 || V.path.ahead(V.s, V.next.s) < 60 || V.v < 4) && i < 4000) { G.step(.04); i++; }
@@ -101,7 +102,45 @@ def traffic(page):
     check(r['cars'] < .4, 'cars are not gridlocked', f"{r['cars'] * 100:.0f}% stopped")
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic}
+def transit(page):
+    """The right lines and vehicles for each year; the joint of the long tram; cars waiting behind an open tram."""
+    near = "(p, x, z) => Math.min(...p.p.map(q => Math.hypot(q[0] - x, q[1] - z)))"
+    r = page.evaluate("""() => { const near = %s, t = paths.filter(p => p.line == 'tram');
+      const [a, b] = ['4', '6'].map(n => t.find(p => p.S.no == n));
+      return {nos: t.map(p => p.S.no), kbtu: Math.min(...t.map(p => near(p, 0, -90))), east: near(a, 0, 1067), kun: near(a, 577, 100), mak: near(b, -600, -843), bai: near(b, -1398, 400),
+        types: [...new Set(fleet.map(v => v.kind + ':' + v.g.userData.type))].sort(), lines: paths.map(p => p.line + p.S.no).join(' ')}; }""" % near)
+    check(r['nos'] == ['4', '6'], 'today trams 4 and 6 run', r['lines'])
+    check(r['kbtu'] > 400, 'no tram on Tole Bi past KBTU', f"nearest track {r['kbtu']:.0f} m")
+    check(max(r['east'], r['kun'], r['mak'], r['bai']) < 4, 'they follow Shevchenko, Kunaev, Makatayev and Baitursynov')
+    check(r['types'] == ['bus:low', 'tram:kt4', 'trolley:low'], 'today: articulated tram, low-floor trolleybus and bus', r['types'])
+    r = page.evaluate("""() => { const p = paths.find(p => p.line == 'tram'); let top = 0;     // a tram in the sharpest place of its line
+      const v = fleet.find(v => v.path === p), turn = s => { v.s = s; v.place(); return Math.abs(Math.atan2(Math.sin(v.yaws[0] - v.yaws[1]), Math.cos(v.yaws[0] - v.yaws[1]))); };
+      let at = 0; for (let s = 0; s < p.len; s += 5) { const b = turn(s); if (b > top) { top = b; at = s; } } turn(at);
+      v.v = 0; v.dwell = 1e4; v.hold = 0; G.boardV(v); const r = G.ride; Object.assign(r, {lx: -.15, lz: 1.9, yaw: Math.PI, mx: 0, mz: 0, ease: 0}); adv(5, .04);
+      let jump = 0, c = G.cam.position.clone(), n = 0; key('KeyW', 1);
+      while (r.lz > -1.9 && n < 200 && G.ride) { G.step(.04); jump = Math.max(jump, c.distanceTo(G.cam.position)); c.copy(G.cam.position); n++; }
+      key('KeyW', 0); let err = 0; for (const [x, z] of [[-.8, 3], [.8, -3], [.5, 6], [-.5, -6]]) { const q = v.local(x, z), [a, b] = v.toLocal(q.x, q.z); err = Math.max(err, Math.hypot(a - x, b - z)); }
+      const done = !!G.ride && r.lz <= -1.9; tap('a0'); v.dwell = 1; return {bend: top * 57.3, done, jump, err}; }""")
+    check(r['bend'] > 12, 'the tram bends in curves', f"{r['bend']:.0f} degrees")
+    check(r['done'] and r['jump'] < .2, 'the player walks through the joint while it is bent', f"largest step {r['jump']:.2f} m")
+    check(r['err'] < .01, 'places inside a bent tram convert there and back')
+    r = page.evaluate("""() => { let seen = 0, wrong = 0; for (let i = 0; i < 9000; i++) { if (i % 1500 == 0) { const s = stops.filter(s => s.path.line == 'tram')[3 + i / 300]; Object.assign(G.p, {x: s.sx, z: s.sz, top: false}); }
+        G.time += .05; for (const v of fleet) v.update(.05, G); updateCars(.05, G);
+        for (const v of fleet) if (v.kind == 'tram' && v.door > .95 && Math.hypot(v.x - G.p.x, v.z - G.p.z) < 200) for (const c of cars) { if (!c.on || Math.cos(c.yaw - v.yaw) < .7) continue;
+          const [a, b] = v.toLocal(c.x, c.z), d = -v.S.L / 2 - b; if (a > -1 || a < -10 || d < 2 || d > 12) continue; seen++; if (c.v > Math.sqrt(5 * Math.max(0, d - 3)) + 1.5) wrong++; } }
+      return [seen, wrong]; }""")
+    check(r[0] > 0 and r[1] < .1 * r[0], 'cars wait behind a tram with open doors', f'{r[1]} of {r[0]} moments too fast')
+    for year, want in ((2000, ['bus:liaz', 'tram:kt4', 'tram:rvz', 'trolley:ziu']), (1992, ['bus:liaz', 'tram:rvz', 'trolley:ziu'])):
+        page.goto(page.url.split('?')[0] + f'?test&year={year}')
+        page.wait_for_function('window.G && G.ready', timeout=180000)
+        r = page.evaluate("""() => ({types: [...new Set(fleet.map(v => v.kind + ':' + v.g.userData.type))].sort(), trams: paths.filter(p => p.line == 'tram').map(p => p.S.no).join(' '),
+          seats: Math.min(...fleet.map(v => v.g.userData.seats.length)), tole: Math.min(...paths.filter(p => p.line == 'tram').map(p => Math.min(...p.p.map(q => Math.hypot(q[0] - 990, q[1] - 21)))))})""")
+        check(r['types'] == want, f'{year}: the vehicles of that time', r['types'])
+        check(r['trams'] == ('4 6' if year == 2000 else '1 4 6') and (r['tole'] < 6) == (year < 1997), f'{year}: the tram lines of that time', r['trams'])
+        check(r['seats'] > 11, f'{year}: every vehicle has free seats', r['seats'])
+
+
+SECTIONS = {'transit': transit, 'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     runs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in names]

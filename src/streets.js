@@ -78,14 +78,16 @@ let seed = 77;
 const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const cars = [];
 let carMesh;
-const lanesOf = (e) => (e.one ? clamp(e.l, 1, 4) : clamp(Math.round(e.l / 2), 1, 3)),
+// e.h: room left on a one-way street for trams or buses coming the other way
+const lanesOf = (e) =>
+    e.one ? clamp(e.h ? Math.round((e.l * (e.w - e.h)) / e.w) : e.l, 1, 4) : clamp(Math.round(e.l / 2), 1, 3),
   laneCache = new Map();
 function lane(i, d, n) {
   const key = i * 16 + d * 8 + n;
   let l = laneCache.get(key);
   if (l) return l;
   const e = net.edges[i],
-    span = e.one ? e.w : e.w / 2,
+    span = e.one ? e.w - (e.h || 0) : e.w / 2,
     w = span / lanesOf(e),
     cut = (q) => Math.min(e.len * 0.4, (net.nodes[q].out.length > 1 ? net.nodes[q].w / 2 : 0) + 4);
   l = shift(e.p, d, e.w / 2 - w * (n + 0.5), cut(d ? e.a : e.b), cut(d ? e.b : e.a));
@@ -220,6 +222,12 @@ function updateCars(dt, G, fleet, green) {
       for (const q of [-0.36, 0, 0.36]) {
         f.local(0, q * f.S.L, _o);
         look(_o.x, _o.z, 1.5);
+      }
+      // people cross the car lane to a tram in the middle of the street: wait behind it while it stands at a stop
+      if (f.kind === 'tram' && f.dwell > 0 && Math.cos(f.yaw - c.yaw) > 0.7) {
+        const [a, b] = f.toLocal(c.x, c.z),
+          d = -f.S.L / 2 - b;
+        if (a < -1 && a > -10 && d > 1.5) lim = Math.min(lim, brake(d - 3));
       }
     }
     if (!G.ride && !p.top) look(p.x, p.z, 1.1);

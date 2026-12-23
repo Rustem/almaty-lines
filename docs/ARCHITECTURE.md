@@ -13,7 +13,8 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/streets.js` | Cars and walkers on the network; lamps, parked cars and signals per chunk (`furnish`). |
 | `src/places.js` | The sights: position, where you arrive, text. |
 | `src/landmarks/` | Places modelled by hand, one file each (`kbtu.js` is the example); `index.js` explains the format. |
-| `src/transport.js` | Lines, stops, rails and wires, vehicle bodies and interiors, `Vehicle`, arrival prediction. |
+| `src/transport.js` | Lines, stops, rails and wires, `Vehicle` (how they move, bend and are boarded), arrival prediction. |
+| `src/vehicles.js` | What trams, trolleybuses and buses look like, outside and inside, by type and year. |
 | `src/koktobe.js` | Gondola on its real line, hilltop park, TV tower. |
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
@@ -36,12 +37,26 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 
 ## What is real, estimated or placeholder
 
-- **From OpenStreetMap:** streets, names, footprints, trees, signals, metro and gondola line, trolleybus 19, 5 and 1.
+- **From OpenStreetMap:** streets, names, footprints, trees, signals, metro and gondola line, trolleybus 19, 5 and 1, bus 12.
+- **From research** (`docs/research/tram-history.md`): tram routes 4 and 6, their street order and stop names; stop places are estimated.
 - **From open elevation data:** ground heights, smoothed.
-- **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, trolleybus 1's way back along Tole Bi.
-- **Placeholder:** the tram's route and stops (waits for `docs/research/tram-history.md`), bus 2, building facades,
+- **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, the course of bus 140 and bus 2, where trams
+  turn at the west edge of the map, colours of the older vehicles, all interiors, which trolleybuses ran in 1992 and 2000.
+- **Placeholder:** building facades,
   every landmark's appearance, the hilltop park's layout, the mountain skyline.
 - Lines are edited in `data/facts/lines.json`; run `tools/osm/net.py`, then `tools/calibrate.py`.
+
+## Transit by year
+
+- `net.json` holds every line of every year with `since` / `until`; `buildPaths` keeps those that ran in `YEAR`.
+- `typeFor` in `vehicles.js` picks the vehicle: yellow articulated tram now, that and the red-and-cream one in 2000, only
+  the red-and-cream one in 1992; low-floor green trolleybus and bus now, the boxy high-floor ones before 2010.
+- To change a type, edit its row in `MODELS`. All vehicles of a type share one geometry; a vehicle adds only its numbers,
+  door leaves (instanced) and a range of the shared riders. Interiors are drawn only within 90 m.
+- The long tram is modelled unbent, with z < 0 in its second half. `local`, `toLocal`, `yawAt` and `gradeAt` convert; use
+  them instead of `yaw` for anything at a place inside a vehicle. `S.hw`, `S.floor` and `S.eye` differ by type.
+- Trams run on both tracks in the middle of the street. `h` on a one-way street in `net.json` is the width that cars leave
+  to transit coming the other way. Cars wait behind a tram that stands at a stop.
 
 ## Parts worth keeping
 

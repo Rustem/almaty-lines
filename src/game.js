@@ -1,5 +1,6 @@
 /* Almaty Lines - light, sky, player, rides, driving, map, sound */
 import * as THREE from 'three';
+import { MAXPAX } from './vehicles.js';
 import { clamp, lerp } from './math.js';
 import { rnd, rr, Batch, canvasTex, rt, U, makeMaterials } from './city.js';
 import { H, KERB, map, nearestRoad, net, streetName } from './map.js';
@@ -125,11 +126,18 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
         64,
         128,
         (g, w, h) => {
-          const q = g.createRadialGradient(w / 2, h, 4, w / 2, h * 0.8, h * 0.75);
-          q.addColorStop(0, '#fff');
+          // a pool of light that has faded out before it reaches the edge of the picture
+          g.fillStyle = '#000';
+          g.fillRect(0, 0, w, h);
+          g.scale(w / 2, h / 2);
+          g.translate(1, 1);
+          const q = g.createRadialGradient(0, 0.45, 0.02, 0, 0, 0.98);
+          q.addColorStop(0, '#ddd');
+          q.addColorStop(0.5, '#555');
           q.addColorStop(1, '#000');
           g.fillStyle = q;
-          g.fillRect(0, 0, w, h);
+          g.setTransform(w / 2, 0, 0, h / 2, w / 2, h / 2);
+          g.fillRect(-1, -1, 2, 2);
         },
         false,
       ),
@@ -693,6 +701,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     for (const m of M.facades) m.emissiveIntensity = n * 1.25;
     M.lamp.color.set(n > 0.3 ? 0xfff0d0 : 0xcfd2cc);
     VMat.beam.opacity = n * 0.5;
+    if (VMat.cabin) VMat.cabin.emissiveIntensity = 0.1 + n * 0.5;
     VMat.inlamp.color.set(n > 0.2 ? 0xfff2c8 : 0xcfccc0);
     VMat.v.emissive.set(0x3a2c18).multiplyScalar(n * 0.55);
     nightMat.color.set(n > 0.15 ? 0xffe2a0 : 0xd9d6ca);
@@ -1049,10 +1058,11 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     for (const v of fleet) {
       const [a, b] = v.toLocal(p.x, p.z),
         hl = v.S.L / 2 + 0.35,
-        hw = 1.65;
+        hw = v.S.hw + 0.4,
+        y = v.yawAt(b);
       if (Math.abs(a) < hw && Math.abs(b) < hl) {
-        if (a < -1 && v.door > 0.6 && inDoor(v, b, 0.1) && p.mx * Math.cos(v.yaw) - p.mz * Math.sin(v.yaw) > 0.25) {
-          enter(v, -1.3, b, 0.35);
+        if (a < -1 && v.door > 0.6 && inDoor(v, b, 0.1) && p.mx * Math.cos(y) - p.mz * Math.sin(y) > 0.25) {
+          enter(v, -v.S.hw - 0.05, b, 0.35);
           return rideCam(dt);
         }
         const q = hl - Math.abs(b) < hw - Math.abs(a) ? v.local(a, Math.sign(b) * hl) : v.local(Math.sign(a) * hw, b);
@@ -1107,13 +1117,13 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   }
   /* Riding. The player has a real position inside the cabin (r.lx, r.lz, metres from the middle of the
    vehicle) and walks around in it while it moves. r.mode is 'walk' or 'seat'; r.drive is the cab. */
-  const FLOOR = 0.86,
-    EYE = 1.57;
+  const EYE = 1.57;
   const inDoor = (v, z, m = 0) => v.g.userData.doorR.some((d) => z > d[0] + 0.16 - m && z < d[1] - 0.16 + m);
   function walkInside(dt) {
     const r = G.ride,
       v = r.v,
-      H = v.S.L / 2;
+      H = v.S.L / 2,
+      W = v.S.hw - 0.27; // how far from the middle you can stand
     if (r.mode === 'seat') {
       if (Math.hypot(I.x, I.y) > 0.5) stand();
       return;
@@ -1156,19 +1166,19 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
           else r.lz = b[3] + R;
         }
       }
-      r.lx = Math.min(r.lx, 0.98);
+      r.lx = Math.min(r.lx, W);
       r.lz = clamp(r.lz, -H + 0.6, H - 1.2);
-      if (r.lx < -0.98) {
+      if (r.lx < -W) {
         if (open && inDoor(v, r.lz, 0.06)) {
-          if (r.lx < -1.4) return stepOut();
-        } else if (r.lx < -1.15 && open)
+          if (r.lx < -W - 0.42) return stepOut();
+        } else if (r.lx < -W - 0.17 && open)
           r.lz = clamp(
             r.lz,
             ...v.g.userData.doorR
               .reduce((a, d) => (Math.abs((d[0] + d[1]) / 2 - r.lz) < Math.abs((a[0] + a[1]) / 2 - r.lz) ? d : a))
               .map((q, j) => q + (j ? -0.12 : 0.12)),
           );
-        else r.lx = -0.98;
+        else r.lx = -W;
       }
     }
     r.step += Math.hypot(r.mx, r.mz) * dt * 2.3;
@@ -1263,7 +1273,6 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       acc = clamp((v.v - (r.pv ?? v.v)) / Math.max(dt, 0.001), -4, 4);
     r.pv = v.v;
     r.lean = lerp(r.lean || 0, acc, Math.min(1, dt * 3));
-    const half = v.S.L / 2;
     if (!r.drive && !r.out) walkInside(dt);
     if (!G.ride) return;
     if (r.out) {
@@ -1278,18 +1287,25 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     } else {
       const s = Math.min(1, Math.abs(v.v) / 6),
         t = r.drive
-          ? [0.55, 2.28, half - 1.72]
+          ? v.S.eye
           : r.mode === 'seat'
-            ? [r.seat[0], FLOOR + 1.16, r.seat[1] + 0.02]
-            : [r.lx, FLOOR + EYE - clamp((-1.02 - r.lx) * 0.9, 0, 0.4) + Math.abs(Math.sin(r.step)) * 0.025, r.lz];
+            ? [r.seat[0], v.S.floor + 1.16, r.seat[1] + 0.02]
+            : [
+                r.lx,
+                v.S.floor +
+                  EYE -
+                  clamp((-v.S.hw + 0.23 - r.lx) * v.S.floor, 0, v.S.floor * 0.5) +
+                  Math.abs(Math.sin(r.step)) * 0.025,
+                r.lz,
+              ];
       r.ease = Math.max(0, r.ease - dt);
       const k = r.ease > 0 ? 1 - Math.exp(-dt * 9) : 1;
       for (let i = 0; i < 3; i++) r.eye[i] = lerp(r.eye[i], t[i], k);
       v.local(r.eye[0] + Math.sin(G.time * 2.1) * 0.008 * s, r.eye[2] - r.lean * 0.02, o);
-      cam.position.set(o.x, v.y + r.eye[1] + r.eye[2] * v.grade + Math.sin(G.time * 17) * 0.004 * s, o.z);
+      cam.position.set(o.x, v.y + r.eye[1] + r.eye[2] * v.gradeAt(r.eye[2]) + Math.sin(G.time * 17) * 0.004 * s, o.z);
       cam.rotation.set(
-        r.pitch + Math.atan(v.grade) * Math.cos(r.yaw),
-        v.yaw + r.yaw + Math.PI,
+        r.pitch + Math.atan(v.gradeAt(r.eye[2])) * Math.cos(r.yaw),
+        v.yawAt(r.eye[2]) + r.yaw + Math.PI,
         Math.sin(G.time * 1.7) * 0.005 * s,
       );
       if (!look && !document.pointerLockElement && r.drive) r.yaw *= Math.exp(-dt * 1.2);
@@ -1302,11 +1318,12 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   function enter(v, lx, lz, ease) {
     const p = G.p,
       [a, b] = v.toLocal(p.x, p.z),
-      c = Math.cos(v.yaw),
-      s = Math.sin(v.yaw),
+      vy = v.yawAt(lz),
+      c = Math.cos(vy),
+      s = Math.sin(vy),
       vx = p.mx || 0,
       vz = p.mz || 0;
-    let y = p.yaw - v.yaw;
+    let y = p.yaw - vy;
     y = Math.atan2(Math.sin(y), Math.cos(y));
     G.ride = {
       v,
@@ -1347,17 +1364,18 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   function stepOut() {
     const r = G.ride,
       v = r.v,
-      o = v.local(Math.min(r.lx, -1.72), r.lz),
+      o = v.local(Math.min(r.lx, -v.S.hw - 0.47), r.lz),
       p = G.p,
-      c = Math.cos(v.yaw),
-      s = Math.sin(v.yaw);
+      y = v.yawAt(r.lz),
+      c = Math.cos(y),
+      s = Math.sin(y);
     if (r.drive) v.release();
     Object.assign(p, {
       x: o.x,
       z: o.z,
       y: 0.5,
       vy: 0,
-      yaw: v.yaw + r.yaw,
+      yaw: y + r.yaw,
       pitch: r.pitch,
       mx: r.mx * c + r.mz * s,
       mz: -r.mx * s + r.mz * c,
@@ -1378,7 +1396,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       r.lz = v.S.L / 2 - 2.9;
     }
     r.lz = v.g.userData.doorZ.reduce((a, z) => (Math.abs(z - r.lz) < Math.abs(a - r.lz) ? z : a), 99);
-    r.lx = -1.5;
+    r.lx = -v.S.hw - 0.25;
     if (r.mode === 'seat' || Math.abs(r.yaw) < 9) r.yaw = -Math.PI / 2;
     r.pitch = 0;
     r.mx = -1;
@@ -1391,7 +1409,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     let s = null,
       m = 1.15;
     r.v.g.userData.seats.forEach((q, i) => {
-      if (i < 11 && i < r.v.pax) return;
+      if (i < MAXPAX && i < r.v.pax) return;
       const d = Math.hypot(q[0] - r.lx, q[1] - r.lz);
       if (d < m) {
         m = d;
@@ -1435,7 +1453,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     toast(
       `You are driving ${r.v.path.name}`,
       r.v.free
-        ? 'Steer freely. Stop at the yellow A signs and open the doors.'
+        ? 'Steer freely. Stop at the green A signs and open the doors.'
         : 'Stop at each sign and open the doors to pick people up.',
     );
   }
@@ -1535,7 +1553,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     if (s === v.served) return;
     v.served = s;
     const off = Math.min(v.pax, 1 + ((rnd() * 3) | 0)),
-      on = Math.min(11 - v.pax + off, s.wait);
+      on = Math.min(MAXPAX - v.pax + off, s.wait);
     v.pax += on - off;
     s.wait = Math.max(0, s.wait - on);
     const neat = m < 2.5;
@@ -1859,7 +1877,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       for (const v of fleet) {
         if (v.door < 0.5) continue;
         const [a, b] = v.toLocal(p.x, p.z),
-          d = Math.max(0, Math.abs(b) - v.S.L / 2) + Math.max(0, Math.abs(a) - 1.25);
+          d = Math.max(0, Math.abs(b) - v.S.L / 2) + Math.max(0, Math.abs(a) - v.S.hw);
         if (d < m) {
           m = d;
           nearV = v;
@@ -2465,7 +2483,10 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     $('title').classList.add('off');
     setTimeout(() => ($('title').hidden = true), 700);
     $('hud').hidden = false;
-    toast('KBTU · Old Square', 'Trams run along Tole Bi behind you. When the doors open at a stop, walk right in.');
+    toast(
+      'KBTU · Old Square',
+      'Trams run along Kunaev Street, ten minutes east. Trolleybus 5 passes two blocks west, on Abylai Khan.',
+    );
     hud();
   }
   G.start = start;
