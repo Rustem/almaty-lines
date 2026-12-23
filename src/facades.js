@@ -693,24 +693,54 @@ function roof(q, rings, near, out, fine, k) {
         o += r.length;
         if (q.r.g !== undefined) break;
       }
-    // a chimney or a vent near the ridge
-    if (p.length / 3 > 4 && q.s <= BRICK && !(q.r.k > 1)) {
-      const w = v(p.length / 3 - 1),
-        a = v(p.length / 3 - 2),
-        t = q.r.g === undefined ? 0.85 : 0.7;
-      block(
-        fine,
-        a[0] + (w[0] - a[0]) * t,
-        w[1] - 0.7,
-        a[2] + (w[2] - a[2]) * t,
-        0.6,
-        1.5,
-        0.6,
-        q.s === HOUSE ? col('#a4705c') : SLAB,
-        mid,
-      );
-    }
+    const at = chimney(q);
+    if (at) block(fine, ox + at.x, top + at.y, oz + at.z, 0.6, 1.5, 0.6, q.s === HOUSE ? col('#a4705c') : SLAB, mid);
   }
+}
+/* height of a pitched roof above the walls, in the units of the data; undefined beside it */
+function roofAt({ p, t }, x, z) {
+  let top;
+  for (let i = 0; i < t.length; i += 3) {
+    const a = t[i] * 3,
+      b = t[i + 1] * 3,
+      c = t[i + 2] * 3,
+      ux = p[b] - p[a],
+      uz = p[b + 1] - p[a + 1],
+      vx = p[c] - p[a],
+      vz = p[c + 1] - p[a + 1],
+      area = ux * vz - uz * vx;
+    if (!area) continue;
+    const u = ((x - p[a]) * vz - (z - p[a + 1]) * vx) / area,
+      v = (ux * (z - p[a + 1]) - uz * (x - p[a])) / area;
+    if (u < 0 || v < 0 || u + v > 1) continue;
+    const h = p[a + 2] + u * (p[b + 2] - p[a + 2]) + v * (p[c + 2] - p[a + 2]);
+    if (top === undefined || h > top) top = h;
+  }
+  return top;
+}
+/* where a house has a chimney or a vent: the middle of its foot, 0.7 m inside the roof; y counts from the top of the walls.
+   It stands on an edge of the roof triangles, the ridge if it can: the highest one where all of the foot is under the roof. */
+export function chimney(q) {
+  const { p, t, g, k } = q.r || {};
+  if (!p || p.length < 15 || q.s > BRICK || k > 1) return null;
+  const h = (i) => p[i * 3 + 2],
+    edges = [];
+  for (let i = 0; i < t.length; i++) {
+    let a = t[i],
+      b = t[i % 3 === 2 ? i - 2 : i + 1];
+    if (h(a) > h(b) || (h(a) === h(b) && a > b)) [a, b] = [b, a]; // from the lower end to the higher
+    const long = Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1]);
+    if (h(b) > 0) edges.push([h(a) * 100 + h(b) * 10 + long / 100, a * 3, b * 3]); // height first, then length
+  }
+  edges.sort((a, b) => b[0] - a[0]);
+  for (const [, a, b] of edges)
+    for (const f of g === undefined ? [0.85, 0.5] : [0.7, 0.5]) {
+      const [x, z, y] = [0, 1, 2].map((c) => p[a + c] + (p[b + c] - p[a + c]) * f),
+        foot = y - 7;
+      if ([-3, 3].every((u) => [-3, 3].every((w) => roofAt(q.r, x + u, z + w) > foot)))
+        return { x: x / 10, y: foot / 10, z: z / 10 };
+    }
+  return null;
 }
 function flat(q, rings, near, out, flatC, { top, mid, n }) {
   const V = rings.map((r) => r.map((p) => new THREE.Vector2(p[0], p[1]))),

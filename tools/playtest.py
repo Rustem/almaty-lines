@@ -123,6 +123,21 @@ def facades(page):
       return {odd: [!!(await of('2_1', 'w50898920')).r, !!(await of('1_-1', 'w50568033')).r, !!(await of('1_2', 'w50898905')).r], radchenko: (await of('1_-5', 'w27482800')).c}; }""")
     check(all(r['odd']), 'houses with odd corners that are hipped on the map have a pitched roof', r['odd'])
     check(r['radchenko'] == '#c5d8c8', 'a fact in data/facts/buildings.json beats the map', r['radchenko'])
+    r = page.evaluate("""async () => { let n = 0, float = 0, off = 0, worst = 0; const bad = [];
+      const keys = []; for (let i = map.i0; i < map.i1; i++) for (let j = map.j0; j < map.j1; j++) keys.push(i + '_' + j);
+      for (const d of await Promise.all(keys.map(async k => (await fetch(`data/c/${k}.json`)).json())))
+        for (const q of d.buildings) { const a = chimney(q); if (!a) continue; n++; const { p, t } = q.r; let miss = false, gap = -9;
+          // the four corners of the foot against the roof triangles above or below them, in metres
+          for (const [u, w] of [[-.3, -.3], [.3, -.3], [.3, .3], [-.3, .3]]) { const x = a.x + u, z = a.z + w; let y = null;
+            for (let i = 0; i < t.length; i += 3) { const [A, B, D] = [0, 1, 2].map(j => [0, 1, 2].map(m => p[t[i + j] * 3 + m] / 10)),
+                area = (B[0] - A[0]) * (D[1] - A[1]) - (B[1] - A[1]) * (D[0] - A[0]); if (Math.abs(area) < 1e-6) continue;
+              const v = ((x - A[0]) * (D[1] - A[1]) - (z - A[1]) * (D[0] - A[0])) / area, s = ((B[0] - A[0]) * (z - A[1]) - (B[1] - A[1]) * (x - A[0])) / area;
+              if (v > -1e-6 && s > -1e-6 && v + s < 1 + 1e-6) y = Math.max(y ?? -9, A[2] + v * (B[2] - A[2]) + s * (D[2] - A[2])); }
+            if (y === null) miss = true; else gap = Math.max(gap, a.y - y); }
+          off += miss; if (gap > 0) float++; worst = Math.max(worst, gap); if ((miss || gap > 0) && bad.length < 4) bad.push(q.id); }
+      return {n, float, off, worst, bad}; }""")
+    check(r['n'] > 5000 and not r['float'] and not r['off'], 'every chimney stands in the roof of its house',
+          f"{r['n']} chimneys, {r['float']} float by up to {max(0, r['worst']):.1f} m, {r['off']} beyond the roof {r['bad']}")
     r = page.evaluate("""() => { const C = city(), c = C.at(180, 300), sum = () => { let h = 0; c.nearG.traverse(m => { const p = m.geometry?.attributes.position; if (p && !m.isInstancedMesh) for (let i = 0; i < p.array.length; i++) h = (h * 31 + p.array[i] * 100) % 1e9; }); return h; };
       const a = sum(); C.drop(c, 'nearG'); const t = performance.now(); C.make(c, true); return [a === sum(), performance.now() - t]; }""")
     check(r[0], 'a block looks the same every time it is built', f'{r[1]:.0f} ms to build')

@@ -108,7 +108,10 @@ def roof(outer, holes, slope, cap, eaves, gabled):
         for t in shapely.constrained_delaunay_triangles(q).geoms:
             c = [corner(x, z, max(0, ((x - a[0]) * m[0] + (z - a[1]) * m[1]) * s)) for x, z in t.exterior.coords[:3]]
             if len(set(c)) == 3: tri += c
-    return dict(p=pts, t=tri, n=n, rise=top * s) if len(tri) >= 9 else None
+    if len(tri) < 9: return None
+    keep = [i for i in range(len(pts)) if i < n or i in tri]      # corners merged away leave points that belong to no triangle
+    at = {i: k for k, i in enumerate(keep)}
+    return dict(p=[pts[i] for i in keep], t=[at[i] for i in tri], n=n, rise=top * s)
 
 
 def merged(v, gap):

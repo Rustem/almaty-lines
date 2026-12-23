@@ -4,7 +4,7 @@ import { clamp, lerp } from './math.js';
 import { rnd, rr, Batch, canvasTex, rt, U, makeMaterials } from './city.js';
 import { H, KERB, map, nearestRoad, net, streetName } from './map.js';
 import { City, hash } from './chunks.js';
-import { addFacades } from './facades.js';
+import { addFacades, chimney } from './facades.js';
 import { W, groundAt, hold as keepIn, on, pushOut, solid } from './world.js';
 import { furnish } from './streets.js';
 import { facades, placeLandmarks, settleLandmarks } from './landmarks/index.js';
@@ -2760,6 +2760,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       LANDMARKS,
       KT,
       KCX: KC,
+      chimney,
       cabins,
       cableY,
       H,

@@ -59,6 +59,8 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - `roofs.py` first computes the exact hipped roof. Where the outline is too odd it lays a hipped roof on each of the few
   rectangles that make up the building (`k` in the data); gaps stay flat. `bake.py` stops if a mapped hipped or gabled roof is
   missing, and lists the domes, vaults and single slopes that are still drawn flat.
+- `chimney()` in `facades.js` finds the ridge from the roof's triangles and uses a spot only if the whole foot is under the
+  roof. The playtest checks every house. Do not read meaning into the order of the roof's points. Position ESTIMATED.
 - Mapped colours are softened to weathered plaster, greens and blues much more than ochres. A colour in
   `data/facts/buildings.json` is used exactly as written.
 - The dice are a small table of bytes that `roll()` reads in JavaScript too: that is how a real balcony stands exactly where
