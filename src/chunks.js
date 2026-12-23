@@ -163,7 +163,8 @@ function ground(d, ox, oz, near, out) {
   const b = out.buf('conc'),
     c = col('#d8d4ca');
   for (const list of [d.kerb, d.bank])
-    for (const q of list)
+    for (const line of list) {
+      const q = overGround(line, ox, oz, wells.length > 0);
       for (let i = 0; i + 3 < q.length; i += 2) {
         const x0 = ox + q[i] / 10,
           z0 = oz + q[i + 1] / 10,
@@ -194,6 +195,28 @@ function ground(d, ox, oz, near, out) {
         V(0, -S, T, 0, 1, 0, 0);
         b.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
       }
+    }
+}
+
+/* A kerb line (decimetres, from the corner of its square) with a corner added wherever the ground bends more than 2 cm away
+   from the straight stone, or every 3 m where the stairs of the metro may cut it: most of the city needs none. */
+function overGround(q, ox, oz, fine) {
+  const r = [q[0], q[1]],
+    h = (x, z) => H(ox + x / 10, oz + z / 10),
+    go = (x0, z0, h0, x1, z1, h1) => {
+      const l = Math.hypot(x1 - x0, z1 - z0),
+        off = (t) => Math.abs(h(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t) - h0 - (h1 - h0) * t);
+      if (l > 20 && ((fine && l > 30) || off(0.5) > 0.02 || off(0.25) > 0.02 || off(0.75) > 0.02)) {
+        const x = (x0 + x1) / 2,
+          z = (z0 + z1) / 2,
+          y = h(x, z);
+        go(x0, z0, h0, x, z, y);
+        go(x, z, y, x1, z1, h1);
+      } else r.push(x1, z1);
+    };
+  for (let i = 0; i + 3 < q.length; i += 2)
+    go(q[i], q[i + 1], h(q[i], q[i + 1]), q[i + 2], q[i + 3], h(q[i + 2], q[i + 3]));
+  return r;
 }
 
 /* a projecting cornice with teeth along one wall */
