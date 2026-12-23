@@ -154,6 +154,7 @@ export const LAND = {
   snow: { value: 0 }, // 1: snow lies in the city too
   reach: { value: 820 }, // how far the streamed city is drawn; under it this land steps down out of sight
   glow: { value: new THREE.Color(0) }, // street light on the first houses past the edge of the map
+  built: { value: 1e9 }, // how far it has really been built so far; where it is missing this land stays, or the sky shows through
   relief: { value: null },
   town: { value: null }, // the mapped city from above
   box: { value: new THREE.Vector4() },
@@ -181,12 +182,12 @@ export function buildRange() {
     g,
     new THREE.ShaderMaterial({
       uniforms: LAND,
-      vertexShader: `attribute float inside;uniform float reach;varying vec3 w,r;
-  void main(){w=position;r=position-cameraPosition;float d=length(r.xz);
-  r.y-=d*d*6.83e-8+inside*40.*(1.-smoothstep(reach*.85,reach*1.3,d)); // the earth curves away; the streamed city stands here
+      vertexShader: `attribute float inside;uniform float reach,built;varying vec3 w,r;
+  void main(){float R=min(reach,built);w=position;r=position-cameraPosition;float d=length(r.xz);
+  r.y-=d*d*6.83e-8+inside*40.*(1.-smoothstep(R*.85,R*1.3,d)); // the earth curves away; the streamed city stands here
   d=length(r);float k=d<2600.?1.:(2600.+2300.*(1.-exp((2600.-d)/16000.)))/d;
   gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+r*k,1.);}`,
-      fragmentShader: `varying vec3 w,r;uniform vec3 sunD,sunC,up,down,glow;uniform float snowline,snow,sea,reach;uniform vec4 plane;uniform sampler2D relief,town;
+      fragmentShader: `varying vec3 w,r;uniform vec3 sunD,sunC,up,down,glow;uniform float snowline,snow,sea,reach,built;uniform vec4 plane;uniform sampler2D relief,town;
   ${AIR_GLSL}
   ${HILL_GLSL}
   void main(){
@@ -196,7 +197,7 @@ export function buildRange() {
   float hollow=(t.b*255.-128.)/110.,d=length(r),
     k=vn(w.xz*.0021)*.55+vn(w.xz*.0083)*.45,fine=mix(.5,vn(w.xz*.047),exp(-d*.00018)),h=w.y+sea+(k-.5)*260.;
   // just inside the edge of the map this mesh has not sunk far enough yet and would cover the streets
-  vec2 e_=abs((w.xz-box.xy)/box.zw-.5)*box.zw-box.zw*.5;float in0=max(e_.x,e_.y);if(in0<-.5&&length(r.xz)<reach*.8)discard;
+  vec2 e_=abs((w.xz-box.xy)/box.zw-.5)*box.zw-box.zw*.5;float in0=max(e_.x,e_.y);if(in0<-.5&&length(r.xz)<min(reach,built)*.8)discard;
   // town and gardens, dry foothills, spruce on the shaded slopes, meadows, rock
   vec2 b=(w.xz-box.xy)/box.zw,g=abs(b-.5);float past=max(max(g.x*box.z-box.z*.5,g.y*box.w-box.w*.5),0.);
   vec3 real=texture2D(town,clamp(b,.002,.998),past>0.?4.:0.).rgb;real=mix(real,lawn(real),smoothstep(-.005,.02,real.g-real.r));

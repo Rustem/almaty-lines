@@ -2425,6 +2425,9 @@ const LANDMARKS = placesThen(PLACES);
     thicket(x, z);
     if (!city) return;
     city.update(x, z, 1, Math.min(V, touch ? 1500 : 2300));
+    let built = 1e9; // metres to the nearest square not built yet: the land makes way no farther than that
+    for (const c of city.c.values()) if (!c.nearG && !c.farG) built = Math.min(built, city.dist(c, x, z));
+    LAND.built.value = Math.max(built, FAR);
     pools.update(cam, G.low, 1 + hi * 2.1);
     for (const c of city.c.values())
       for (const g of [c.nearG, c.farG])
@@ -2509,13 +2512,14 @@ const LANDMARKS = placesThen(PLACES);
     stepBikes(dt, G, cam);
     {
       const h = clamp(
-        (cam.position.y - (p1.top || G.gon ? H(...KT.A) : H(cam.position.x, cam.position.z)) - 22) / 90,
+        // low enough to open in the first seconds of the ride, above anybody in the street or in a bus
+        (cam.position.y - (p1.top || G.gon ? H(...KT.A) : H(cam.position.x, cam.position.z)) - 5) / 60,
         0,
         1,
       );
       G.high = h;
       const w = G.wint || 0;
-      scene.fog.near = AIR.aAir.value.z = lerp(lerp(130, 50, w), 200, h);
+      scene.fog.near = AIR.aAir.value.z = lerp(lerp(FAR * 0.3, 50, w), 200, h);
       scene.fog.far = AIR.aAir.value.w = lerp(lerp(FAR, FAR * 0.8, w), lerp(7000, 4200, w), h);
       if (NIGHT.value) aloft();
       AIR.aStreet.value.x = 1 - h;
