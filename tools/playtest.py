@@ -131,6 +131,7 @@ def transit(page):
           const [a, b] = v.toLocal(c.x, c.z), d = -v.S.L / 2 - b; if (a > -1 || a < -10 || d < 2 || d > 12) continue; seen++; if (c.v > Math.sqrt(5 * Math.max(0, d - 3)) + 1.5) wrong++; } }
       return [seen, wrong]; }""")
     check(r[0] > 0 and r[1] < .1 * r[0], 'cars wait behind a tram with open doors', f'{r[1]} of {r[0]} moments too fast')
+    snowy_track(page)
     for year, want in ((2000, ['bus:liaz', 'tram:kt4', 'tram:rvz', 'trolley:ziu']), (1992, ['bus:liaz', 'tram:rvz', 'trolley:ziu'])):
         page.goto(page.url.split('?')[0] + f'?test&year={year}')
         page.wait_for_function('window.G && G.ready', timeout=180000)
@@ -141,11 +142,34 @@ def transit(page):
         check(r['seats'] > 11, f'{year}: every vehicle has free seats', r['seats'])
 
 
+def snowy_track(page):
+    """In snow the rails stay visible, and the paving between them is no whiter than the asphalt beside it."""
+    import io
+    from PIL import Image
+    for tod, name in ((1, 'day'), (3, 'night')):
+        pts = page.evaluate("""async tod => { G.setTod(tod, true); G.winter = true; G.wint = 1; G.applyLight();
+          const p = paths.find(p => p.line == 'tram' && p.S.no == '4'), i = p.nearest(577, 100), d = p.dir(i), q = p.p[i];
+          G.go({sx: q[0] - Math.sin(d) * 5, sz: q[1] - Math.cos(d) * 5, yaw: d}); G.p.pitch = -.4; await G.settle(); adv(5);
+          for (const v of fleet) v.g.visible = false; for (const c of cars) c.on = false; draw(); for (const v of fleet) v.g.visible = false; G.render(); document.querySelectorAll('body > :not(canvas)').forEach(e => e.style.visibility = 'hidden');
+          const at = o => { const x = q[0] - Math.cos(d) * o, z = q[1] + Math.sin(d) * o, v = G.cam.position.clone().set(x, H(x, z) + .02, z).project(G.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
+          return [.76, .65, .3, 2.2].map(at); }""", tod)
+        im = Image.open(io.BytesIO(page.screenshot())).convert('L')
+        rail, groove, paving, road = (sum(im.getpixel((round(x) + a, round(y) + b)) for a in (-1, 0, 1) for b in (-1, 0, 1)) / 9 for x, y in pts)
+        check(groove < .75 * paving and rail > 1.25 * groove, f'the rails show in snow by {name}', f'rail {rail:.0f}, groove {groove:.0f}, paving {paving:.0f}')
+        check(paving < 1.25 * road, f'the track is no white carpet by {name}', f'paving {paving:.0f}, road {road:.0f}')
+
+
 def clearance(page):
     """No vehicle may brush a building: every type is moved along the whole of every line, in every year."""
     import numpy as np, shapely
     sys.path.insert(0, str(harness.ROOT / 'tools' / 'osm')); import clear
     blds = clear.footprints(); shapes = np.array([g for _, g in blds]); tree = shapely.STRtree(shapes)
+    import json, verge
+    net = json.loads((harness.ROOT / 'public/data/net.json').read_text()); ground = verge.Ground(net['lines']); q = []
+    for l in net['lines']:
+        P = clear.resample(l['p'])
+        for s, off in np.array(l.get('poles', []), float).reshape(-1, 2): a, r = verge.side(P, s); q.append(a + r * off / 10)
+    wet = int(ground.asphalt(np.array(q)).sum()); check(len(q) > 1000 and wet < len(q) * .01, 'wire poles stand off the asphalt', f'{wet} of {len(q)} on it')
     for year in ('', 2000, 1992):
         if year:
             page.goto(page.url.split('?')[0] + f'?test&year={year}')

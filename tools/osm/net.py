@@ -5,10 +5,11 @@
 nodes      [x, z, junction] in whole decimetres
 edges      street pieces between junctions: a, b (nodes), p (points, a to b, dm), w width m, k class, one, s street name, l lanes,
            h metres at the left edge of a one-way street that cars leave to trams or buses coming the other way (absent: none),
-           g [phase at b, phase at a]: which half of the signal cycle lets you through, -1 for no signal
+           g [phase at b, phase at a]: which half of the signal cycle lets you through, -1 for no signal,
+           lamps {number: [along m, outward dm] or 0} for street lamps the usual rule would put on asphalt (verge.py)
 junctions  [x, z, radius m, signalled]
 lines      closed loops on the right side of the road: mode, no, status, p (dm), stops [name id or text, s metres], gates [s, phase],
-           and if given since / until (game years), ends (destination names), look (livery)
+           poles [s metres, off dm] for the wires (verge.py), and if given since / until (game years), ends (destination names), look (livery)
 metro      tracks, stations, entrances;  gondola: its line
 Data (c) OpenStreetMap contributors, ODbL 1.0.
 """
@@ -17,7 +18,7 @@ import numpy as np
 from shapely import STRtree
 from shapely.geometry import LineString, Point
 from geo import RAW, ROOT, xz
-import clear
+import clear, verge
 
 city = json.loads((ROOT / 'public/data/city.json').read_text())
 CH = city['chunk']
@@ -355,6 +356,7 @@ for e in edges:
 net = dict(nodes=nodes, junctions=[[*dm([j[:2]]), round(j[2], 1), int(j[3])] for j in junctions],
            edges=[dict(a=nid[e['n'][0]], b=nid[e['n'][-1]], p=dm(LineString(e['p']).simplify(.1).coords), w=round(e['w'], 1), k=RANK.index(e['k'].replace('_link', '')), one=int(e['one']), s=e['s'], l=e['l'], g=[phase(e, 1), phase(e, 0)], **({'h': e['h']} if e.get('h') else {})) for e in edges],
            lines=lines, metro=metro, gondola=gondola)
+verge.place(net)               # wire poles and lamps stand off the asphalt
 s = json.dumps(net, separators=(',', ':'), ensure_ascii=False)
 (ROOT / 'public/data/net.json').write_text(s); print(f'net.json {len(s) / 1e6:.2f} MB; metro {len(metro["tracks"])} tracks, {len(metro["stations"])} stations, {len(metro["entrances"])} entrances')
 

@@ -619,11 +619,40 @@ function body(kind, type, look) {
       B.quad('v', P(a, 1), P(a, 1, -s * 0.28), P(b, 1, -s * 0.28), P(b, 1), [0, Math.sin(a), Math.cos(a)], '#1a1a1b');
     }
   };
+  /* a tram's: a plain steel disc, its rim worn a little brighter, no tyre (reference/tram-history/tolebi-2009.jpg) */
+  const disc = (x, z, r) => {
+    const s = Math.sign(x),
+      B = of(X, z),
+      ring = (k0, k1, d0, d1, c) => {
+        for (let i = 0; i < 16; i++) {
+          const P = (t, k, d) => [x - s * d, r + Math.sin(t) * r * k, z + Math.cos(t) * r * k],
+            a = (i / 16) * 6.2832,
+            b = a + 0.3927;
+          B.quad('v', P(a, k0, d0), P(a, k1, d1), P(b, k1, d1), P(b, k0, d0), [s, 0, 0], c);
+        }
+      };
+    ring(0.86, 1, 0, 0, '#77706a');
+    ring(0.8, 0.86, 0.035, 0, '#453f3a');
+    ring(0, 0.8, 0.02, 0.035, '#5f5750');
+    for (let i = 0; i < 16; i++) {
+      const P = (t, d) => [x - s * d, r + Math.sin(t) * r, z + Math.cos(t) * r],
+        a = (i / 16) * 6.2832,
+        b = a + 0.3927;
+      B.quad('v', P(a, 0), P(a, 0.12), P(b, 0.12), P(b, 0), [0, Math.sin(a), Math.cos(a)], '#6a635d');
+    }
+  };
   for (const z of m.axles)
     for (const s of [-1, 1]) {
       if (m.bogie) {
-        for (const q of [-m.bogie, m.bogie]) wheel(s * (hw - 0.24), z + q, m.r, '#6d6a66');
-        box(X, 'v', s * (hw - 0.2), 0.3, z, 0.1, 0.22, 1.5, '#33363a');
+        const x = s * (hw - 0.17),
+          part = (y, q, h, l, c, w = 0.1) => box(X, 'v', x, y, z + q, w, h, l, c);
+        for (const q of [-m.bogie, m.bogie]) {
+          disc(s * (hw - 0.24), z + q, m.r);
+          part(m.r - 0.12, q, 0.27, 0.24, '#2b2a29', 0.13); // axle box
+        }
+        part(m.r + 0.06, 0, 0.13, m.bogie * 2 + 0.3, '#302f2e'); // side beam of the bogie, across the wheels
+        part(0.2, 0, 0.42, 0.42, '#262524'); // springs
+        part(0.13, 0, 0.09, 0.9, '#3a3735', 0.07); // track brake
         continue;
       }
       const r = m.r + 0.09,

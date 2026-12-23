@@ -361,7 +361,9 @@ function furnish(solid) {
       for (let s = 16, i = 0; s < e.len - 8; s += 17, i++) {
         const side = e.one && e.w > 9 ? 1 : i % 2 ? 1 : -1;
         if (side > 0 && e.one && i % 2) continue;
-        const q = at(s, side * (e.w / 2 + 0.8));
+        const m = e.lamps?.[i] ?? [0, 0]; // moved off a car park or a driveway, by tools/osm/verge.py
+        if (!m) continue;
+        const q = at(s + m[0], side * (e.w / 2 + 0.8 + m[1] / 10));
         add('lamps', q[0], q[1], q[2] + (side > 0 ? Math.PI / 2 : -Math.PI / 2));
       }
     if ((e.k === 6 || e.k === 5) && e.w > 6.4)

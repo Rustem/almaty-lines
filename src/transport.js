@@ -22,6 +22,7 @@ class Path {
     const S = LINES[L.mode],
       pts = L.p;
     this.line = L.mode;
+    this.poles = L.poles || [];
     this.name = `${S.kind} ${L.no}`;
     this.p = [];
     let carry = 0;
@@ -188,7 +189,7 @@ function buildLineside(world, M) {
         for (const o of [-0.62, 0.62]) {
           const q = [side(i, o - 0.62), side(i, o + 0.62), side(j, o + 0.62), side(j, o - 0.62)];
           B.quad(
-            'plain',
+            'track',
             ...q.map((q) => [q[0], 0.012, q[1]]),
             [0, 1, 0],
             ['#6d6963', '#67635e', '#726e67'][(i >> 2) % 3],
@@ -204,7 +205,7 @@ function buildLineside(world, M) {
               y + p.rail[o < 0 ? 0 : 1][k < 2 ? i : j % N],
               q[1],
             ]);
-            B.quad('plain', ...q, [0, 1, 0], c);
+            B.quad('track', ...q, [0, 1, 0], c);
           }
       }
     if (tram) for (const q of p.p) track.set(Math.round(q[0]) + ',' + Math.round(q[1]), q);
@@ -216,10 +217,12 @@ function buildLineside(world, M) {
         w([a[0], 5.75, a[1]], [b[0], 5.75, b[1]]);
       }
     }
-    for (let i = 0; i < N; i += 30) {
-      const bend = Math.abs(Math.sin(p.dir(i + 6) - p.dir(i - 6)));
+    // poles stand at the real kerb, beyond car parks and side roads: found by tools/osm/verge.py
+    for (let k = 0; k < p.poles.length; k += 2) {
+      const i = p.poles[k],
+        bend = Math.abs(Math.sin(p.dir(i + 6) - p.dir(i - 6)));
       if (bend > 0.06 || p.gates.some((g) => p.ahead(g.s, i) < 34 || p.ahead(i, g.s) < 6)) continue;
-      const a = side(i, p.kerb(i) + 0.7);
+      const a = side(i, p.poles[k + 1] / 10);
       if (!fresh(a, 16)) continue;
       B.cyl('plain', a[0], 0, a[1], 0.12, 7, '#6f7b78', 7, 0.08);
       const e = side(i, tram ? 0 : -0.4);

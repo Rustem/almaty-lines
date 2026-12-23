@@ -19,7 +19,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
-| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json), `clear.py` (room beside the lines). |
+| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json), `clear.py` (room beside the lines), `verge.py` (where wire poles and lamps stand). |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -60,6 +60,10 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
   less than 0.5 m, a bus less than 0.3 m. `tools/playtest.py clearance` checks the same with the real vehicles, every year.
 - The long tram is modelled unbent, with z < 0 in its second half. `local`, `toLocal`, `yawAt` and `gradeAt` convert; use
   them instead of `yaw` for anything at a place inside a vehicle. `S.hw`, `S.floor` and `S.eye` differ by type.
+- Wire poles and street lamps stand off the asphalt: `tools/osm/verge.py` (called by `net.py`) moves each outward past car
+  parks and side roads, or along the street past driveways, and writes the places to `net.json`. Run it again after `bake.py`.
+- Track is the material `track`: its paving whitens in snow like asphalt, whatever lies higher than 16 mm (grooves, rails)
+  stays clear. `dress(..., swept)` does this for any material.
 - Trams run on both tracks in the middle of the street. `h` on a one-way street in `net.json` is the width that cars leave
   to transit coming the other way. Cars wait behind a tram that stands at a stop.
 
