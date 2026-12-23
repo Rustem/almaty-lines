@@ -139,7 +139,7 @@ function straight(a, b) {
    of a train (0: either) */
 const at = [0, 0],
   me = [0, 0, 0];
-export function below(what) {
+export function below(what, door) {
   const b = METRO.station(),
     q = METRO.q;
   if (!b) return null;
@@ -149,8 +149,9 @@ export function below(what) {
     hw = b.L.hw,
     done = exit
       ? (x, z, y) => Math.abs(x - what.x) < 1.1 && (z - what.out) * what.e > -0.8 && Math.abs(y - what.y) < 0.5
-      : (x, z, y) => y < 0.05 && Math.abs(z) < 34 && (!what || -x * what > hw - 1.3),
-    k = `${METRO.k} ${exit ? what.d.ref : what}`;
+      : (x, z, y) =>
+          y < 0.05 && Math.abs(door === undefined ? z / 68 : z - door) < 0.5 && (!what || -x * what > hw - 1.3),
+    k = `${METRO.k} ${exit ? what.d.ref : what} ${door?.toFixed(0)}`;
   me[0] = q.x;
   me[1] = q.z - s;
   me[2] = q.y;
@@ -198,7 +199,11 @@ export function toDoor(dir) {
     }
   }
   if (m > 14) return null;
-  // along the edge first, then in
-  at[0] = -dir * (m > 0.5 ? b.L.hw - 1 : b.L.hw + 1);
+  const z = at[1],
+    way = below(dir, z - b.st.s); // round the pillars, along the edge, then in
+  if (way) return way;
+  if (-dir * METRO.q.x < b.L.hw - 2) return null;
+  at[0] = -dir * (b.L.hw + 1);
+  at[1] = z;
   return at;
 }
