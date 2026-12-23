@@ -1,0 +1,10 @@
+{
+  "about": "Surface lines of the game. `streets` is matched against street names (kk, ru, en); the route is found on the real street graph between `from` and `to` (game metres), there and back. `osm` relations, if given, are preferred. Edit here, then run tools/osm/net.py.",
+  "lines": [
+    { "mode": "trolley", "no": "19", "from": [-1500, 1690], "to": [1250, -560], "streets": ["Абая", "Достык", "Богенбай", "Калдаякова", "Гоголя", "Жибек Жолы", "Пушкина"], "osm": [14448769, 14449309], "status": "verified", "source": "OpenStreetMap relations 14448769, 14449309" },
+    { "mode": "trolley", "no": "5", "from": [-120, -1780], "to": [-3200, 1790], "streets": ["Абылай Хана", "Абая"], "osm": [18636243], "status": "verified", "source": "OpenStreetMap relation 18636243" },
+    { "mode": "trolley", "no": "1", "from": [1150, -560], "to": [-3100, 1000], "streets": ["Гоголя", "Ауэзова"], "osm": [18433031], "status": "estimated", "source": "OpenStreetMap relation 18433031 for the way out; Gogol is one-way, so the way back along Tole Bi is a guess" },
+    { "mode": "bus", "no": "2", "from": [300, -1000], "to": [700, 3000], "streets": ["Назарбаева"], "osm": [], "status": "estimated", "source": "a bus along Nazarbayev Avenue; the number and ends are placeholders" },
+    { "mode": "tram", "no": "4", "from": [1200, -110], "to": [-2500, 330], "streets": ["Толе би", "Кунаева", "Макатаева"], "osm": [], "track": true, "status": "estimated", "source": "placeholder along Tole Bi until docs/research/tram-history.md is in" }
+  ]
+}

@@ -1,0 +1,288 @@
+"""Turns data/raw/ and data/facts/lines.json into public/data/net.json: what moves, and along what.
+
+    .venv/bin/python tools/osm/net.py [--preview]     # preview: tools/out/net.png
+
+nodes      [x, z, junction] in whole decimetres
+edges      street pieces between junctions: a, b (nodes), p (points, a to b, dm), w width m, k class, one, s street name, l lanes,
+           g [phase at b, phase at a]: which half of the signal cycle lets you through, -1 for no signal
+junctions  [x, z, radius m, signalled]
+lines      closed loops on the right side of the road: mode, no, status, p (dm), stops [name id or text, s metres], gates [s, phase]
+metro      tracks, stations, entrances;  gondola: its line
+Data (c) OpenStreetMap contributors, ODbL 1.0.
+"""
+import collections, heapq, json, math, re, sys
+import numpy as np
+from shapely import STRtree
+from shapely.geometry import LineString, Point
+from geo import RAW, ROOT, xz
+
+city = json.loads((ROOT / 'public/data/city.json').read_text())
+CH = city['chunk']
+X0, Z0, X1, Z1 = city['i0'] * CH + 6, city['j0'] * CH + 6, city['i1'] * CH - 6, city['j1'] * CH - 6
+inside = lambda p: X0 < p[0] < X1 and Z0 < p[1] < Z1
+load = lambda n: json.loads((RAW / f'{n}.json').read_text())['elements']
+WIDTH = dict(motorway=14, trunk=14, primary=14, secondary=13, tertiary=9, residential=7, unclassified=7, living_street=5.5, primary_link=5, secondary_link=5, tertiary_link=5, trunk_link=5, motorway_link=5)
+RANK = ['trunk', 'motorway', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street']
+number = lambda v, d=None: float(v) if str(v or '').replace('.', '', 1).isdigit() else d
+name_of = {n[0]: i for i, n in enumerate(city['names'])}
+for i, n in enumerate(city['names']): name_of.setdefault(n[1], i)
+dm = lambda pts: [round(v * 10) for p in pts for v in p]
+dist = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])
+
+# ---------------------------------------------------------------- the drivable graph
+ways, use, pos = [], collections.Counter(), {}
+for e in load('streets'):
+    t = e.get('tags', {}); k = t.get('highway')
+    if e['type'] != 'way' or k not in WIDTH or t.get('area') == 'yes' or t.get('access') in ('private', 'no'): continue
+    lanes = number(t.get('lanes'))
+    one = t.get('oneway') in ('yes', '1', 'true', '-1') or t.get('junction') in ('roundabout', 'circular')
+    w = number(t.get('width')) or (lanes * 3.4 + .6 if lanes else WIDTH[k] * (.62 if t.get('oneway') == 'yes' and WIDTH[k] > 7 else 1))
+    n, g = e['nodes'], [xz(q['lat'], q['lon']) for q in e['geometry']]
+    if t.get('oneway') == '-1': n, g = n[::-1], g[::-1]
+    run = []
+    for i, p in list(zip(n, g)) + [(None, (1e9, 1e9))]:         # cut at the edge of the map
+        if inside(p): run.append(i); pos[i] = p; continue
+        if len(run) > 1:
+            ways.append(dict(n=run, w=min(max(w, 4), 28), k=k, one=one, id=e['id'], l=int(lanes or max(1, w // 3.4)),
+                             s=name_of.get(t.get('name:kk'), name_of.get(t.get('name:ru'), name_of.get(t.get('name'), -1)))))
+        run = []
+for w in ways:
+    for i, n in enumerate(w['n']): use[n] += 1 if 0 < i < len(w['n']) - 1 else 2
+edges = []
+for w in ways:
+    run = [w['n'][0]]
+    for n in w['n'][1:]:
+        run.append(n)
+        if use[n] > 1: edges.append({**w, 'n': run}); run = [n]
+# join pieces that merely continue one another
+again = True
+while again:
+    again = False
+    at = collections.defaultdict(list)
+    for i, e in enumerate(edges): at[e['n'][0]].append(i); at[e['n'][-1]].append(i)
+    dead = set()
+    for n, q in at.items():
+        if len(q) != 2 or q[0] == q[1] or q[0] in dead or q[1] in dead: continue
+        a, b = edges[q[0]], edges[q[1]]
+        if any(a[k] != b[k] for k in ('k', 'one', 's')) or abs(a['w'] - b['w']) > 1.5: continue
+        if a['n'][-1] != n and b['n'][-1] == n: a, b = b, a; q = q[::-1]
+        if a['n'][-1] != n:
+            if a['one']: continue
+            a = {**a, 'n': a['n'][::-1]}
+        if b['n'][0] != n:
+            if b['one']: continue
+            b = {**b, 'n': b['n'][::-1]}
+        if b['n'][-1] == a['n'][0]: continue
+        edges[q[0]] = {**a, 'n': a['n'] + b['n'][1:]}; dead.add(q[1]); again = True
+        at[b['n'][-1]] = []                                      # its index changed: next round
+    edges = [e for i, e in enumerate(edges) if i not in dead]
+
+# keep what can be reached from everywhere and left again (largest strongly connected part)
+def reach(start, back=False):
+    adj = collections.defaultdict(list)
+    for e in edges:
+        a, b = e['n'][0], e['n'][-1]
+        if not e['one'] or not back: adj[a].append(b)
+        if not e['one'] or back: adj[b].append(a)
+    seen, todo = {start}, [start]
+    while todo:
+        for m in adj[todo.pop()]:
+            if m not in seen: seen.add(m); todo.append(m)
+    return seen
+hub = min(pos, key=lambda n: dist(pos[n], (0, -90)) + (0 if use[n] > 1 else 1e6))
+core = reach(hub) & reach(hub, True)
+everything = len(edges)
+edges = [e for e in edges if e['n'][0] in core and e['n'][-1] in core]
+for e in edges:
+    e['p'] = [pos[n] for n in e['n']]
+    e['len'] = sum(dist(*q) for q in zip(e['p'], e['p'][1:]))
+print(f'{len(edges)} street pieces, {everything - len(edges)} dropped as unreachable, {sum(e["len"] for e in edges) / 1000:.0f} km')
+
+# ---------------------------------------------------------------- junctions and signals
+parent = {}
+def find(n):
+    while parent.setdefault(n, n) != n: n = parent[n]
+    return n
+ends = collections.Counter(n for e in edges for n in (e['n'][0], e['n'][-1]))
+for e in edges:
+    a, b = e['n'][0], e['n'][-1]
+    if e['len'] < 27 and ends[a] > 2 and ends[b] > 2: parent[find(a)] = find(b)     # both halves of a dual carriageway
+group = collections.defaultdict(list)
+for n in ends: group[find(n)].append(n)
+signal = [xz(q['lat'], q['lon']) for q in load('places') if q['type'] == 'node' and (q.get('tags', {}).get('highway') == 'traffic_signals' or q.get('tags', {}).get('crossing') == 'traffic_signals')]
+tree = STRtree([Point(p) for p in signal])
+junctions, jof, axis = [], {}, []
+touch = collections.defaultdict(list)
+for e in edges: touch[find(e['n'][0])].append(e); touch[find(e['n'][-1])].append(e)
+for k, ns in group.items():
+    P = [pos[n] for n in ns]; c = tuple(np.mean(P, 0)); r = max(dist(c, p) for p in P)
+    big = max(touch[k], key=lambda e: (-RANK.index(e['k'].replace('_link', '')) if e['k'].replace('_link', '') in RANK else -9, e['w']))
+    ap = big['p'][:2] if dist(big['p'][0], c) < dist(big['p'][-1], c) else big['p'][-2:]
+    lit = len(ns) and sum(ends[n] for n in ns) > 2 and any(dist(signal[i], c) < r + 24 for i in tree.query(Point(c).buffer(r + 24)))
+    j = len(junctions); junctions.append([*c, r, lit]); axis.append(math.atan2(ap[1][0] - ap[0][0], ap[1][1] - ap[0][1]))
+    for n in ns: jof[n] = j
+def phase(e, end):          # the half of the cycle in which you may drive out of this edge at its end
+    n = e['n'][-1] if end else e['n'][0]; j = jof[n]
+    if not junctions[j][3] or jof[e['n'][0]] == jof[e['n'][-1]]: return -1
+    a, b = (e['p'][-2], e['p'][-1]) if end else (e['p'][1], e['p'][0])
+    return int(abs(math.cos(math.atan2(b[0] - a[0], b[1] - a[1]) - axis[j])) < .7)
+print(len(junctions), 'junctions,', sum(j[3] for j in junctions), 'with signals')
+
+# ---------------------------------------------------------------- lines
+arcs, out_of = [], collections.defaultdict(list)
+for i, e in enumerate(edges):
+    for d in (1, 0):
+        if d == 0 and e['one']: continue
+        arcs.append((i, d)); out_of[e['n'][0] if d else e['n'][-1]].append(len(arcs) - 1)
+tracks = {(i, d): k for k, (i, d) in enumerate(arcs)}
+def arc_pts(k):
+    i, d = arcs[k]; return edges[i]['p'] if d else edges[i]['p'][::-1]
+def heading(a, b): return math.atan2(b[0] - a[0], b[1] - a[1])
+def bend(k, m):
+    a, b = arc_pts(k), arc_pts(m); d = heading(b[0], b[1]) - heading(a[-2], a[-1])
+    return abs(math.atan2(math.sin(d), math.cos(d)))
+
+def route(start, goal, good):
+    """Cheapest way from arc `start` to arc `goal` that never turns back on itself."""
+    best, prev, todo = {start: 0}, {}, [(0, start)]
+    while todo:
+        c, k = heapq.heappop(todo)
+        if c > best[k]: continue
+        if k == goal and prev:
+            r = [k]
+            while r[-1] in prev and (len(r) == 1 or r[-1] != start): r.append(prev[r[-1]])
+            return r[::-1]
+        i, d = arcs[k]
+        for m in out_of[edges[i]['n'][-1] if d else edges[i]['n'][0]]:
+            if arcs[m][0] == i or bend(k, m) > 2.6: continue
+            e = edges[arcs[m][0]]
+            q = c + e['len'] * (1 if arcs[m][0] in good else 6 if e['k'] in RANK[:5] else 14) + 40 * bend(k, m)
+            if q < best.get(m, 1e18): best[m] = q; prev[m] = k; heapq.heappush(todo, (q, m))
+    return None
+
+def lay(ring, tram):
+    """A smooth closed line on the right-hand side of the arcs in `ring`; also the arc each point belongs to."""
+    parts = []
+    for k in ring:
+        e = edges[arcs[k][0]]
+        off = (1.75 if not e['one'] else max(0, e['w'] / 2 - 3.6)) if tram else e['w'] / 2 - 1.9 if e['w'] > 6.5 else e['w'] / 4
+        L = LineString(arc_pts(k)); n = max(2, int(L.length / 2) + 1)
+        P = np.array([L.interpolate(s).coords[0] for s in np.linspace(0, L.length, n)])
+        T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9
+        parts.append((P + np.stack([-T[:, 1], T[:, 0]], 1) * off, T, L.length))      # right of travel: x east, z south
+    out = []
+    for i, (P, T, l) in enumerate(parts):
+        j = (i + 1) % len(parts)
+        turn, back = bend(ring[i], ring[j]), bend(ring[i - 1], ring[i])
+        cut = lambda t, w: min(l * .45, w / 2 + 7) if t > .45 else min(l * .3, 5)
+        w1, w0 = edges[arcs[ring[j]][0]]['w'], edges[arcs[ring[i - 1]][0]]['w']
+        s = np.linspace(0, l, len(P)); keep = (s >= cut(back, w0)) & (s <= l - cut(turn, w1))
+        if not keep.any(): keep[len(P) // 2] = True
+        out.append((P[keep], T[keep]))
+    pts = []
+    for i, (P, T) in enumerate(out):
+        pts += list(P)
+        Q, U = out[(i + 1) % len(out)]
+        a, b, u, v = P[-1], Q[0], T[-1], U[0]
+        gap = np.linalg.norm(b - a); h = gap * .45
+        for s in np.linspace(0, 1, max(2, int(gap / 1.5)) + 1)[1:-1]:                 # a Hermite-like curve through the junction
+            c1, c2 = a + u * h, b - v * h
+            pts.append((1 - s) ** 3 * a + 3 * (1 - s) ** 2 * s * c1 + 3 * (1 - s) * s * s * c2 + s ** 3 * b)
+    P = np.array(pts); d = np.linalg.norm(np.roll(P, -1, 0) - P, axis=1); P = P[d > .15]
+    def even(P, step):
+        Q = np.vstack([P, P[:1]]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]
+        t = np.linspace(0, s[-1], int(round(s[-1] / step)) + 1)[:-1]
+        return np.stack([np.interp(t, s, Q[:, 0]), np.interp(t, s, Q[:, 1])], 1)
+    P = even(P, 1); k = np.exp(-.5 * (np.arange(-9, 10) / 3.5) ** 2); k /= k.sum()
+    return even(sum(w * np.roll(P, o, 0) for w, o in zip(k, range(-9, 10))), 1)
+
+# no shop or company names in the game: such stops take the name of the cross street
+BRAND = re.compile(r'["«]|\bТЦ|\bТРЦ|\bТД\b|Торговый|Магазин|Рынок "|банк|Mall|Plaza', re.I)
+platforms = []
+for q in load('places'):
+    t = q.get('tags', {})
+    if q['type'] == 'node' and (t.get('highway') == 'bus_stop' or t.get('public_transport') == 'platform'):
+        p = xz(q['lat'], q['lon'])
+        if not any(dist(p, o[0]) < 25 and (o[1] or not t.get('name')) for o in platforms): platforms.append((p, [t.get('name:kk') or t.get('name', ''), t.get('name:ru') or t.get('name', ''), t.get('name:en', '')] if t.get('name') and not BRAND.search(t['name']) else None))
+named = [e for e in edges if e['s'] >= 0]
+ntree = STRtree([LineString(e['p']) for e in named])
+def cross_street(p, along):
+    c = [(LineString(named[i]['p']).distance(Point(p)), named[i]['s']) for i in ntree.query(Point(p).buffer(160)) if named[i]['s'] not in along and named[i]['k'] in RANK[:7]]
+    return city['names'][min(c)[1]] if c else None
+
+rel = {e['id']: {m['ref'] for m in e['members'] if m['type'] == 'way'} for e in load('transit') if e['type'] == 'relation'}
+lines, bad = [], 0
+for L in json.loads((ROOT / 'data/facts/lines.json').read_text())['lines']:
+    ids = {i for i, n in enumerate(city['names']) if any(s.lower() in ' '.join(n[:3]).lower() for s in L['streets'])}
+    members = set().union(*[rel.get(r, set()) for r in L['osm']]) if L['osm'] else set()
+    good = {i for i, e in enumerate(edges) if e['s'] in ids or e['id'] in members}
+    if not good: print('NO STREETS', L['mode'], L['no']); bad += 1; continue
+    def stand(p, q):         # the arc of the route nearest to p that heads for q
+        def cost(k):
+            a = arc_pts(k); g = LineString(a).interpolate(.5, normalized=True).coords[0]
+            return dist(g, p) + (300 if (a[-1][0] - a[0][0]) * (q[0] - p[0]) + (a[-1][1] - a[0][1]) * (q[1] - p[1]) < 0 else 0)
+        return min((k for k in range(len(arcs)) if arcs[k][0] in good), key=cost)
+    a, b = stand(L['from'], L['to']), stand(L['to'], L['from'])
+    r1, r2 = route(a, b, good), route(b, a, good)
+    if not r1 or not r2: print('NO WAY', L['mode'], L['no']); bad += 1; continue
+    ring = r1[:-1] + r2[:-1]
+    P = lay(ring, L['mode'] == 'tram'); N = len(P)
+    T = np.roll(P, -3, 0) - np.roll(P, 3, 0); T /= np.linalg.norm(T, axis=1)[:, None]
+    # stops: mapped ones on our side of the road, then one before a big crossing wherever 700 m have none
+    stops = []
+    for p, nm in platforms:
+        v = np.array(p) - P; side = v[:, 0] * -T[:, 1] + v[:, 1] * T[:, 0]; d = np.linalg.norm(v, axis=1)
+        d[(side < .5) | (side > 13)] = 1e9
+        s = int(d.argmin())
+        if d[s] < 14: stops.append((s, nm))
+    keep = []
+    for s, nm in sorted(stops, key=lambda q: (q[1] is None, q[0])):
+        if all(min((s - o) % N, (o - s) % N) > 230 for o, _ in keep): keep.append((s, nm))
+    gates = []
+    for j, (x, z, r, lit) in enumerate(junctions):
+        if not lit: continue
+        near = np.hypot(P[:, 0] - x, P[:, 1] - z) < r + 11
+        for s in np.flatnonzero(near & ~np.roll(near, 1)):
+            h = math.atan2(T[s][0], T[s][1]); gates.append((int(s), int(abs(math.cos(h - axis[j])) < .7)))
+    gates.sort()
+    for g, _ in gates:
+        if all(min((g - 14 - o) % N, (o - g + 14) % N) > 420 for o, _ in keep): keep.append(((g - 14) % N, None))
+    along = lambda s: {edges[arcs[k][0]]['s'] for k in ring if LineString(arc_pts(k)).distance(Point(P[s])) < 12 and abs(np.dot(T[s], np.subtract(arc_pts(k)[-1], arc_pts(k)[0])) / (edges[arcs[k][0]]['len'] + .1)) > .7}
+    keep = [(s, nm or cross_street(P[s], along(s)) or ['', '', '']) for s, nm in sorted(keep, key=lambda q: q[0])]
+    turn = np.arctan2(*(np.roll(T, -4, 0).T)) - np.arctan2(*(np.roll(T, 4, 0).T)); turn = np.abs(np.arctan2(np.sin(turn), np.cos(turn)))
+    off = sum(edges[arcs[k][0]]['len'] for k in ring if arcs[k][0] not in good)
+    print(f"{L['mode']:8} {L['no']:3} {N / 1000:5.1f} km, {len(keep):3} stops ({sum(1 for s, n in keep if n[0]):3} named), {len(gates):3} signals, {off:5.0f} m off its streets, tightest radius {8 / max(turn.max(), .01):4.1f} m")
+    simple = LineString(np.vstack([P, P[:1]])).simplify(.12).coords
+    lines.append(dict(mode=L['mode'], no=L['no'], status=L['status'], p=dm(simple[:-1]), len=N, stops=[[n[:3], s] for s, n in keep], gates=gates))
+
+# ---------------------------------------------------------------- metro and gondola
+T = load('transit')
+line = lambda e: [xz(p['lat'], p['lon']) for p in e['geometry']]
+metro = dict(tracks=[dict(p=dm(line(e)), layer=int(number((e['tags'].get('layer') or '-1').lstrip('-'), 1)), service=e['tags'].get('service', '')) for e in T if e['type'] == 'way' and e['tags'].get('railway') == 'subway'],
+             stations=[dict(n=[e['tags'].get(k, e['tags'].get('name', '')) for k in ('name:kk', 'name:ru', 'name:en')], p=dm([xz(e['lat'], e['lon'])])) for e in T if e['type'] == 'node' and e['tags'].get('railway') == 'station' and inside(xz(e['lat'], e['lon']))],
+             entrances=[dm([xz(e['lat'], e['lon'])]) for e in T if e['type'] == 'node' and e['tags'].get('railway') == 'subway_entrance' and inside(xz(e['lat'], e['lon']))])
+gondola = [dm(line(e)) for e in T if e['type'] == 'way' and e['tags'].get('aerialway') == 'gondola']
+nid = {}
+nodes = []
+for e in edges:
+    for n in (e['n'][0], e['n'][-1]):
+        if n not in nid: nid[n] = len(nodes); nodes.append([*dm([pos[n]]), jof[n]])
+net = dict(nodes=nodes, junctions=[[*dm([j[:2]]), round(j[2], 1), int(j[3])] for j in junctions],
+           edges=[dict(a=nid[e['n'][0]], b=nid[e['n'][-1]], p=dm(LineString(e['p']).simplify(.1).coords), w=round(e['w'], 1), k=RANK.index(e['k'].replace('_link', '')), one=int(e['one']), s=e['s'], l=e['l'], g=[phase(e, 1), phase(e, 0)]) for e in edges],
+           lines=lines, metro=metro, gondola=gondola)
+s = json.dumps(net, separators=(',', ':'), ensure_ascii=False)
+(ROOT / 'public/data/net.json').write_text(s); print(f'net.json {len(s) / 1e6:.2f} MB; metro {len(metro["tracks"])} tracks, {len(metro["stations"])} stations, {len(metro["entrances"])} entrances')
+
+if '--preview' in sys.argv:
+    from PIL import Image, ImageDraw
+    k = .3; im = Image.new('RGB', (int((X1 - X0) * k), int((Z1 - Z0) * k)), '#f6f2e8'); d = ImageDraw.Draw(im)
+    at = lambda p: [((p[i] / 10 - X0) * k, (p[i + 1] / 10 - Z0) * k) for i in range(0, len(p), 2)]
+    for e in net['edges']: d.line(at(e['p']), fill='#b9b4a8' if e['k'] > 4 else '#8a857a', width=1 if e['k'] > 4 else 2)
+    for j in net['junctions']:
+        if j[3]: x, y = at(j[:2])[0]; d.ellipse([x - 2, y - 2, x + 2, y + 2], fill='#2e8b57')
+    for t in metro['tracks']: d.line(at(t['p']), fill='#7a3fb0', width=2)
+    for l, c in zip(lines, ['#1f6fd0', '#17a2b8', '#5b4be0', '#e08a10', '#d02020']):
+        q = at(l['p']); d.line(q + q[:1], fill=c, width=3)
+        for _, s in l['stops']: pass
+    im.save(ROOT / 'tools/out/net.png')
+sys.exit(bad)
