@@ -263,6 +263,10 @@ const GREEN = '#8cc63f',
   SILVER = '#a9afb3',
   TEAL = '#17a398';
 export const GRIP = { city: [0.27, 1.09, 0.22], own: [0.28, 1.03, 0.36], scooter: [0.25, 1.13, 0.29] };
+/* the steering axis, along the head tube: a point on it [y, z], and how far forward it goes for each metre up */
+export const STEER = { city: [0.9, 0.36, -0.27], own: [0.7, 0.4, -0.306], scooter: [0.26, 0.445, -0.161] };
+/* where the player's cuff ends and the arm begins; x is 1 for the left hand, -1 for the right */
+export const wrist = (kind, x) => [x * (GRIP[kind][0] + 0.012), GRIP[kind][1] + 0.03, GRIP[kind][2] - 0.12];
 
 /* the city bicycle's rear panel: metres forward of and above the hub */
 const GUARD = {
@@ -311,6 +315,7 @@ function body(m, kind, fine) {
     m.box(0, 0.186, -0.05, 0.17, 0.006, 0.52, '#14171a');
     m.box(0, 0.115, -0.04, 0.205, 0.03, 0.62, TEAL);
     m.tube([0, 0.17, 0.27], [0, 0.27, 0.43], 0.035, 0.03, s, TEAL);
+    m.tube([0, 0.25, 0.447], [0, 0.37, 0.427], 0.044, 0.042, s, TEAL); // the head, which the column turns in
     m.wheel(0.115, -0.44, 0.115, fine, '#3a4043', 0.03);
     m.sheet(
       [
@@ -337,11 +342,12 @@ function body(m, kind, fine) {
     rear = [0, WR, -WB];
   m.wheel(WR, -WB, WR, fine, '#c3c8ca');
   if (kind === 'city') {
-    // one thick step-through tube, curving down from the handlebar
+    // the head tube, on the steering axis, and one thick step-through tube curving down from it
+    m.tube([0, 0.7, 0.414], [0, 0.92, 0.355], 0.035, 0.035, s, SILVER);
     m.path(
       [
-        [0, 0.9, 0.36],
-        [0, 0.72, 0.28],
+        [0, 0.81, 0.384],
+        [0, 0.68, 0.29],
         [0, 0.52, 0.17],
       ],
       0.036,
@@ -350,9 +356,9 @@ function body(m, kind, fine) {
     );
     m.path(
       [
-        [0, 0.8, 0.317],
-        [0, 0.72, 0.281],
-        [0, 0.56, 0.193],
+        [0, 0.74, 0.333],
+        [0, 0.68, 0.29],
+        [0, 0.56, 0.2],
       ],
       0.0385,
       s,
@@ -480,7 +486,7 @@ function front(m, kind, fine) {
         [
           [x, WR, WB],
           [x, 0.66, 0.44],
-          [x * 0.35, 0.72, 0.41],
+          [x * 0.35, 0.705, 0.4],
         ],
         0.013,
         s - 1,
@@ -496,8 +502,8 @@ function front(m, kind, fine) {
         m.sheet([P(i, -0.035), P(i, 0.035), P(i + 1, 0.035), P(i + 1, -0.035)], '#18264f');
       }
     m.tube(
-      [0, 0.72, 0.41],
-      [0, kind === 'city' ? 1.04 : 0.97, 0.325],
+      [0, 0.72, kind === 'city' ? 0.409 : 0.394],
+      [0, kind === 'city' ? 1.04 : 0.97, kind === 'city' ? 0.322 : 0.317],
       kind === 'city' ? 0.024 : 0.015,
       0.018,
       s,
@@ -531,7 +537,7 @@ function front(m, kind, fine) {
       for (const x of [-1, 1]) m.tube([x * 0.13, 1.09, 0.31], [x * 0.2, gy, gz + 0.045], 0.014, 0.014, s, SILVER);
     } else {
       m.tube([0.065 - gx, gy, 0.375], [gx - 0.065, gy, 0.375], 0.014, 0.014, s, '#2a2d30');
-      m.tube([0, 0.97, 0.325], [0, 1.03, 0.375], 0.02, 0.02, s, '#2a2d30');
+      m.tube([0, 0.97, 0.317], [0, 1.03, 0.375], 0.02, 0.02, s, '#2a2d30');
       m.box(0, 0.94, 0.4, 0.045, 0.045, 0.04, 'lamp');
     }
   }
@@ -554,7 +560,7 @@ function front(m, kind, fine) {
   }
   return m;
 }
-/* the player's own hands and sleeves */
+/* the player's own hands and cuffs, which go with the grips */
 function hands(m, kind) {
   const [gx, gy, gz] = GRIP[kind];
   for (const x of [-1, 1]) {
@@ -586,17 +592,7 @@ function hands(m, kind) {
       'skin',
     );
     m.tube([x * gx, gy + 0.024, gz - 0.04], w, 0.03, 0.026, 10, 'skin', 1.2);
-    m.tube(w, [x * (gx + 0.012), gy + 0.03, gz - 0.12], 0.036, 0.04, 12, 'cloth', 1.1);
-    m.tube(
-      [x * (gx + 0.012), gy + 0.03, gz - 0.12],
-      [x * (gx + 0.05), gy + 0.09, gz - 0.36],
-      0.038,
-      0.042,
-      12,
-      'cloth',
-      1.05,
-    );
-    m.tube([x * (gx + 0.05), gy + 0.09, gz - 0.36], [x * 0.27, 1.34, gz - 0.7], 0.042, 0.045, 12, 'cloth');
+    m.tube(w, wrist(kind, x), 0.036, 0.04, 12, 'cloth', 1.1);
   }
   return m;
 }
@@ -642,6 +638,7 @@ function legs(m) {
 function standing(m) {
   for (const side of [1, -1]) {
     const z = side * 0.12 - 0.05;
+    m.ball(side * 0.085, 0.99, -0.14, 0.085, 0.06, 0.085, 'trousers', 8); // round, seen from above
     m.tube([side * 0.085, 0.99, -0.14], [side * 0.075, 0.6, -0.06 + side * 0.07], 0.085, 0.062, 8, 'trousers');
     m.ball(side * 0.075, 0.6, -0.06 + side * 0.07, 0.063, 0.063, 0.063, 'trousers', 8);
     m.tube([side * 0.075, 0.6, -0.06 + side * 0.07], [side * 0.05, 0.27, z], 0.062, 0.048, 8, 'trousers');
@@ -714,12 +711,16 @@ export function ridden(kind) {
   const m = front(body(new Mold(), kind, false), kind, false);
   return person(kind === 'scooter' ? standing(m) : legs(m), kind).build();
 }
-/* the player's bicycle in two pieces, in its own colour, and the legs under the camera */
+/* the player's bicycle in two pieces, in its own colour, the parts of a sleeve, and the legs under the camera.
+   The arms are apart because they reach from shoulders that stay put to hands that turn: `limb` is a metre of sleeve
+   along y, to be stretched between two points, and `joint` closes its ends */
 export const mine = (kind, frame) => {
   const own = { frame, skin: '#d9a883', cloth: '#3c4a5c' };
   return {
     body: body(new Mold(own), kind, true).build(),
     front: hands(front(new Mold(own), kind, true), kind).build(),
+    limb: new Mold(own).tube([0, 0, 0], [0, 1, 0], 0.044, 0.04, 12, 'cloth', 1, false).build(),
+    joint: new Mold(own).ball(0, 0, 0, 0.045, 0.045, 0.045, 'cloth', 12).build(),
     legs: (kind === 'scooter' ? standing(new Mold()) : legs(new Mold())).build(),
   };
 };

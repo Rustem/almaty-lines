@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import facts from '../../data/facts/metro-entrances.json';
 import { Batch, canvasTex } from '../city.js';
 import { H, KERB, map } from '../map.js';
+import { NIGHT } from '../light.js';
 import { W, solid } from '../world.js';
 import { bar } from './kit.js';
 import { LINE, OPEN } from './line.js';
@@ -212,8 +213,56 @@ function material() {
       side: THREE.DoubleSide,
     }),
     mlight: new THREE.MeshBasicMaterial({ vertexColors: true }),
+    mwarm: warm(),
   };
   return mats;
+}
+/* light from inside, painted: a soft round spot added over what is there, nothing by day. No real lamps */
+function warm() {
+  const m = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    map: canvasTex(
+      64,
+      64,
+      (g) => {
+        const q = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        for (const [t, c] of [
+          [0, '#fff'],
+          [0.45, '#999'],
+          [0.75, '#333'],
+          [1, '#000'],
+        ])
+          q.addColorStop(t, c);
+        g.fillStyle = q;
+        g.fillRect(0, 0, 64, 64);
+      },
+      false,
+    ),
+  });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uNight = NIGHT; // the same number that lights the windows of the city
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uNight;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a*=uNight;');
+  };
+  return m;
+}
+/* a patch of that light on any flat piece: `at` says where a corner falls in the spot, 0 its middle, 1 its rim */
+function glow(B, pts, n, c, at) {
+  B.quad(
+    'mwarm',
+    ...pts,
+    n,
+    c,
+    pts.flatMap((q) => at(q).map((v) => 0.5 + v / 2)),
+  );
 }
 /* draws the entrances that stand in this chunk */
 export function plantWays(c, g, M) {
@@ -411,6 +460,7 @@ function stair(B, w) {
   for (let i = 0; i <= n; i++) B.box('plain', -hw + ((hw * 2) / n) * i, deep, back + 0.16, 0.09, dh, 0.1, '#5a6063');
   for (const y of [0, 1.0, dh - 0.09]) B.box('plain', 0, deep + y, back + 0.17, hw * 2, 0.09, 0.08, '#5a6063');
   plate(B, 'mnames', 0, deep + dh + 0.14, back + 0.14, Math.min(4.6, hw * 2 - 0.3), 0.575, -1, row(w));
+  spillStair(B, w, gy, foot0);
   if (glass) tilted(B, w, gy);
   else if (d.kind === 'roof') canopy(B, w, gy);
   else {
@@ -432,6 +482,95 @@ function stair(B, w) {
     roundel(B, hw + 0.9, gy(hw, 0) + 3.1, 0.2, 1.1);
     plate(B, 'mnames', hw + 0.9, gy(hw, 0) + 2.5, 0.12, 1.8, 0.225, -1, row(w));
   }
+}
+/* at night the light of the doors comes up the stair: brightest at the bottom, on the treads, the walls and the paving
+   at the mouth, so that from the street the entrance looks open */
+function spillStair(B, w, gy, foot0) {
+  const { hw, back } = w,
+    k = KERB,
+    up = (b) => k - drop(b) + 0.012;
+  const floor = (p) => [p[0] / (hw * 1.5), (p[2] - back) / (back * 1.15)];
+  for (let b = 0.1; b < back + 0.2;) {
+    // one patch for each tread, so that none hangs in the air
+    const t = b - 1,
+      f = FLIGHT * TREAD,
+      step = (t >= 0 && t < f) || (t >= f + 1.3 && t < f * 2 + 1.3 - 0.01),
+      e = Math.min(back + 0.2, step ? b + TREAD : b < 1 ? 1 : t < f + 1.3 ? 1 + f + 1.3 : back + 0.2),
+      y = step ? k - (Math.floor((t - (t > f ? 1.3 : 0)) / TREAD + 0.01) + 1) * STEP + 0.012 : up((b + e) / 2);
+    glow(
+      B,
+      [
+        [-hw, y, b],
+        [hw, y, b],
+        [hw, y, e],
+        [-hw, y, e],
+      ],
+      [0, 1, 0],
+      '#8a6430',
+      floor,
+    );
+    b = e + 1e-4;
+  }
+  for (const s of [-1, 1]) {
+    const x = s * (hw - 0.012),
+      o = s * (hw - 0.042),
+      wall = (p) => [(p[2] - back) / (back * 0.95), (p[1] - (k - DROP + 1)) / 4.6];
+    // the slabs below the granite, and the granite's inner face above them
+    glow(
+      B,
+      [
+        [x, k - DROP, 0.9],
+        [x, k - DROP, back + 0.2],
+        [x, foot0(s, back + 0.2), back + 0.2],
+        [x, foot0(s, 0.9), 0.9],
+      ],
+      [-s, 0, 0],
+      '#b07c3c',
+      wall,
+    );
+    glow(
+      B,
+      [
+        [o, foot0(s, 0.1), 0.1],
+        [o, foot0(s, back + 0.2), back + 0.2],
+        [o, foot0(s, back + 0.2) + 1.45, back + 0.2],
+        [o, foot0(s, 0.1) + 1.45, 0.1],
+      ],
+      [-s, 0, 0],
+      '#80592e',
+      wall,
+    );
+    for (const b of [4.6, 8, 12.6]) {
+      // a halo round each lamp
+      const y = Math.min(k - drop(b) + 2.11, foot0(s, b) - 0.14);
+      glow(
+        B,
+        [
+          [s * (hw - 0.05), y - 0.75, b - 1.1],
+          [s * (hw - 0.05), y - 0.75, b + 1.1],
+          [s * (hw - 0.05), y + 0.75, b + 1.1],
+          [s * (hw - 0.05), y + 0.75, b - 1.1],
+        ],
+        [-s, 0, 0],
+        '#a07840',
+        (p) => [(p[2] - b) / 1.1, (p[1] - y) / 0.75],
+      );
+    }
+  }
+  const z0 = -2.6,
+    x = hw + 0.5;
+  glow(
+    B,
+    [
+      [-x, gy(-x, z0) + 0.02, z0],
+      [x, gy(x, z0) + 0.02, z0],
+      [hw, k + 0.02, 0.98],
+      [-hw, k + 0.02, 0.98],
+    ],
+    [0, 1, 0],
+    '#7a5a30',
+    (p) => [p[0] / x, (p[2] - 1) / 3.6],
+  );
 }
 /* one big tilted plane of green glass on a frame of thin tubes */
 function tilted(B, w, gy) {
@@ -582,6 +721,7 @@ function pavilion(B, w) {
   }
   // glass front in bronze frames, warm light behind
   B.quad('mlight', [-4.5, F, 0.6], [4.5, F, 0.6], [4.5, 4.7, 0.6], [-4.5, 4.7, 0.6], [0, 0, -1], '#5b6468');
+  // the middle doorway: dark glass in thin frames, as on the photo; two sliding leaves and a fixed light above them
   B.quad(
     'mlight',
     [-1.25, F, 0.58],
@@ -589,11 +729,62 @@ function pavilion(B, w) {
     [1.25, F + 2.4, 0.58],
     [-1.25, F + 2.4, 0.58],
     [0, 0, -1],
-    '#d9c79c',
+    '#161c20',
   );
+  for (const x of [-0.62, 0, 0.62]) B.box('plain', x, F, 0.21, 0.035, 2.4, 0.04, FR);
+  B.box('plain', 0, F + 1.85, 0.21, 2.5, 0.035, 0.04, FR);
   B.quad('mglass', [-4.5, F, 0.25], [4.5, F, 0.25], [4.5, 4.7, 0.25], [-4.5, 4.7, 0.25], [0, 0, -1], '#7c929c');
   for (const x of [-4.45, -3, -1.3, 1.3, 3, 4.45]) B.box('plain', x, F, 0.2, 0.13, 4.7 - F, 0.16, FR);
   for (const y of [F, F + 2.4, 4.55]) B.box('plain', 0, y, 0.2, 9, 0.12, 0.16, FR);
+  // at night the hall shines through the doorway and, weaker, the panes beside it, and falls on the steps
+  const pane = (x0, x1, y0, y1, z, c, cx, cy, rx, ry) =>
+    glow(
+      B,
+      [
+        [x0, y0, z],
+        [x1, y0, z],
+        [x1, y1, z],
+        [x0, y1, z],
+      ],
+      [0, 0, -1],
+      c,
+      (p) => [(p[0] - cx) / rx, (p[1] - cy) / ry],
+    );
+  pane(-1.25, 1.25, F, F + 2.4, 0.19, '#d09a50', 0, F + 0.9, 1.9, 2.4);
+  pane(-4.45, -1.35, F, 4.6, 0.19, '#6a4c28', -0.6, F + 1, 4.6, 3.4);
+  pane(1.35, 4.45, F, 4.6, 0.19, '#6a4c28', 0.6, F + 1, 4.6, 3.4);
+  const fall = (p) => [p[0] / 4.3, (p[2] - 0.2) / 4.6];
+  for (let i = 0; i < 7; i++) {
+    const y = k + (i + 1) * 0.15 + 0.008,
+      z0 = -3.7 + i * 0.3,
+      z1 = i < 6 ? z0 + 0.3 : 0.2;
+    glow(
+      B,
+      [
+        [-4.3, y, z0],
+        [4.3, y, z0],
+        [4.3, y, z1],
+        [-4.3, y, z1],
+      ],
+      [0, 1, 0],
+      '#a87a3e',
+      fall,
+    );
+  }
+  // the underside of the stone band
+  glow(
+    B,
+    [
+      [-3.6, 4.64, -0.9],
+      [3.6, 4.64, -0.9],
+      [3.6, 4.64, 0.45],
+      [-3.6, 4.64, 0.45],
+    ],
+    [0, -1, 0],
+    '#90663a',
+    (p) => [p[0] / 3.6, (p[2] - 0.2) / 1.6],
+  );
+
   // the stone band bulges out over the doors
   const N = 14,
     P = (i, y, o = 0) => {
@@ -651,6 +842,7 @@ function pavilion(B, w) {
   // entrance 1, the plain door at the corner of the block
   B.box('plain', 8.9, 0, 0.25, 1.9, 2.7, 0.3, FR);
   B.box('mlight', 8.9, 0.15, 0.1, 1.5, 2.3, 0.06, '#8c8468');
+  pane(8.15, 9.65, 0.15, 2.45, 0.06, '#8a6436', 8.9, 1, 1.3, 2);
   plate(B, 'mnames', 8.7, 3.0, 0.24, 2.9, 0.36, -1, row(w));
 }
 export const nearWay = (x, z, r) => {

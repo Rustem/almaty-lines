@@ -12,7 +12,7 @@ import { grade, point, shift } from './streets.js';
 import { VMat, cars, fleet, signalGreen } from './transport.js';
 import { CLOTH, SKIN } from './vehicles.js';
 import { peds } from './people/index.js';
-import { bay, dock, hoop, material, mine, parked, ridden, terminal } from './bikeforms.js';
+import { STEER, bay, dock, hoop, material, mine, parked, ridden, terminal, wrist } from './bikeforms.js';
 
 const DOCKS = YEAR >= 2016, // the city's bicycle share opened that September
   SCOOTERS = YEAR >= 2019,
@@ -48,6 +48,11 @@ const _m = new THREE.Matrix4(),
   _e = new THREE.Euler(0, 0, 0, 'YXZ'),
   _up = new THREE.Vector3(0, 1, 0),
   _c = new THREE.Color(),
+  _axis = new THREE.Vector3(),
+  _w = new THREE.Vector3(),
+  _el = new THREE.Vector3(),
+  _sh = new THREE.Vector3(),
+  _d = new THREE.Vector3(),
   _l = {};
 const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const key = (x, z) => Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
@@ -310,6 +315,12 @@ function model(kind, c) {
     o = { g: new THREE.Group(), front: new THREE.Mesh(f.front, mat) };
     o.g.rotation.order = 'YXZ';
     o.g.add(new THREE.Mesh(f.body, mat), o.front);
+    // both sleeves in two draws: four lengths, and six round ends for wrists, elbows and shoulders
+    o.arms = [1, -1].map((x) => ({ x, wrist: wrist(kind, x) }));
+    o.limbs = new THREE.InstancedMesh(f.limb, mat, 4);
+    o.joints = new THREE.InstancedMesh(f.joint, mat, 6);
+    o.limbs.frustumCulled = o.joints.frustumCulled = false;
+    o.g.add(o.limbs, o.joints);
     for (const m of o.g.children) m.receiveShadow = m.castShadow = true;
     if (!myLegs[kind]) {
       const l = (myLegs[kind] = many(f.legs, 1, true, RIDER));
@@ -419,6 +430,37 @@ export function ring(G) {
   G.bike.ring = G.time;
   G.sound('ring', G.p);
 }
+/* a metre of sleeve laid from one point to another, and a round end */
+function span(m, i, a, b) {
+  _d.subVectors(b, a);
+  const l = _d.length();
+  _r.setFromUnitVectors(_up, _d.divideScalar(l));
+  m.setMatrixAt(i, _m.compose(a, _r, _d.set(1, l, 1)));
+}
+const knob = (m, i, p) => m.setMatrixAt(i, _m.makeTranslation(p.x, p.y, p.z));
+/* fork, wheel and bars turn about the head tube; the arms follow the grips from shoulders that stay behind the eyes */
+function turnBars(m, kind, angle) {
+  const [y, z, s] = STEER[kind],
+    q = m.front.quaternion.setFromAxisAngle(_axis.set(0, 1, s).normalize(), angle),
+    ez = KIND[kind].eye[1];
+  m.front.position.set(0, y, z).applyQuaternion(q).negate();
+  m.front.position.y += y;
+  m.front.position.z += z;
+  m.arms.forEach((a, i) => {
+    _w.fromArray(a.wrist).applyQuaternion(q).add(m.front.position);
+    // the shoulder gives a little with a reaching arm, never so far that its end comes into the picture
+    _sh.set(a.x * 0.27, 1.32, Math.min(ez - 0.08, ez - 0.22 + (_w.z - a.wrist[2]) * 0.5));
+    _el.lerpVectors(_w, _sh, 0.45);
+    _el.x += a.x * 0.035;
+    _el.y -= 0.04;
+    span(m.limbs, i * 2, _w, _el);
+    span(m.limbs, i * 2 + 1, _el, _sh);
+    knob(m.joints, i * 3, _w);
+    knob(m.joints, i * 3 + 1, _el);
+    knob(m.joints, i * 3 + 2, _sh);
+  });
+  m.limbs.instanceMatrix.needsUpdate = m.joints.instanceMatrix.needsUpdate = true;
+}
 /* where the floor is too high for a wheel, or there is water, or the map ends */
 const barred = (x, z, h) => (on('water', x, z) && !on('road', x, z)) || groundAt(x, z, h) - h > 0.32;
 
@@ -520,8 +562,7 @@ export function ride(dt, G, cam, free) {
   g.visible = true;
   g.position.set(p.x, y, p.z);
   g.rotation.set(-b.pitchB, b.head, b.lean);
-  b.m.front.rotation.y = clamp(-(rate * 1.05) / Math.max(s, 1.6), -0.6, 0.6) - b.steer * 0.05;
-  b.m.front.position.z = 0;
+  turnBars(b.m, b.kind, clamp(-(rate * 1.05) / Math.max(s, 1.6), -0.6, 0.6) - b.steer * 0.05);
   const legs = myLegs[b.kind],
     a = legs.geometry.attributes.iCloth;
   g.updateMatrix();
