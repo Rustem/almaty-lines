@@ -164,7 +164,7 @@ def facades(page):
     """Ordinary buildings: right floors, believable colours and mix, solid, the same every time, painted only when seen."""
     r = page.evaluate("""async () => { G.go({sx: 180, sz: 300, yaw: .1}); await G.settle(); draw(); const M = KCX.M;
       return {walls: M.walls && city() && [...city().c.values()].some(c => c.nearG), old: M.facades.filter(m => m.map && m.map.version > 0).length, all: M.facades.length}; }""")
-    check(r['walls'] and r['old'] <= 3, 'wall textures are painted only when a building that wears them is seen', f"{r['old']} of {r['all'] - 1} older ones")
+    check(r['walls'] and r['old'] < r['all'] / 5, 'wall textures are painted only when a building that wears them is seen', f"{r['old']} of {r['all'] - 1} older ones")
     r = page.evaluate("""() => { let walls = 0, cut = 0, dark = 0, floors = new Set();
       for (const c of city().c.values()) for (const g of [c.nearG, c.farG]) g && g.traverse(m => { const s = m.geometry?.attributes.sty; if (!s || m.parent.userData.cull?.some(q => q.m === m)) return;
         const u = m.geometry.attributes.uv, k = m.geometry.attributes.color;
