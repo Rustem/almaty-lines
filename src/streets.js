@@ -354,7 +354,7 @@ function furnish(solid) {
         const side = e.one && e.w > 9 ? 1 : i % 2 ? 1 : -1;
         if (side > 0 && e.one && i % 2) continue;
         const q = at(s, side * (e.w / 2 + 0.8));
-        add('lamps', q[0], q[1], q[2] + (side > 0 ? Math.PI / 2 : -Math.PI / 2));
+        add('lamps', q[0], q[1], q[2] + (side > 0 ? Math.PI / 2 : -Math.PI / 2), e.s ?? 'e' + e.i, e.w);
       }
     if ((e.k === 6 || e.k === 5) && e.w > 6.4)
       for (let s = A.w / 2 + 10; s < e.len - B.w / 2 - 10; s += 6.4)

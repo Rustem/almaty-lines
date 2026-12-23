@@ -113,8 +113,9 @@ def light(page):
     r = page.evaluate("[[6, 9], [12, 9], [3, 18], [8, 18]].map(q => { const s = sunAt(...q); return [s.el * 57.296, 180 - s.az * 57.296]; })")
     want = [(49, 105), (13, 141), (0, 270), (9, 281)]
     check(all(abs(a[0] - b[0]) < 3 and abs(a[1] - b[1]) < 3 for a, b in zip(r, want)), 'the sun is where the almanac has it', [[round(v) for v in a] for a in r])
-    r = page.evaluate("""() => { const at = (k) => { G.setTod(k, true); G.render(); return [lamps().visible, LAND.sunD.value.y]; }; return [at(1), at(3)]; }""")
+    r = page.evaluate("""() => { const at = (k) => { G.setTod(k, true); G.render(); return [lamps().visible, LAND.sunD.value.y, KCX.M.facades[0].emissiveIntensity]; }; return [at(1), at(3), at(2)]; }""")
     check(not r[0][0] and r[1][0], 'street lamps are lit at night only')
+    check(r[2][1] > .1 and not r[2][0] and r[2][2] == 0, 'lamps and windows are dark at golden hour, with the sun still up', r[2])
     r = page.evaluate("""() => { G.setTod(1, true); const s = () => [G.rain, G.winter, drops().rain.visible, drops().snow.visible], o = [];
       tap('rain'); adv(80); o.push(s()); tap('snow'); adv(80); o.push(s()); tap('snow'); adv(120); o.push(s()); return o; }""")
     check(r == [[True, False, True, False], [False, True, False, True], [False, False, False, False]], 'rain, then snow, then dry again', r)

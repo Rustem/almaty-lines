@@ -6,9 +6,12 @@ import { H, KERB, map, nearestRoad, net, streetName } from './map.js';
 import { City, hash } from './chunks.js';
 import { W, groundAt, hold as keepIn, on, pushOut, solid } from './world.js';
 import { furnish } from './streets.js';
-import { AIR, LAND, buildRange, hazy } from './range.js';
+import { AIR, LAND, buildRange, hazy, hill, season } from './range.js';
+import { buildOutskirts } from './outskirts.js';
 import {
   LAMPS,
+  LEAFLESS,
+  MONTH,
   NIGHT,
   WINTER,
   farCity,
@@ -156,6 +159,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
   const skyU = {
     top: { value: new THREE.Color() },
     hor: { value: new THREE.Color() },
+    low: { value: new THREE.Color() }, // the haze over the land, darker than the sky when seen from above at night
     sunC: { value: new THREE.Color() },
     sunD: { value: new THREE.Vector3() },
     night: { value: 0 },
@@ -204,13 +208,13 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       uniforms: skyU,
       vertexShader:
         'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 d;uniform vec3 top,hor,sunC,sunD;uniform float night,t,cl;uniform sampler2D n;
+      fragmentShader: `varying vec3 d;uniform vec3 top,hor,low,sunC,sunD;uniform float night,t,cl;uniform sampler2D n;
   void main(){vec3 v=normalize(d);float h=max(v.y,0.);vec3 c=mix(hor,top,pow(smoothstep(0.,.62,h),.6));float s=max(dot(v,sunD),0.);
   c+=sunC*(pow(s,700.)*3.+pow(s,24.)*.22+pow(s,4.)*.1)*(1.-night*.75)*(1.-cl*.9);
   vec2 q=v.xz/(v.y+.16)*.16;float f=texture2D(n,q+t*.0012).r*.65+texture2D(n,q*2.7-t*.0016).r*.35;f=smoothstep(.5-cl*.5,.78-cl*.3,f)*smoothstep(.02,.22,v.y);
   c=mix(c,mix(hor*1.02+sunC*.16,vec3(.05,.06,.1),night),f*(.75+cl*.2));
   vec2 g=floor(v.xz/(v.y+.3)*260.);float r=fract(sin(dot(g,vec2(12.98,78.23)))*43758.5);c+=step(.9965,r)*night*(1.-f)*smoothstep(.05,.3,v.y)*.8;
-  gl_FragColor=vec4(c,1.);
+  c=mix(c*low/max(hor,vec3(.001)),c,smoothstep(-.02,.11,v.y));gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   }`,
@@ -284,7 +288,46 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     );
   }
   const spray = [sprayTex(false), sprayTex(true)];
+  /* a bare bough: grows from the middle of the lower edge and forks into thin twigs */
+  const boughs = (() => {
+    const w = TMAP,
+      cv = document.createElement('canvas');
+    cv.width = cv.height = w;
+    const g = cv.getContext('2d');
+    g.scale(w / 256, w / 256);
+    g.lineCap = 'round';
+    const grow = (x, y, a, l, d) => {
+      const X = x + Math.cos(a) * l,
+        Y = y + Math.sin(a) * l;
+      g.strokeStyle = ['#7c7067', '#75695f', '#6c6056', '#61554b', '#584d44'][d];
+      g.lineWidth = [1.5, 1.7, 2.3, 3.4, 5][d];
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo((x + X) / 2 + (rt() - 0.5) * l * 0.25, (y + Y) / 2, X, Y);
+      g.stroke();
+      if (!d) return;
+      grow(X, Y, a + (rt() - 0.5) * 0.35, l * 0.8, d - 1);
+      for (const s of [-1, 1]) grow(X, Y, a + s * (0.4 + rt() * 0.4), l * (0.62 + rt() * 0.2), d - 1);
+      if (d < 4)
+        grow(x + (X - x) * 0.5, y + (Y - y) * 0.5, a + (rt() < 0.5 ? -1 : 1) * (0.5 + rt() * 0.4), l * 0.6, d - 1);
+    };
+    grow(128, 254, -1.57, 66, 4);
+    // the clear part must have the colour of the twigs too, or the smaller copies get black edges
+    const im = g.getImageData(0, 0, w, w),
+      d = im.data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 40) [d[i], d[i + 1], d[i + 2]] = [121, 109, 100];
+    const t = new THREE.DataTexture(new Uint8Array(d.buffer), w, w);
+    t.flipY = true;
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  })();
   const leaf = (c, map, sway) => {
+    const spruce = map === spray[1];
     const m = new THREE.MeshLambertMaterial({
       map,
       color: c,
@@ -301,14 +344,15 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
           '#include <begin_vertex>',
           `#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph=instanceMatrix[3].x*.21+instanceMatrix[3].z*.17;transformed.xz+=vec2(sin(uT*1.1+ph+position.y*.35),cos(uT*.9+ph*1.3+position.x))*${sway}*(position.y-1.);transformed.y+=sin(uT*2.7+ph+position.x*3.)*${sway}*.9;\n#endif`,
         );
-      // broad leaves fall in winter: only twigs stay
-      if (map !== spray[1])
-        s.fragmentShader = s.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform float uSnow;')
-          .replace(
-            '#include <map_fragment>',
-            '#include <map_fragment>\nif(uSnow>.02&&fract(sin(dot(floor(vMapUv*30.),vec2(12.98,78.23)))*43758.5)<uSnow*.62)discard;',
-          );
+      // snow on the upper side of the spruce branches, frost on bare twigs
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uSnow;')
+        .replace(
+          '#include <color_fragment>',
+          spruce
+            ? '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.9),uSnow*(gl_FrontFacing?.7+.25*smoothstep(.15,.4,sampledDiffuseColor.r):.6*smoothstep(.38,.55,sampledDiffuseColor.r)));'
+            : '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.75,.8),uSnow*.1);',
+        );
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <normal_fragment_begin>',
@@ -319,8 +363,9 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
           '#if NUM_DIR_LIGHTS>0\noutgoingLight+=diffuseColor.rgb*vec3(1.05,1.1,.55)*directionalLights[0].color*pow(max(dot(normalize(vViewPosition),-directionalLights[0].direction),0.),3.)*.13;\n#endif\n#include <opaque_fragment>',
         );
     };
-    m.customProgramCacheKey = () => 'leaf' + sway + (map === spray[1]);
+    m.customProgramCacheKey = () => 'leaf' + sway + spruce;
     m.userData.c = new THREE.Color(c);
+    m.userData.leaves = map;
     return m;
   };
   const leafM = [
@@ -328,6 +373,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       leaf('#8fa95a', spray[0], '.014'),
       leaf('#58806a', spray[1], '.004'),
     ],
+    groveM = hazy(leaf('#7d9a4c', spray[0], '.0'), true), // trees past the edge of the map
     barkM = L({ vertexColors: true });
   function crown(kind, n) {
     const g = { p: [], n: [], u: [], c: [], i: [] },
@@ -401,6 +447,78 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     G2.setAttribute('color', new THREE.Float32BufferAttribute(g.c, 3));
     G2.setIndex(g.i);
     return G2;
+  }
+  /* the same tree without leaves: boughs that start at the trunk and reach outward, few enough to see through */
+  function bare(kind, n) {
+    const p = [],
+      nn = [],
+      u = [],
+      c = [],
+      ix = [],
+      d = new THREE.Vector3(),
+      a = new THREE.Vector3(),
+      r = new THREE.Vector3(),
+      wide = n < 8 ? 1.35 : 1;
+    for (let k = 0; k < n; k++) {
+      const v = (k + 0.5) / n,
+        t = k * 2.39996,
+        e = kind ? 1.18 + 0.2 * v : 0.5 + 0.95 * v + (rt() - 0.5) * 0.3,
+        y = kind ? 2 + v * 8.4 : 2.6 + v * 1.9,
+        l = kind ? 3.6 - v * 0.6 : 4.1 + rt() * 0.7 - Math.abs(v - 0.5),
+        w = ((kind ? 1.5 : 3.3) * wide) / 2,
+        o = p.length / 3;
+      d.set(Math.cos(t) * Math.cos(e), Math.sin(e), Math.sin(t) * Math.cos(e));
+      r.set(rt() - 0.5, rt() - 0.5, rt() - 0.5);
+      a.crossVectors(d, r).normalize();
+      for (const [i, j] of [
+        [-1, 0],
+        [1, 0],
+        [1, 1],
+        [-1, 1],
+      ]) {
+        const X = a.x * w * i + d.x * l * j,
+          Z = a.z * w * i + d.z * l * j;
+        p.push(X, y + a.y * w * i + d.y * l * j, Z);
+        r.set(X, 1.5, Z).normalize();
+        nn.push(r.x * 0.7, r.y * 0.7 + 0.3, r.z * 0.7);
+        u.push((i + 1) / 2, j);
+        c.push(1, 1, 1);
+      }
+      ix.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    g.setIndex(ix);
+    return g;
+  }
+  /* A crown with and without leaves. Broad-leaved crowns change geometry and material together, see undress(). */
+  let isBare = false;
+  const crowns = (kind, n) => {
+    const g = crown(kind, n);
+    if (kind < 2) {
+      g.userData.pair = [g, bare(kind, Math.round(n * (n < 20 ? 0.75 : 0.5)))];
+      g.userData.pair[1].userData.pair = g.userData.pair;
+    }
+    return g;
+  };
+  const dressed = (g) => (g.userData.pair && isBare ? g.userData.pair[1] : g);
+  /* leaves off or on. Bare twigs are blended, not cut out: far away they melt into a thin even haze and do not flicker */
+  function undress(now) {
+    if (now === isBare) return;
+    isBare = now;
+    const l = [leafM[0], leafM[1], groveM, KC.hillLeaf?.[0]].filter(Boolean);
+    for (const m of l) {
+      m.map = now ? boughs : m.userData.leaves;
+      m.alphaTest = now ? 0.04 : 0.33;
+      m.transparent = now;
+      m.depthWrite = !now;
+      m.forceSinglePass = true; // both sides in one draw
+      m.needsUpdate = true;
+    }
+    world.traverse((o) => o.isInstancedMesh && o.geometry.userData.pair && (o.geometry = dressed(o.geometry)));
   }
   /* trunk with a flared foot and boughs reaching into the crown */
   function trunk(kind) {
@@ -486,7 +604,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       sx /= a.length;
       sz /= a.length;
       for (const [g, m, n, f, sh] of parts) {
-        const I = new THREE.InstancedMesh(g, m, a.length);
+        const I = new THREE.InstancedMesh(dressed(g), m, a.length);
         a.forEach((t, i) => {
           const s = t.length > 3 ? t[2] : 1,
             r = t.length > 3 ? t[3] : t[2];
@@ -575,6 +693,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     },
   ];
   const cur = {};
+  let moon = 1; // strength of the sun or moon before aloft() dims it
   const colr = (h) => new THREE.Color(h);
   for (const t of TOD) for (const k of ['top', 'hor', 'sun', 'hs', 'hg']) t[k] = colr(t[k]);
   function setTod(k, snap) {
@@ -590,8 +709,8 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
   const GREY = colr('#9aa9b8'),
     PALE = colr('#d3dae0'),
     STREET = colr('#ffd9a8'),
-    TWIG = colr('#a39c98'),
-    NEEDLE = colr('#a9bdb8'),
+    // leaves by season (estimated): fresh in spring, dusty in late summer, yellow in October
+    LEAF = new THREE.Color(...(MONTH === 10 ? [1.7, 0.95, 0.5] : MONTH > 7 ? [0.85, 0.74, 0.72] : [1, 1, 1])),
     OVER = [colr('#8d979f'), colr('#b4bcc1')];
   function applyLight() {
     const c = cur,
@@ -610,26 +729,20 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     skyU.night.value = c.night > 0.3 ? (c.night - 0.3) / 0.7 : 0;
     skyU.sunD.value.set(Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce); // az 0 is south, east positive
     sun.color.copy(c.sun);
-    sun.intensity = c.si * (1 - w * 0.25) * (1 - r * 0.8);
+    moon = c.si * (1 - w * 0.25) * (1 - r * 0.8);
     hemi.color.copy(c.hs);
     hemi.groundColor.copy(c.hg);
-    hemi.intensity = c.hi;
-    scene.fog.color.copy(hor);
     renderer.toneMappingExposure = c.ex;
     // the air: smog in winter, a grey curtain in rain
-    AIR.aHor.value.copy(hor);
     AIR.aBlue.value.copy(hor).lerp(top, 0.52);
     AIR.aAir.value.x = c.hz * 5.5e-4 * lerp(1, 2.6, w) * lerp(1, 5, r);
     AIR.aAir.value.y = lerp(320, 190, w);
-    LAND.sunC.value.copy(sun.color).multiplyScalar(sun.intensity);
-    LAND.up.value.copy(c.hs).multiplyScalar(c.hi);
-    LAND.down.value.copy(c.hg).multiplyScalar(c.hi);
     LAND.snow.value = w;
     LAND.snowline.value = lerp(snowline, Math.min(snowline, 900), w);
-    const n = clamp((c.night - 0.1) / 0.6, 0, 1);
+    const n = clamp((c.night - 0.3) / 0.6, 0, 1); // dark at golden hour (0.25): the sun is still up
     NIGHT.value = n;
     U.uWet.value = r * (1 - w);
-    U.uGlow.value.copy(STREET).multiplyScalar(n * 0.42);
+    aloft();
     for (const m of M.facades) m.emissiveIntensity = n * 1.25;
     M.lamp.color.set(n > 0.3 ? 0xfff0d0 : 0xcfd2cc);
     VMat.beam.opacity = n * 0.5;
@@ -655,6 +768,21 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     for (const m of M.facades) m.reflectivity = lerp(0.68, 0.18, n);
     envDirty = true;
   }
+  /* From high up a city at night is black with lights in it; down in the street the eye gets used to the dark. */
+  function aloft() {
+    const park = G.p.top && !G.gon && G.p.y < KT.TOP + 5, // standing between the lamps of the park
+      n = NIGHT.value * (G.high || 0),
+      k = cur.hi * (1 - n * (park ? 0.6 : 0.78));
+    hemi.intensity = k;
+    LAND.up.value.copy(cur.hs).multiplyScalar(k);
+    LAND.down.value.copy(cur.hg).multiplyScalar(k);
+    sun.intensity = moon * (1 - n * 0.6);
+    LAND.sunC.value.copy(sun.color).multiplyScalar(sun.intensity);
+    scene.fog.color.copy(skyU.hor.value).multiplyScalar(1 - n * 0.72);
+    AIR.aHor.value.copy(scene.fog.color);
+    skyU.low.value.copy(scene.fog.color);
+    U.uGlow.value.copy(STREET).multiplyScalar(NIGHT.value * (park ? 0.35 : 0.42 * (1 - n * 0.6)));
+  }
   const poolM = new THREE.MeshBasicMaterial({
     transparent: true,
     opacity: 0,
@@ -679,12 +807,10 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
   });
   function snowMix(w) {
     U.uSnow.value = w;
-    // broad-leaved trees go bare and frosted: leaf() drops most leaves, the rest take twig colours; spruces carry snow
-    const frost = (m, spruce) => {
-      m.color.copy(m.userData.c).lerp(spruce ? NEEDLE : TWIG, w * (spruce ? 0.6 : 0.92));
-    };
-    leafM.forEach((m, i) => frost(m, i === 2));
-    if (KC.hillLeaf) for (const i of [0, 2]) frost(KC.hillLeaf[i], i === 2);
+    // broad-leaved trees stand bare from November to March, and whenever snow lies; spruces carry it, see leaf()
+    undress(LEAFLESS || w > 0.5);
+    for (const m of [leafM[0], leafM[1], groveM, KC.hillLeaf?.[0]])
+      if (m) isBare ? m.color.setScalar(0.72) : m.color.copy(m.userData.c).multiply(LEAF);
   }
 
   /* ---------- sound, all synthesised ---------- */
@@ -2108,7 +2234,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
           x = (i + h) * C,
           z = (j + hash2(j, i)) * C,
           d = Math.hypot(x - px, z - pz);
-        if (d > R || hash2(x, z) > thin || !on('grass', x, z)) continue;
+        if (d > R || hash2(x, z) > thin || !on('grass', x, z) || hill(x, z, H(x, z)) > 0.4) continue;
         const s = (0.55 + h * 0.75) * clamp((R - d) / 4, 0.05, 1);
         blades.setMatrixAt(
           n++,
@@ -2266,6 +2392,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       v.nr = n;
     }
     for (const s of stops) s.sign.visible = Math.hypot(s.x - x, s.z - z) < 160;
+    outskirts?.(x, z, lerp(FAR * 1.6, touch ? 1000 : 1300, hi), lerp(FAR * 0.75, touch ? 800 : 1200, hi));
     if (!city) return;
     city.update(x, z, 1, Math.min(V, touch ? 1500 : 2300));
     for (const c of city.c.values())
@@ -2342,6 +2469,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       const w = G.wint || 0;
       scene.fog.near = AIR.aAir.value.z = lerp(lerp(130, 50, w), 200, h);
       scene.fog.far = AIR.aAir.value.w = lerp(lerp(FAR, FAR * 0.8, w), lerp(7000, 4200, w), h);
+      if (NIGHT.value) aloft();
       LAND.street.value = 1 - h;
       LAND.reach.value = lerp(FAR, touch ? 1500 : 2300, h);
       LAMPS.reach.value = lerp(FAR * 1.1, 15000, h * h);
@@ -2424,7 +2552,21 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
   }
   G.start = start;
 
-  const KC = { world, M, hazy, leaf, crown, trunk, scatter, spray, barkM, touch, FAR, leafM, env: cubeRT.texture };
+  const KC = {
+    world,
+    M,
+    hazy,
+    leaf,
+    crown: crowns,
+    trunk,
+    scatter,
+    spray,
+    barkM,
+    touch,
+    FAR,
+    leafM,
+    env: cubeRT.texture,
+  };
   /* ---------- the streamed city: trees, lamps, parked cars and signals for one chunk ---------- */
   let city,
     props = new Map();
@@ -2435,12 +2577,24 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
         w = dx * KT.d[0] + dz * KT.d[1];
       return w > -14 && w < KT.L + 14 && Math.abs(dx * KT.r[0] + dz * KT.r[1]) < (w < 14 || w > KT.L - 14 ? 10 : 0);
     };
+  let outskirts;
+  const grove = (list) => {
+    const m = new THREE.InstancedMesh(dressed(kit.bush), groveM, list.length);
+    list.forEach((t, i) => {
+      const v = 0.62 + t[5] * 0.25;
+      m.setColorAt(i, CC.setRGB(v, v, v * 0.9));
+      m.setMatrixAt(i, X4.compose(P3.set(t[0], t[4], t[1]), QQ.setFromAxisAngle(UP, t[3]), S3.setScalar(t[2])));
+    });
+    m.computeBoundingSphere();
+    m.matrixAutoUpdate = false;
+    return m;
+  };
   function plant(c, g, near) {
     placeLandmarks(c, g, M, near);
     const cull = (g.userData.cull = []),
       put = (list, geo, mat, n, f, shadow, y = KERB) => {
         if (!list.length) return;
-        const m = new THREE.InstancedMesh(geo, mat, list.length);
+        const m = new THREE.InstancedMesh(dressed(geo), mat, list.length);
         let sx = 0,
           sz = 0;
         list.forEach((t, i) => {
@@ -2475,6 +2629,25 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
         tint = CC.setRGB(v * (1 + (b - 0.5) * 0.16), v, v * 0.92).getHex();
       (cells[k + '|' + q] ||= []).push([X, Z, 0.75 + a * 0.45, b * 6.28, KERB, tint]);
     });
+    // the map has only a few single trees on Kok-Tobe, the photographs show it wooded: ESTIMATED, one to about 900 square metres
+    const lawn = c.d.ground.grass || [];
+    for (let i = 0; i < lawn.length; i += 6) {
+      const [ax, az, bx, bz, ex, ez] = lawn.slice(i, i + 6),
+        n = Math.abs((bx - ax) * (ez - az) - (bz - az) * (ex - ax)) / 200 / 900,
+        s = c.k + 'w' + i;
+      for (let q = 0; q < n; q++) {
+        if (n - q < hash(s + q)) continue;
+        let u = hash(q + s + 'u'),
+          v = hash(q + 'v' + s);
+        if (u + v > 1) [u, v] = [1 - u, 1 - v];
+        const X = c.x + (ax + (bx - ax) * u + (ex - ax) * v) / 10,
+          Z = c.z + (az + (bz - az) * u + (ez - az) * v) / 10;
+        if (hill(X, Z, H(X, Z)) < 0.4 + u * 0.4 || city.clear(X, Z)) continue;
+        const f = near ? (X - c.x > 128) + 2 * (Z - c.z > 128) : 0,
+          w = 0.62 + v * 0.22;
+        (cells[(hash('k' + s + q) < 0.12 ? 2 : 0) + '|' + f] ||= []).push([X, Z, 0.7 + v * 0.45, u * 6.28, KERB, CC.setRGB(w, w, w * 0.9).getHex()]); // prettier-ignore
+      }
+    }
     const nl = touch ? 45 : 70;
     for (const k in cells) {
       const n = +k[0],
@@ -2494,11 +2667,18 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     }
     const P = near && props.get(c.k);
     if (!P) return;
-    put(P.lamps, kit.lamp[0], barkM, -999, 200);
-    put(P.lamps, kit.lamp[1], nightMat, -999, 260);
-    const lit = CC.setRGB(...lampColor(c.k), THREE.LinearSRGBColorSpace).getHex();
+    const at = P.lamps.map((l) => l.slice(0, 3));
+    put(at, kit.lamp[0], barkM, -999, 200);
+    put(at, kit.lamp[1], nightMat, -999, 260);
     put(
-      P.lamps.map((l) => [l[0], l[1], 1, l[2], undefined, lit]),
+      P.lamps.map((l) => [
+        l[0],
+        l[1],
+        1,
+        l[2],
+        undefined,
+        CC.setRGB(...lampColor(l[3]), THREE.LinearSRGBColorSpace).getHex(),
+      ]),
       kit.lamp[2],
       poolM,
       -999,
@@ -2536,6 +2716,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
   }
   G.settle = settle;
   /* ---------- boot, in steps so the bar moves ---------- */
+  season(MONTH);
   const sigM = [0, 1, 2, 3].map(() => new THREE.MeshBasicMaterial());
   const jobs = [
     () => {
@@ -2561,10 +2742,12 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       buildLineside(world, M);
     },
     () => {
-      kit.high = [0, 1, 2].map((k) => crown(k, [touch ? 34 : 46, touch ? 30 : 40, touch ? 36 : 45][k]));
-      kit.low = [0, 1, 2].map((k) => crown(k, 14));
-      kit.far = [0, 1, 2].map((k) => crown(k, 7));
+      kit.high = [0, 1, 2].map((k) => crowns(k, [touch ? 34 : 46, touch ? 30 : 40, touch ? 36 : 45][k]));
+      kit.low = [0, 1, 2].map((k) => crowns(k, 14));
+      kit.far = [0, 1, 2].map((k) => crowns(k, 7));
+      kit.bush = crowns(0, 4);
       kit.trunk = [0, 1, 2].map(trunk);
+      outskirts = buildOutskirts(range.geometry, hazy(farCity(L({ vertexColors: true }), U.uSnow), true), world, grove);
       const lg = geoOf((B) => {
         B.cyl('a', 0, 0, 0, 0.09, 6.6, '#5f6b69', 6, 0.05);
         B.box('a', 0, 6.5, 0.7, 0.06, 0.06, 1.5, '#5f6b69');

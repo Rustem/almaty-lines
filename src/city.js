@@ -1,6 +1,7 @@
 /* Almaty Lines - the city: streets, blocks, landmarks, river, trees.
    Units are metres. x grows east, z grows SOUTH (towards the mountains, "up" in Almaty).
    The real street order is kept; distances are roughly halved. */
+import { HILL, HILL_GLSL } from './range.js';
 import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
 
@@ -981,6 +982,21 @@ function dress(m, kind, snow = 0) {
         'specularStrength*=.3+.7*pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.2);\n#include <envmap_fragment>',
       );
   };
+  if (kind === 'grass') {
+    // lawns of the map turn into the dry grass and woods of the hill
+    const f = m.onBeforeCompile;
+    m.onBeforeCompile = (s, r) => {
+      f(s, r);
+      Object.assign(s.uniforms, HILL);
+      s.vertexShader = s.vertexShader
+        .replace('attribute float gy;', 'attribute float gy;varying float vG;')
+        .replace('vW.y-=gy;', 'vG=gy;vW.y-=gy;');
+      s.fragmentShader = s.fragmentShader
+        .replace('varying vec3 vW;', 'varying vec3 vW;varying float vG;')
+        .replace('uniform sampler2D uN;', 'uniform sampler2D uN;\n' + HILL_GLSL)
+        .replace(DRESS.grass, DRESS.grass + 'c=mix(c,hillTone(vW.xz,1.)*(.55+3.2*c.g),hillAt(vec3(vW.x,vG,vW.z)));');
+    };
+  }
   m.customProgramCacheKey = () => kind + snow + !!m.specularMap;
   return m;
 }

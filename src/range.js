@@ -25,6 +25,64 @@ export async function loadRange() {
 }
 
 /* ---------- the air: thickest near the ground, so the crest can float above a pale band ---------- */
+/* ---------- the seasons in the hills, and where the hills begin ---------- */
+/* woods and dry grass by month, January first, linear colours. ESTIMATED: brown in March and dark dull green in late
+   summer are from the photographs in reference/light-weather/, the rest lies between them. */
+const BARE = [0.085, 0.068, 0.052],
+  STRAW = [0.17, 0.135, 0.085],
+  HILLS = [
+    [BARE, STRAW],
+    [BARE, STRAW],
+    [BARE, STRAW],
+    [
+      [0.06, 0.075, 0.032],
+      [0.12, 0.13, 0.05],
+    ],
+    [
+      [0.045, 0.075, 0.026],
+      [0.09, 0.135, 0.042],
+    ],
+    [
+      [0.04, 0.068, 0.025],
+      [0.1, 0.135, 0.045],
+    ],
+    [
+      [0.04, 0.064, 0.025],
+      [0.14, 0.14, 0.055],
+    ],
+    [
+      [0.042, 0.06, 0.025],
+      [0.17, 0.15, 0.065],
+    ],
+    [
+      [0.048, 0.06, 0.026],
+      [0.185, 0.155, 0.07],
+    ],
+    [
+      [0.1, 0.072, 0.03],
+      [0.185, 0.15, 0.075],
+    ],
+    [[0.09, 0.07, 0.048], STRAW],
+    [BARE, STRAW],
+  ];
+export const HILL = { uWood: { value: new THREE.Vector3() }, uDry: { value: new THREE.Vector3() } };
+export const season = (month) => {
+  HILL.uWood.value.fromArray(HILLS[month - 1][0]);
+  HILL.uDry.value.fromArray(HILLS[month - 1][1]);
+};
+/* 0 on the even slope the city lies on, 1 on Kok-Tobe and the foothills. The same rule in the game and in the shaders,
+   so that a hill keeps one colour across the edge of the map. */
+export const hill = (x, z, y) => {
+  const t = Math.min(1, Math.max(0, (y - 26 - 0.035 * z - 0.012 * (x - 1280)) / 30));
+  return t * t * (3 - 2 * t);
+};
+export const HILL_GLSL = `uniform vec3 uWood,uDry;
+  float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5);}
+  float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+  float hillAt(vec3 p){return smoothstep(26.,56.,p.y-.035*p.z-.012*(p.x-1280.));}
+  vec3 hillTone(vec2 p,float fine){float g=vn(p*.0045)*.6+vn(p*.021)*.4;
+    return mix(uWood*(1.+(vn(p*.13)-.5)*.9*fine),uDry,smoothstep(.56,.74,g));}`;
+
 export const AIR = {
   aHor: { value: new THREE.Color() }, // colour of the horizon, the same as the street fog
   aBlue: { value: new THREE.Color() }, // what clear distance fades to
@@ -33,28 +91,34 @@ export const AIR = {
 export const AIR_GLSL = `uniform vec3 aHor,aBlue;uniform vec4 aAir;
   float airOf(vec3 r){float d=length(r),a=max(cameraPosition.y,-60.)+60.,e0=exp(-a/aAir.y),dy=r.y,
     m=abs(dy)<4.?e0:aAir.y*(e0-exp(-max(a+dy,0.)/aAir.y))/dy;return 1.-exp(-d*(aAir.x*m+7e-6));}
+  uniform vec4 box;uniform float street;
+  // down in the streets the fog closes the view; past the edge of the map it stays thinner, and it always thins upward
+  float veil(vec3 r){vec2 b=abs((r.xz+cameraPosition.xz-box.xy)/box.zw-.5)-.5;float d=length(r),
+    past=smoothstep(0.,220.,max(b.x*box.z,b.y*box.w));
+    return max(airOf(r),street*smoothstep(aAir.z,aAir.w,d)*mix(1.,.3,past)*(1.-smoothstep(-.005,.085,r.y/d)));}
   vec3 airColor(vec3 r){return mix(aHor,aBlue,smoothstep(.015,.12,r.y/length(r)));}`;
 /* for materials that must not vanish in the street fog: the gondola, the hilltop park, the television tower */
-export function hazy(m) {
+export function hazy(m, land) {
   m.fog = false;
   const f = m.onBeforeCompile,
     k = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (s, r) => {
     f.call(m, s, r);
-    Object.assign(s.uniforms, AIR);
+    Object.assign(s.uniforms, AIR, { box: LAND.box, street: LAND.street });
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\n' + AIR_GLSL)
       .replace(
         '#include <tonemapping_fragment>',
-        '{vec3 r=-vViewPosition*mat3(viewMatrix);gl_FragColor.rgb=mix(gl_FragColor.rgb,airColor(r),airOf(r));}\n#include <tonemapping_fragment>',
+        `{vec3 r=-vViewPosition*mat3(viewMatrix);gl_FragColor.rgb=mix(gl_FragColor.rgb,airColor(r),${land ? 'veil' : 'airOf'}(r));}\n#include <tonemapping_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => k() + 'hz';
+  m.customProgramCacheKey = () => k() + 'hz' + !!land;
   return m;
 }
 
 export const LAND = {
   ...AIR,
+  ...HILL,
   sunD: { value: new THREE.Vector3(0, 1, 0) },
   sunC: { value: new THREE.Color() }, // colour times strength, as the lamps of the scene have it
   up: { value: new THREE.Color() }, // sky light from above
@@ -95,10 +159,9 @@ export function buildRange() {
   r.y-=d*d*6.83e-8+inside*40.*(1.-smoothstep(reach*.85,reach*1.3,d)); // the earth curves away; the streamed city stands here
   d=length(r);float k=d<2600.?1.:(2600.+2300.*(1.-exp((2600.-d)/16000.)))/d;
   gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+r*k,1.);}`,
-      fragmentShader: `varying vec3 w,r;uniform vec3 sunD,sunC,up,down;uniform float snowline,snow,sea,street;uniform vec4 plane,box;uniform sampler2D relief,town;
+      fragmentShader: `varying vec3 w,r;uniform vec3 sunD,sunC,up,down;uniform float snowline,snow,sea;uniform vec4 plane;uniform sampler2D relief,town;
   ${AIR_GLSL}
-  float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5);}
-  float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+  ${HILL_GLSL}
   void main(){
   float R=length(w.xz),l=log(1.+R/plane.x)/max(R,1.);vec2 q=w.xz*l;
   vec4 t=texture2D(relief,vec2((q.x+plane.y)/(2.*plane.y),(q.y-plane.z)/(plane.y-plane.z)));
@@ -106,20 +169,24 @@ export function buildRange() {
   float hollow=(t.b*255.-128.)/110.,d=length(r),
     k=vn(w.xz*.0021)*.55+vn(w.xz*.0083)*.45,fine=mix(.5,vn(w.xz*.047),exp(-d*.00018)),h=w.y+sea+(k-.5)*260.;
   // town and gardens, dry foothills, spruce on the shaded slopes, meadows, rock
-  vec2 b=(w.xz-box.xy)/box.zw,g=abs(b-.5);vec3 real=texture2D(town,b).rgb;
+  vec2 b=(w.xz-box.xy)/box.zw,g=abs(b-.5);float past=max(max(g.x*box.z-box.z*.5,g.y*box.w-box.w*.5),0.);
+  vec3 real=texture2D(town,clamp(b,.002,.998),past>0.?4.:0.).rgb;
   float blocks=mix(.5,h2(floor(w.xz/vec2(34.,27.))),exp(-d*.0003)),green=vn(w.xz*.004);
-  vec3 c=mix(vec3(.24,.21,.18),vec3(.13,.18,.075),smoothstep(.35,.62,blocks*.5+green*.5))*(.8+.4*blocks);
-  c=mix(c,real,step(max(g.x,g.y),.5));
-  c=mix(c,mix(vec3(.25,.22,.095),vec3(.10,.14,.055),smoothstep(.35,.65,k-hollow*.35)),smoothstep(980.,1130.,h)*step(.5,max(g.x,g.y)));
+  // yards and streets the colour of the mapped ground, gardens between them
+  vec2 lot=abs(fract(w.xz/vec2(180.,150.))-.5);float lane=max(smoothstep(.46,.48,lot.x),smoothstep(.455,.475,lot.y));
+  vec3 yard=vec3(.39,.367,.30),c=mix(yard,mix(uWood*1.5,uDry,.35),smoothstep(.38,.62,blocks*.35+green*.3+vn(w.xz*.03)*.35)*.85)*(.85+.3*blocks);
+  c=mix(c,vec3(.17,.175,.185),lane*exp(-d*.0003)*.8);
+  c=mix(real,c,smoothstep(0.,160.,past));
+  float up_=hillAt(w)*mix(smoothstep(-.02,.03,real.g-real.r),1.,step(.001,past));c=mix(c,hillTone(w.xz,exp(-d*.0004)),up_);
   float wood=smoothstep(1250.,1500.,h)*(1.-smoothstep(2650.,2900.,h))*smoothstep(.05,-.28,s.y+(k-.5)*.5+hollow*.12);
   c=mix(c,vec3(.17,.17,.085),smoothstep(1500.,2100.,h));c=mix(c,vec3(.035,.062,.04),wood*.9);
   c=mix(c,vec3(.22,.20,.17),smoothstep(2850.,3300.,h));c=mix(c,vec3(.30,.285,.27)*(.75+.5*k),smoothstep(3200.,3600.,h));
   // snow lies longer in hollows and on the shaded side, and slides off the steepest rock
   float lie=smoothstep(-160.,220.,h-snowline-hollow*260.-s.y*420.)*smoothstep(.42,.62,N.y+k*.16);
-  c=mix(c,vec3(.80,.84,.90),lie*(1.-wood*.62));c=mix(c,vec3(.72,.76,.82),snow*(1.-smoothstep(900.,1100.,h))*.8);
+  c=mix(c,vec3(.80,.84,.90),lie*(1.-wood*.62));c=mix(c,vec3(.72,.76,.82),snow*(1.-smoothstep(1100.,1300.,h))*(.8-.3*up_));
   vec3 light=sunC*max(dot(N,sunD),0.)+mix(down,up,.5+.5*N.y);
   c*=light*.3183*(1.+hollow*.45);
-  float e=r.y/d,a=max(airOf(r),street*smoothstep(aAir.z,aAir.w,d)*(1.-smoothstep(.012,.05,e)));
+  float a=veil(r);
   gl_FragColor=vec4(mix(c,airColor(r),a),1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

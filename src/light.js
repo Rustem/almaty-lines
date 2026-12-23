@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { H, map } from './map.js';
 import { YEAR } from './era.js';
 import { hash } from './chunks.js';
+import { HILL, HILL_GLSL } from './range.js';
 
 /* ---------- sun and season ---------- */
 const LAT = (43.256 * Math.PI) / 180,
@@ -12,6 +13,7 @@ const asked = +new URLSearchParams(location.search).get('month');
 /* the month outside: ?month=4, else September, the time of the dry leaves on the pavement */
 export const MONTH = asked >= 1 && asked <= 12 ? Math.floor(asked) : 9;
 export const WINTER = MONTH === 12 || MONTH < 3;
+export const LEAFLESS = MONTH > 10 || MONTH < 4;
 /* lower edge of lasting snow seen from the city, metres, January first (estimated: docs/research/light-weather.md) */
 const SNOWLINE = [900, 900, 1500, 2300, 3000, 3500, 3800, 3800, 3700, 3000, 1500, 900];
 export const snowline = SNOWLINE[MONTH - 1];
@@ -56,17 +58,22 @@ export function farCity(m, uSnow) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uNight = NIGHT;
     s.uniforms.uSnow = uSnow;
+    Object.assign(s.uniforms, HILL);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 fP;varying vec3 fN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nfP=position;fN=normal;');
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 fP;varying vec3 fN;uniform float uNight,uSnow;\nfloat fh(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}',
+        '#include <common>\nvarying vec3 fP;varying vec3 fN;uniform float uNight,uSnow;\nfloat fh(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}\n' +
+          HILL_GLSL,
       )
       .replace(
         '#include <color_fragment>',
-        '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84),smoothstep(.5,.8,fN.y)*uSnow*.85);',
+        `#include <color_fragment>
+  // lawns of the map turn into the dry grass and woods of the hill
+  if(fN.y>.5&&vColor.g>vColor.r*1.15)diffuseColor.rgb=mix(diffuseColor.rgb,hillTone(fP.xz,1.),hillAt(fP));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84),smoothstep(.5,.8,fN.y)*uSnow*.85);`,
       )
       .replace(
         '#include <emissivemap_fragment>',
@@ -81,22 +88,32 @@ export function farCity(m, uSnow) {
 
 /* ---------- street lamps seen as points of light: the whole city in one draw ---------- */
 const LED = [1, 0.93, 0.8],
+  WARM = [1, 0.8, 0.55],
   SODIUM = [1, 0.58, 0.22];
-/* New lamps are white, a few streets are still orange (share estimated); before the 2010s all of them were. */
-export const lampColor = (seed) => (YEAR < 2012 || hash('street' + seed) < 0.15 ? SODIUM : LED);
+/* One street, one kind of lamp. Most are new and white, some of a warmer white, and part of the streets are still orange
+   (shares estimated); before the 2010s all of them were. */
+export const lampColor = (seed) => {
+  const r = hash('street' + seed);
+  return YEAR < 2012 || r < 0.3 ? SODIUM : r < 0.55 ? WARM : LED;
+};
 export const LAMPS = { reach: { value: 900 }, px: { value: 1 }, uNight: NIGHT };
-/* props: Map of chunk -> { lamps: [[x, z, yaw]] }; beyond: Float32Array of x, z, height past the edge of the map */
+/* props: Map of chunk -> { lamps: [[x, z, yaw, street, width]] }; beyond: Float32Array of x, z, height past the edge of the map */
 export function lampPoints(props, beyond) {
   const p = [],
     c = [];
-  for (const [k, b] of props)
+  const put = (seed, k) => c.push(...lampColor(seed).map((v) => v * k));
+  for (const b of props.values())
     for (const l of b.lamps) {
       p.push(l[0] + Math.sin(l[2]) * 1.4, H(l[0], l[1]) + 6.45, l[1] + Math.cos(l[2]) * 1.4);
-      c.push(...lampColor(k));
+      put(l[3], l[4] > 17 ? 3.6 : l[4] > 12 ? 2 : 0.75); // the wide avenues are the bright lines
     }
   for (let i = 0; i < beyond.length; i += 3) {
     p.push(beyond[i], beyond[i + 2] + 8, beyond[i + 1]);
-    c.push(...lampColor(Math.floor(beyond[i] / 500) + ':' + Math.floor(beyond[i + 1] / 500)));
+    // the streets out there lie 380 m apart one way and 420 m the other; every fourth or so is an avenue
+    const a = (beyond[i] + 13000) / 380,
+      b = (beyond[i + 1] + 13000) / 420,
+      s = Math.abs(a - Math.round(a)) < Math.abs(b - Math.round(b)) ? 'a' + Math.round(a) : 'b' + Math.round(b);
+    put(s, hash('avenue' + s) < 0.24 ? 2 : 0.4);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
@@ -111,7 +128,7 @@ export function lampPoints(props, beyond) {
       vertexShader: `attribute vec3 color;uniform float reach,px,uNight;varying vec3 c;
   void main(){vec3 r=position-cameraPosition;float d=length(r),k=d<2600.?1.:(2600.+2300.*(1.-exp((2600.-d)/16000.)))/d;
   gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+r*k,1.);float s=px*2200./d;gl_PointSize=clamp(s,2.2*px,60.*px);
-  c=color*uNight*mix(1.,.25+.75*fract(sin(dot(position.xz,vec2(12.98,78.23)))*43758.5),smoothstep(300.,1500.,d))*(1.-smoothstep(reach*.75,reach,d))*mix(.5,1.,smoothstep(1.,8.,s/px))*exp(-d*.00022);if(c.r<.004)gl_Position.z=2.*gl_Position.w;}`,
+  c=color*uNight*mix(1.,.45+.55*fract(sin(dot(position.xz,vec2(12.98,78.23)))*43758.5),smoothstep(300.,1500.,d))*(1.-smoothstep(reach*.75,reach,d))*mix(.75,1.,smoothstep(1.,8.,s/px))*exp(-d*.0003);if(c.r<.004)gl_Position.z=2.*gl_Position.w;}`,
       fragmentShader: `varying vec3 c;void main(){float d=length(gl_PointCoord-.5)*2.,a=max(0.,1.-d);gl_FragColor=vec4(c*(a*a*a*.8+smoothstep(.3,.12,d)),1.);
   #include <colorspace_fragment>
   }`,
