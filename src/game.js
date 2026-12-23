@@ -71,6 +71,7 @@ import { placePlates, planPlates, plates } from './nameplates.js';
 import { second } from './cars-then.js';
 import { sound } from './sound.js';
 import './sound-more.js';
+import { buildGuide, guide } from './guide/index.js';
 
 const LANDMARKS = placesThen(PLACES);
 {
@@ -1767,6 +1768,7 @@ const LANDMARKS = placesThen(PLACES);
     g.rotate(yaw - Math.PI);
     g.scale(k, k);
     g.drawImage(mapC, -mx(G.p.x), -mz(G.p.z));
+    guide.draw(g, mx, mz, mx(G.p.x), mz(G.p.z), k);
     for (const v of fleet) {
       g.fillStyle = v.S.color;
       g.strokeStyle = '#fff';
@@ -1940,6 +1942,7 @@ const LANDMARKS = placesThen(PLACES);
       if (e.textContent !== t) e.textContent = t;
     };
   function hud() {
+    guide.hud();
     if (METRO.inside) {
       METRO.hud({ show, txt, timetable });
       return mini();
@@ -2466,6 +2469,7 @@ const LANDMARKS = placesThen(PLACES);
         hud();
         sound.update();
       }
+      guide.frame();
       return;
     }
     for (const v of fleet) v.update(dt, G);
@@ -2511,6 +2515,7 @@ const LANDMARKS = placesThen(PLACES);
     else if (G.bike) cycling(dt);
     else walk(dt);
     stepBikes(dt, G, cam);
+    guide.frame();
     {
       const h = clamp(
         // low enough to open in the first seconds of the ride, above anybody in the street or in a bus
@@ -2607,7 +2612,9 @@ const LANDMARKS = placesThen(PLACES);
     else
       toast(
         'KBTU · Old Square',
-        'Trams run along Kunaev Street, ten minutes east. Trolleybus 5 passes one block west, on Abylai Khan.',
+        touch
+          ? 'Tap “Nearest stop” and follow the arrows to a tram, trolleybus or bus.'
+          : 'Press N for the nearest stop, then follow the arrows to a tram, trolleybus or bus.',
       );
     hud();
   }
@@ -2942,6 +2949,7 @@ const LANDMARKS = placesThen(PLACES);
       scene.add(drops.rain, drops.snow);
     },
     () => buildBikes(world, touch),
+    () => void buildGuide({ G, cam, world, toast }),
     () => {
       drawBase();
       for (const m of world.children)
