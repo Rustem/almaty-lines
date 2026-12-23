@@ -12,8 +12,8 @@ export const PAINTS =
       ? ['#efede6', '#efede6', '#d9d2bd', '#b9bcbc', '#8f9699', '#a03a2e', '#2f4660', '#5a4438', '#22262a', '#3f5a48']
       : null;
 
-/* one of every three cars is the second model in the early 1990s, every other one in 2000 */
-export const second = (i) => (YEAR < 1997 ? i % 3 === 2 : YEAR < 2010 && i % 2 === 1);
+/* one of every three cars is the second model in the early 1990s, every other one in 2000 and today */
+export const second = (i) => i % (YEAR < 1997 ? 3 : 2) === (YEAR < 1997 ? 2 : 1);
 
 /* the colour given to each instance paints only the white parts; tyres, glass and metal keep their own */
 export function paintWhite(m) {

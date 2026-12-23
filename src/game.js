@@ -464,24 +464,25 @@ const LANDMARKS = placesThen(PLACES);
         s = 2.75 * (1.1 - Math.abs(v - 0.36) * 1.05);
         sh = lerp(0.62, 1.12, v) * (0.88 + rt() * 0.2);
       } else {
-        const tier = Math.floor(v * 9) / 9;
-        cx = Math.cos(t) * (1 - tier) * 1.55;
-        cz = Math.sin(t) * (1 - tier) * 1.55;
-        cy = 1.3 + tier * 9.6;
-        s = 2.9 * (1.08 - tier);
+        // a dense narrow cone: branches wind up the trunk without a gap and hang like shingles
+        cx = Math.cos(t) * (1 - v) * 1.15;
+        cz = Math.sin(t) * (1 - v) * 1.15;
+        cy = 1.5 + v * 9.5;
+        s = 3 * (1.12 - v * 0.85);
         sh = lerp(0.62, 1.1, v);
       }
       s *= far ? 1.5 : 1;
       q.set(cx, kind ? 0.3 : y * 1.4, cz).normalize();
       if (kind === 2) {
         a.set(-q.z, 0, q.x).normalize();
-        b.set(q.x, -0.42, q.z).normalize();
+        b.set(q.x, -1.15, q.z).normalize();
       } else {
         r.set(rt() - 0.5, rt() - 0.5, rt() - 0.5).normalize();
         a.crossVectors(q, r).normalize();
         b.crossVectors(q, a).normalize();
         a.lerp(r, 0.55).normalize();
-        b.addScaledVector(q, (rt() - 0.5) * 0.9).normalize();
+        b.addScaledVector(q, (rt() - 0.5) * 0.9);
+        b.addScaledVector(a, -a.dot(b)).normalize(); // square again: a skewed card smears its leaves into streaks
       }
       const o = g.p.length / 3;
       for (const [e, f] of [
@@ -565,7 +566,7 @@ const LANDMARKS = placesThen(PLACES);
     }
     return g;
   };
-  const dressed = (g) => (g.userData.pair && isBare ? g.userData.pair[1] : g);
+  const dressed = (g) => g.userData.pair?.[+isBare] || g;
   /* leaves off or on. Bare twigs are blended, not cut out: far away they melt into a thin even haze and do not flicker */
   function undress(now) {
     if (now === isBare) return;
@@ -810,7 +811,7 @@ const LANDMARKS = placesThen(PLACES);
     renderer.toneMappingExposure = c.ex;
     // the air: smog in winter, a grey curtain in rain
     AIR.aBlue.value.copy(hor).lerp(top, 0.52);
-    AIR.aAir.value.x = c.hz * 5.5e-4 * lerp(1, 2.6, w) * lerp(1, 5, r);
+    G.haze = c.hz * 5.5e-4 * lerp(1, 2.6, w) * lerp(1, 5, r);
     AIR.aAir.value.y = lerp(320, 190, w);
     LAND.snow.value = w;
     LAND.snowline.value = lerp(snowline, Math.min(snowline, 900), w);
@@ -2524,6 +2525,7 @@ const LANDMARKS = placesThen(PLACES);
       scene.fog.far = AIR.aAir.value.w = lerp(lerp(FAR, FAR * 0.8, w), lerp(7000, 4200, w), h);
       if (NIGHT.value) aloft();
       AIR.aStreet.value.x = 1 - h;
+      AIR.aAir.value.x = G.haze * lerp(1, 0.5, h); // from the hill the city has to be readable
       LAND.reach.value = lerp(FAR, touch ? 1500 : 2300, G.gon ? h * RIDE : h);
       LAMPS.reach.value = lerp(FAR * 1.1, 15000, h);
     }
@@ -2881,7 +2883,7 @@ const LANDMARKS = placesThen(PLACES);
           (x > P[0] - 6 && x < P[2] + 6 && z > P[1] - 6 && z < P[3] + 6) ||
           underCable(x, z) ||
           METRO.clear(x, z) ||
-          (x > 2622 && x < 2702 && z > 2288 && z < 2370), // the view from Kok-Tobe's lookout
+          (x > 2560 && x < 2710 && z > 2240 && z < 2400), // the view from Kok-Tobe's lookout
         plant,
         unplant,
         stops,

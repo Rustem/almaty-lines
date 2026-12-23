@@ -30,7 +30,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, polygonize, unary_union
 from geo import AREA, RAW, ROOT, Ground, xz
-from names import english
+from names import english, former
 import streetscape as st
 import styles
 from roofs import roof, wings
@@ -91,7 +91,7 @@ def street_name(t):
     key = t['name']
     if key not in name_id:
         name_id[key] = len(names)
-        names.append([t.get('name:kk', t['name']), t.get('name:ru', t['name']), english_name(t), t.get('old_name:en') or t.get('old_name:ru') or t.get('old_name') or ''])
+        names.append([t.get('name:kk', t['name']), t.get('name:ru', t['name']), english_name(t), t.get('old_name:en') or former(t.get('old_name:ru') or t.get('old_name'))])
     return name_id[key]
 
 roads, shapes = [], collections.defaultdict(list)

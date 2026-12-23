@@ -8,6 +8,7 @@ import { rnd, rr, pick, Batch, canvasTex, solid } from './city.js';
 import { stands } from './era.js';
 import { CLOTH, HAIR, MAXPAX, SKIN, showCrowd, slideDoors, vehicleMesh, VMat } from './vehicles.js';
 import { YEAR } from './era.js';
+import { carNow } from './cars-now.js';
 import { carThen, paintWhite } from './cars-then.js';
 
 // colours are for the map, signs and shelters; the vehicles themselves are in vehicles.js
@@ -871,46 +872,9 @@ const beamGeo = new THREE.PlaneGeometry(7, 14).rotateX(-Math.PI / 2).rotateY(Mat
 /* ---------- cars ---------- */
 let carGeo, carGeo2; // the second model stands beside the first in earlier years
 function buildCars(world, n) {
-  const B = new Batch(false),
-    w = '#fff',
-    k = '#20262b';
-  B.box('v', 0, 0.38, 0, 1.62, 0.5, 4.1, w);
-  B.box('v', 0, 0.3, 0, 1.5, 0.2, 3.9, '#333');
-  const cab = (y0, y1, z0, z1, z2, z3, x0, x1, c, d) => {
-    B.quad('v', [-x0, y0, z3], [x0, y0, z3], [x1, y1, z2], [-x1, y1, z2], [0, 0.5, 1], d);
-    B.quad('v', [-x0, y0, z0], [x0, y0, z0], [x1, y1, z1], [-x1, y1, z1], [0, 0.5, -1], d);
-    for (const s of [-1, 1])
-      B.quad('v', [s * x0, y0, z0], [s * x0, y0, z3], [s * x1, y1, z2], [s * x1, y1, z1], [s, 0.2, 0], d);
-    B.quad('v', [-x1, y1, z1], [x1, y1, z1], [x1, y1, z2], [-x1, y1, z2], [0, 1, 0], c);
-  };
-  cab(0.88, 1.38, -1.5, -1.05, 0.35, 0.95, 0.77, 0.64, w, k);
-  for (const s of [-1, 1]) for (const z of [-0.35, -1.2, 0.55]) B.box('v', s * 0.7, 0.88, z, 0.06, 0.5, 0.07, w);
-  for (const z of [-1.28, 1.28])
-    for (const s of [-1, 1])
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * 6.283,
-          b = ((i + 1) / 10) * 6.283,
-          r = 0.31,
-          x = s * 0.83;
-        B.quad(
-          'v',
-          [x, r, z],
-          [x, r + Math.sin(a) * r, z + Math.cos(a) * r],
-          [x, r + Math.sin(b) * r, z + Math.cos(b) * r],
-          [x, r, z],
-          [s, 0, 0],
-          i % 3 ? '#222' : '#555',
-        );
-      }
-  for (const s of [-1, 1]) {
-    B.box('v', 0, 0.42, s * 2.08, 1.6, 0.13, 0.1, '#aeb3b5');
-    for (const x of [-0.6, 0.6]) B.box('v', x, 0.62, s * 2.05, 0.3, 0.16, 0.04, s > 0 ? '#fff6d8' : '#c8291f');
-  }
-  const t = new THREE.Group(),
-    [m] = B.build(VMat, t);
-  carGeo = YEAR < 2010 ? carThen(VMat) : m.geometry;
-  carGeo2 = YEAR < 1997 ? carThen(VMat, true) : YEAR < 2010 ? m.geometry : null;
-  if (YEAR < 2010) paintWhite(VMat.car);
+  carGeo = YEAR < 2010 ? carThen(VMat) : carNow(VMat);
+  carGeo2 = YEAR < 1997 ? carThen(VMat, true) : carNow(VMat, YEAR >= 2010);
+  paintWhite(VMat.car);
   carsOn(world, carGeo, VMat.car, n, carGeo2);
 }
 const updateCars = (dt, G) => moveCars(dt, G, fleet, signalGreen);

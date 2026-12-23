@@ -27,3 +27,21 @@ def english(name, kk='', ru=''):
     words = [SPECIAL.get(w) or latin(w if kazakh else re.sub(r'(?<=[а-я])(ов|ев|ёв|ин|тыр)а$', r'\1', w)) for w in s.split()]
     words = [w[:1].upper() + w[1:] for w in words]
     return ' '.join(words + [kind])
+
+
+def former(old):
+    """Former names, split by semicolons as in OpenStreetMap, in the same Latin letters; those with a number keep it."""
+    out = []
+    for n in (old or '').split(';'):
+        n = re.sub(r'[\u200b-\u200f]', '', n).strip()
+        if n: out.append(KNOWN.get(n.lower()) or (english(n, '', n) if re.search('[а-яА-Я]', n) else n))
+    return ';'.join(out)
+
+
+# the owner's city knew these names: spelled as in data/facts/eras.json
+import json, pathlib
+KNOWN = {}
+for s in json.loads((pathlib.Path(__file__).resolve().parents[2] / 'data/facts/eras.json').read_text())['streets']:
+    ru, en = s['ru'], s['en']
+    KNOWN[ru.lower()] = en
+    KNOWN[' '.join(reversed(ru.lower().split(' ', 1)))] = en

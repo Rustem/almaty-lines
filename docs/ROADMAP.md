@@ -185,6 +185,13 @@ photo spots; seasonal events; an "Alma-Ata then / Almaty now" switch. Then onboa
 languages (Russian and Kazakh matter for this audience), saving, loading screens, a share image,
 and a launch page. The promo-video tool in `tools/reel/` films real gameplay for adverts.
 
+## Found by the independent check, 23 December 2026
+
+- [ ] Panfilov before 2017: an ordinary street with ditches and parked cars. In 1992 and 2000 the game still shows today's promenade.
+- [ ] Private houses under the gondola stand on bare ground; they need gardens and fences.
+- [ ] Hand straps in the tram and trolleybus are too large. At a tram with open doors the button should invite you in.
+- [ ] Tulebaev is too dark at night. Metro passengers are still the old simple figures.
+
 ## Questions for the owner
 
 About single places: `docs/QUESTIONS.md`. What was shown at the first milestone: `docs/milestone-1/index.html`.
