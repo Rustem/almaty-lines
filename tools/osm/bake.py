@@ -17,7 +17,8 @@ c/<i>_<j>.json  one 256 m chunk. Coordinates are whole decimetres from the chunk
                 fence: [0 fence, 1 wall, 2 hedge, x,z ...]; bench: [x, z, yaw x100]; bin: [x, z]
                 buildings: id, p outline, o courtyards, h height of the walls, b height of the bottom, l floors, e floors are
                 estimated, n name; and, from styles.py: s type, c wall colour, d roof colour, f walls (by first corner)
-                that face a street, m that street is a major one, w businesses [wall, distance along it, kind],
+                that face a street, m that street is a major one, u what it is used for, if known (1 flats, 2 house, 3 office,
+                4 shop, 5 hotel, 6 public, 7 other; +10: estimated from what is inside), w businesses [wall, distance along it, kind],
                 r pitched roof {p: [x, z, height ...], the outline's corners first, t: triangles, g: a gable wall,
                 k: made of this many rectangles, whose corners come first; the rest of the roof is flat}
                 trees: [x, z, kind]
@@ -29,42 +30,19 @@ import shapely
 from shapely import STRtree
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, polygonize, unary_union
-from geo import AREA, RAW, ROOT, Ground, xz
+from geo import CHUNK, EXTENT, I0, I1, J0, J1, RAW, ROOT, Ground, xz
 from names import english, former
 import streetscape as st
-import styles
+import buildings, styles
+from buildings import area, load, number, pts
 from roofs import roof, wings
 
 T0 = time.time()
 def say(*a): print(f'{time.time() - T0:5.1f}s', *a, flush=True)
 
-CHUNK, CELL = 256, 64
+CELL = 64
 OUT = ROOT / 'public' / 'data'
-b = AREA['box']
-X0, Z0 = xz(b['north'], b['west']); X1, Z1 = xz(b['south'], b['east'])
-I0, J0, I1, J1 = math.ceil(X0 / CHUNK), math.ceil(Z0 / CHUNK), math.floor(X1 / CHUNK), math.floor(Z1 / CHUNK)
-EXTENT = box(I0 * CHUNK, J0 * CHUNK, I1 * CHUNK, J1 * CHUNK)
-shapely.prepare(EXTENT)
-load = lambda n: json.loads((RAW / f'{n}.json').read_text())['elements']
-pts = lambda g: [xz(p['lat'], p['lon']) for p in g if p]
 def seeded(*a): return int.from_bytes(hashlib.md5(repr(a).encode()).digest()[:4], 'big') / 2 ** 32
-def number(v, d=None):
-    m = re.match(r'\s*(\d+(?:[.,]\d+)?)', str(v or ''));  return float(m[1].replace(',', '.')) if m else d
-
-
-def area(e):
-    """The polygon of a closed way or a multipolygon relation, holes included."""
-    if e['type'] == 'way':
-        p = pts(e.get('geometry', []))
-        g = Polygon(p) if len(p) > 3 and p[0] == p[-1] else None
-    elif e['type'] == 'relation':
-        def ring(role):
-            lines = [LineString(pts(m['geometry'])) for m in e['members'] if m['type'] == 'way' and (m['role'] or 'outer') == role and len(pts(m.get('geometry') or [])) > 1]
-            return unary_union(list(polygonize(linemerge(lines) if len(lines) > 1 else lines))) if lines else Polygon()
-        g = ring('outer').difference(ring('inner'))
-    else: return None
-    if g is None or g.is_empty: return None
-    return g if g.is_valid else g.buffer(0)
 
 
 # ---------------------------------------------------------------- terrain
@@ -159,30 +137,8 @@ layers = {n: fuse(shapes[n]) for n in ('road', 'water', 'service', 'plaza', 'pat
 say('surfaces merged')
 
 # ---------------------------------------------------------------- buildings
-B = [e for e in load('buildings')]
-FACTS = collections.defaultdict(dict)       # what we know better than the map
-for q in json.loads((ROOT / 'data' / 'facts' / 'buildings.json').read_text()): FACTS[q['osm']].update(q['value'])
 KIND = dict(house=1, detached=1, garages=1, garage=1, shed=1, service=1, kiosk=1, roof=1, warehouse=1, retail=1, kindergarten=2, school=3, university=4, college=4, hospital=4, office=5, commercial=3, apartments=5, dormitory=5, hotel=7, church=2, mosque=2)
-rows = []
-for e in B:
-    fact = FACTS.get(e['type'][0] + str(e['id']), {}); t = {**e.get('tags', {}), **fact}
-    part = 'building:part' in t and 'building' not in t
-    if not part and t.get('building') in (None, 'no', 'construction', 'ruins'): continue
-    g = area(e)
-    if g is None or g.area < 6 or not EXTENT.contains(g.representative_point()): continue
-    for q in getattr(g, 'geoms', [g]):
-        if q.geom_type != 'Polygon' or q.area < 6: continue
-        s = q.simplify(.25)
-        if s.geom_type != 'Polygon' or not s.is_valid: s = q
-        rows.append(dict(g=s, t=t, facts=fact, id=e['type'][0] + str(e['id']), part=part, l=number(t.get('building:levels')), h=number(t.get('height')), base=number(t.get('min_height'), (number(t.get('building:min_level'), 0)) * 3.1)))
-whole = [r for r in rows if not r['part']]; parts = [r for r in rows if r['part']]
-if parts:   # a building drawn as parts is only its parts, where they cover most of it
-    tree = STRtree([r['g'] for r in parts])
-    for r in whole:
-        hit = [parts[i] for i in tree.query(r['g'], predicate='intersects') if r['g'].contains(parts[i]['g'].representative_point())]
-        if hit and unary_union([q['g'] for q in hit]).intersection(r['g']).area > .6 * r['g'].area: r['drop'] = True
-        for q in hit: q['t'] = {**r['t'], **q['t']}
-rows = [r for r in rows if not r.get('drop')]
+rows = buildings.read()       # with our corrections, and what each building is used for
 known = [r for r in rows if r['l'] and not r['part']]
 near = STRtree([r['g'].centroid for r in known])
 def guess(r):
@@ -190,19 +146,20 @@ def guess(r):
     a, k = r['g'].area, r['t'].get('building', 'yes')
     if a < 45 or k in ('garage', 'garages', 'shed', 'service', 'kiosk', 'roof'): return 1
     if k in ('house', 'detached'): return 1 + (seeded(r['id']) > .7)
+    if r['stall']: return 1
     c = r['g'].centroid
     like = [known[i]['l'] for i in near.query(c, predicate='dwithin', distance=220) if .5 < known[i]['g'].area / a < 2]
     if len(like) >= 3: return float(np.median(like))
     return KIND.get(k) or (1 if a < 140 else 2 if a < 300 else 4)
 made = 0
 for r in rows:
-    r['est'] = not (r['h'] or r['l'])
+    r['est'] = not (r['h'] or r['l']) or r['fact'].get('floors', {}).get('status') == 'estimated'
     r['l'] = max(1, round(r['l'] or (r['h'] / 3.1 if r['h'] else guess(r))))
     made += r['est']
 say(len(rows), 'buildings,', f'{100 * made / len(rows):.0f}% with estimated floors')
 for r in rows: r['open'] = r['t'].get('building') == 'roof'       # a roof on posts: no wall to anyone
 shapes_ = [Polygon() if r['open'] else r['g'] for r in rows]; solid = STRtree(shapes_)
-say(styles.businesses(places, rows, solid, xz), 'businesses placed in buildings')
+say(styles.businesses(buildings.points(), rows, solid), 'businesses placed in buildings')
 streets_ = styles.Streets(roads)
 def dress(r):
     """Type, fronts, roof and the height of the walls; done per building, in the chunk workers."""
@@ -463,6 +420,7 @@ def chunk(ij):
         if rc: o['d'] = rc
         if f: o['f'] = [i for i, _ in f]
         if any(m for _, m in f): o['m'] = 1
+        if r['use']: o['u'] = buildings.USES.index(r['use']) + 1 + 10 * (not r['sure'])
         if w: o['w'] = w
         if r['roof']:
             q = r['roof']; o['r'] = dict(p=[v for x, z, h in q['p'] for v in (*dm(x, z), round(h * 10))], t=q['t'])

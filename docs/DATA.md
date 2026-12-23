@@ -2,17 +2,17 @@
 
 Counts from OpenStreetMap on 23 December 2026, for the box 43.225–43.270 N, 76.905–76.985 E (roughly the centre).
 
-| | Count | Meaning for the game |
-|---|---|---|
-| Buildings | 11,130 | Footprints are there |
-| ...with number of floors | 3,159 (28%) | The rest need a rule, neighbours or a correction |
-| ...with exact height | 413 (4%) | |
-| ...with colour | 878 (8%) | |
-| Roads / footpaths | 7,232 / 10,135 pieces | Enough to walk and route on |
-| Cycleways | 191 pieces | |
-| Bicycle rental points | 45 | Places to pick up a bike |
-| Trees | 1,312 | Far fewer than reality; `tools/osm/streetscape.py` adds rows along named streets |
-| Traffic signals / bus stops | 337 / 385 | |
+|                             | Count                 | Meaning for the game                                                             |
+| --------------------------- | --------------------- | -------------------------------------------------------------------------------- |
+| Buildings                   | 11,130                | Footprints are there                                                             |
+| ...with number of floors    | 3,159 (28%)           | The rest need a rule, neighbours or a correction                                 |
+| ...with exact height        | 413 (4%)              |                                                                                  |
+| ...with colour              | 878 (8%)              |                                                                                  |
+| Roads / footpaths           | 7,232 / 10,135 pieces | Enough to walk and route on                                                      |
+| Cycleways                   | 191 pieces            |                                                                                  |
+| Bicycle rental points       | 45                    | Places to pick up a bike                                                         |
+| Trees                       | 1,312                 | Far fewer than reality; `tools/osm/streetscape.py` adds rows along named streets |
+| Traffic signals / bus stops | 337 / 385             |                                                                                  |
 
 For the whole city:
 
@@ -40,3 +40,26 @@ For the whole city:
 `tools/osm/sound.py` writes `public/data/sound.json` from `data/raw/`: open stretches of river and stream (culverts are
 silent) and the fountains, jets close together counted as one. Run it after a new `fetch.mjs`. Aryks are mostly not
 mapped, so the game assumes one along every street (estimated).
+
+## What a building is used for
+
+`tools/osm/buildings.py` settles the use first, `tools/osm/styles.py` then picks the design. In this order:
+
+1. A correction in `data/facts/buildings.json`.
+2. The outline's own labels: `building=office` and the like, then `office`, `shop`, `amenity`, `tourism`, `healthcare` and a
+   name with "business centre", also where the outline only says `building=yes`.
+3. What is inside it, for outlines that say nothing more than `building=yes`. **Estimated.** The rule was measured on
+   buildings whose use the map does state: in four or more floors a single office (42 flats to 20 business buildings), shop
+   (328 to 14), bank (33 to 16) or hostel (7 to 0) is mostly a tenant in flats, so it settles nothing. Government offices,
+   universities, malls and business centres do; hotels and two offices are close to an even bet. In one or two floors a
+   shop is a shop.
+4. A guess from size, floors and place, nearly always housing.
+
+Offices, shops, hotels and public buildings never get a design with balconies, laundry or air conditioners; flats never get
+office windows. A known year picks the design of its time within the use. Points inside flats change only the shopfront,
+with general signs: no name of a business reaches the game. `u` in the chunk files holds the use (+10: from step 3).
+
+Shop and office points are in `data/raw/uses.json` (2,050 on 23 December 2026), fetched by `tools/osm/fetch.mjs`. Without
+that file the build still works, says so, and step 3 finds less.
+
+`tools/osm/check_buildings.py` tests all this in seconds, in all three years, with the game's own year code.

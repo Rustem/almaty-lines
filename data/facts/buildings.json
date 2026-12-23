@@ -1,16 +1,52 @@
 [
   {
-    "osm": "w27482800",
-    "name": "Radchenko merchant house, Tulebaev 25",
-    "value": { "building:colour": "#c5d8c8" },
-    "status": "verified",
-    "source": "Read by eye from the photo reference/facades/merchant-radchenko.jpg (see reference/facades/CREDITS.md). The map's #8dddc2 is far too strong."
+    "address": "Abylai Khan 91",
+    "osm": "w50876813",
+    "note": "The owner agreed on 23 December 2026 that 91 and 135 come first.",
+    "type": {
+      "value": "office",
+      "status": "verified",
+      "source": "https://www.openstreetmap.org/way/50876813 says building=office"
+    },
+    "floors": {
+      "value": 11,
+      "status": "verified",
+      "source": "https://www.openstreetmap.org/way/50876813 says building:levels=11; no second source found"
+    },
+    "year": {
+      "value": 1974,
+      "status": "verified",
+      "source": "https://www.openstreetmap.org/way/50876813 says start_date=1974; no second source found"
+    }
   },
   {
+    "address": "Abylai Khan 135",
+    "osm": "w1481096255",
+    "note": "Drawn from two parts: w51267929 (5 floors on the map) and w1386049458 (1 floor).",
+    "type": {
+      "value": "office",
+      "status": "verified",
+      "source": "https://www.openstreetmap.org/way/1481096255 says building=commercial and calls it a business centre"
+    },
+    "era": {
+      "value": "modern",
+      "status": "estimated",
+      "source": "Business centres of this kind were built after 1992; no source for the year found. data/facts/eras.json estimates 2019."
+    }
+  },
+  {
+    "address": "Tulebaev 25",
     "osm": "w27482800",
-    "name": "Radchenko merchant house, Tulebaev 25",
-    "value": { "roof:colour": "#80675f" },
-    "status": "estimated",
-    "source": "The map says #864646. The photo shows only the weathered grey-brown edge, so the map's red is dulled towards it."
+    "note": "Radchenko merchant house",
+    "colour": {
+      "value": "#c5d8c8",
+      "status": "verified",
+      "source": "Read by eye from the photo reference/facades/merchant-radchenko.jpg (see reference/facades/CREDITS.md). The map's #8dddc2 is far too strong."
+    },
+    "roof": {
+      "value": "#80675f",
+      "status": "estimated",
+      "source": "The map says #864646. The photo shows only the weathered grey-brown edge, so the map's red is dulled towards it."
+    }
   }
 ]
