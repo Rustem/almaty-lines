@@ -5,6 +5,9 @@ import { pushOut as pushBoxes, solid } from './city.js';
 export const W = {
   city: null, // the City of chunks.js, once it exists
   floors: [], // steps and terraces of the landmarks, see landmarks/index.js
+  wells: [], // metro entrances: stairs below the ground, see metro/street.js
+  wellAt: () => null,
+  blocked: () => false, // nothing is planted or parked on an entrance
   pad: null, // [x0, z0, x1, z1, height] a built platform above the ground: the park on Kok-Tobe
 };
 export { solid };
@@ -23,7 +26,10 @@ export function pushOut(p, r) {
 }
 export const onPad = (x, z) => W.pad && x > W.pad[0] && x < W.pad[2] && z > W.pad[1] && z < W.pad[3];
 /* height of the surface above the terrain: 0 on the carriageway, KERB on pavements and lawns */
-export function groundAt(x, z) {
+export function groundAt(x, z, y) {
+  // only the player goes down: they pass their own height
+  const w = y === undefined || !W.wells.length ? null : W.wellAt(x, z);
+  if (w !== null) return w;
   if (onPad(x, z)) return W.pad[4];
   for (const f of W.floors) {
     if (Math.abs(x - f.m.x) > f.R || Math.abs(z - f.m.z) > f.R) continue;
@@ -33,7 +39,7 @@ export function groundAt(x, z) {
   }
   return W.city?.at(x, z)?.low ? W.city.groundAt(x, z) : KERB;
 }
-export const on = (n, x, z) => !!W.city?.on(n, x, z);
+export const on = (n, x, z) => !!W.city?.on(n, x, z) && !(W.wells.length && W.wellAt(x, z) !== null);
 /* Keep `p` inside the map; true if it was outside. */
 export function hold(p, map, m = 30) {
   const x = Math.min(map.x1 - m, Math.max(map.x0 + m, p.x)),

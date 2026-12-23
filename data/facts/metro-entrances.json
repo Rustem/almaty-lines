@@ -1,0 +1,357 @@
+{
+ "about": "Street entrances of Metro Line 1 inside the map. mouth: middle of the top of the stair, back: far end of the roof, game metres. roof: the building id left out of the streamed city, because the game draws its own. look: verified means a photo shows this kind of entrance; estimated means nobody has seen it yet. end: which end of the platform it leads to.",
+ "source": "© OpenStreetMap contributors; docs/research/metro-*.md",
+ "entrances": [
+  {
+   "station": "Raiymbek batyr",
+   "ref": "1",
+   "osm": 1709527362,
+   "roof": "w1341348163",
+   "mouth": [
+    102.8,
+    -1811
+   ],
+   "back": [
+    102.15,
+    -1831
+   ],
+   "roof_w": 8.4,
+   "kind": "roof",
+   "position": "verified",
+   "look": "estimated",
+   "end": "north"
+  },
+  {
+   "station": "Raiymbek batyr",
+   "ref": "2",
+   "osm": 1709527363,
+   "roof": "w1341348162",
+   "mouth": [
+    147.85,
+    -1810.45
+   ],
+   "back": [
+    147.15,
+    -1830.35
+   ],
+   "roof_w": 8.4,
+   "kind": "roof",
+   "position": "verified",
+   "look": "estimated",
+   "end": "north"
+  },
+  {
+   "station": "Raiymbek batyr",
+   "ref": "3",
+   "osm": 1709527343,
+   "roof": "w1341348165",
+   "mouth": [
+    80.05,
+    -1645.5
+   ],
+   "back": [
+    96.85,
+    -1647
+   ],
+   "roof_w": 7.3,
+   "kind": "roof",
+   "position": "verified",
+   "look": "estimated",
+   "end": "south"
+  },
+  {
+   "station": "Raiymbek batyr",
+   "ref": "4",
+   "osm": 1843825789,
+   "roof": "w1341348164",
+   "mouth": [
+    172.55,
+    -1655.9
+   ],
+   "back": [
+    154.1,
+    -1653.9
+   ],
+   "roof_w": 8.2,
+   "kind": "roof",
+   "position": "verified",
+   "look": "estimated",
+   "end": "south"
+  },
+  {
+   "station": "Raiymbek batyr",
+   "ref": "5",
+   "osm": 2640232862,
+   "roof": "w1341348168",
+   "mouth": [
+    85.05,
+    -1592.6
+   ],
+   "back": [
+    102.1,
+    -1594.1
+   ],
+   "roof_w": 7.6,
+   "kind": "roof",
+   "position": "verified",
+   "look": "estimated",
+   "end": "south"
+  },
+  {
+   "station": "Raiymbek batyr",
+   "ref": "6",
+   "osm": 2640232865,
+   "roof": "w1341348169",
+   "mouth": [
+    177.6,
+    -1598.85
+   ],
+   "back": [
+    160.45,
+    -1597.3
+   ],
+   "roof_w": 8.3,
+   "kind": "roof",
+   "position": "verified",
+   "look": "estimated",
+   "end": "south"
+  },
+  {
+   "station": "Zhibek Zholy",
+   "ref": "2",
+   "osm": 2641610554,
+   "roof": "w1237164613",
+   "mouth": [
+    130.4,
+    -443.35
+   ],
+   "back": [
+    130.95,
+    -434.5
+   ],
+   "roof_w": 11,
+   "kind": "pavilion",
+   "position": "verified",
+   "look": "verified",
+   "end": "south",
+   "note": "reference/metro-zhibek-zholy/entrance-butler-2014.jpg; entrance 1 is the plain door at the corner of the same block (120, -443)"
+  },
+  {
+   "station": "Almaly",
+   "ref": "1",
+   "osm": 4900029434,
+   "roof": null,
+   "mouth": [
+    204.8,
+    438
+   ],
+   "back": [
+    207,
+    459.4
+   ],
+   "roof_w": 6,
+   "kind": "open",
+   "position": "verified",
+   "look": "estimated",
+   "end": "south",
+   "note": "plain parapet and railing until a photo is found"
+  },
+  {
+   "station": "Almaly",
+   "ref": "2",
+   "osm": 2641610374,
+   "roof": null,
+   "mouth": [
+    205.7,
+    525.2
+   ],
+   "back": [
+    203.7,
+    502.1
+   ],
+   "roof_w": 6,
+   "kind": "open",
+   "position": "verified",
+   "look": "estimated",
+   "end": "south",
+   "note": "plain parapet and railing until a photo is found"
+  },
+  {
+   "station": "Abay",
+   "ref": "1",
+   "osm": 2634540547,
+   "roof": "w1312220185",
+   "mouth": [
+    663.85,
+    1425
+   ],
+   "back": [
+    646.35,
+    1426.4
+   ],
+   "roof_w": 6.6,
+   "kind": "roof",
+   "position": "verified",
+   "look": "estimated",
+   "end": "north-east"
+  },
+  {
+   "station": "Abay",
+   "ref": "2",
+   "osm": 1843825780,
+   "roof": "w1312220187",
+   "mouth": [
+    672.25,
+    1476.6
+   ],
+   "back": [
+    674,
+    1494.05
+   ],
+   "roof_w": 6.6,
+   "kind": "roof",
+   "position": "verified",
+   "look": "estimated",
+   "end": "north-east"
+  },
+  {
+   "station": "Abay",
+   "ref": "3",
+   "osm": 1843825781,
+   "roof": "w1312220186",
+   "mouth": [
+    616.75,
+    1428.7
+   ],
+   "back": [
+    634.25,
+    1427.35
+   ],
+   "roof_w": 6.6,
+   "kind": "roof",
+   "position": "verified",
+   "look": "estimated",
+   "end": "north-east"
+  },
+  {
+   "station": "Baikonur",
+   "ref": "1",
+   "osm": 2747763309,
+   "roof": "w1416109071",
+   "mouth": [
+    -1227.65,
+    1787.05
+   ],
+   "back": [
+    -1229.25,
+    1768.55
+   ],
+   "roof_w": 8.1,
+   "kind": "roof",
+   "position": "verified",
+   "look": "estimated",
+   "end": "west",
+   "note": "the reference numbers 1 to 3 are ours"
+  },
+  {
+   "station": "Baikonur",
+   "ref": "2",
+   "osm": 2747763313,
+   "roof": "w1416109072",
+   "mouth": [
+    -1292.1,
+    1727.75
+   ],
+   "back": [
+    -1290.3,
+    1748.9
+   ],
+   "roof_w": 7.6,
+   "kind": "roof",
+   "position": "verified",
+   "look": "estimated",
+   "end": "west",
+   "note": "the reference numbers 1 to 3 are ours"
+  },
+  {
+   "station": "Baikonur",
+   "ref": "3",
+   "osm": 2747763310,
+   "roof": "w1416109073",
+   "mouth": [
+    -1285.9,
+    1783.5
+   ],
+   "back": [
+    -1288,
+    1755.9
+   ],
+   "roof_w": 7,
+   "kind": "roof",
+   "position": "verified",
+   "look": "estimated",
+   "end": "west",
+   "note": "the reference numbers 1 to 3 are ours"
+  },
+  {
+   "station": "Auezov Theatre",
+   "ref": "1",
+   "osm": 1843825779,
+   "roof": "w442490594",
+   "mouth": [
+    -2064.2,
+    1674.6
+   ],
+   "back": [
+    -2082.85,
+    1675.75
+   ],
+   "roof_w": 7,
+   "kind": "glass",
+   "position": "verified",
+   "look": "verified",
+   "end": "east",
+   "note": "one of the three is on entrance-butler-2014.jpg; the other two are assumed alike"
+  },
+  {
+   "station": "Auezov Theatre",
+   "ref": "2",
+   "osm": 1843825775,
+   "roof": "w442490591",
+   "mouth": [
+    -2073.6,
+    1741.35
+   ],
+   "back": [
+    -2093.05,
+    1743.1
+   ],
+   "roof_w": 7.5,
+   "kind": "glass",
+   "position": "verified",
+   "look": "verified",
+   "end": "east",
+   "note": "see 1"
+  },
+  {
+   "station": "Auezov Theatre",
+   "ref": "3",
+   "osm": 1843825777,
+   "roof": "w442490597",
+   "mouth": [
+    -2144.75,
+    1746.7
+   ],
+   "back": [
+    -2121.5,
+    1745.2
+   ],
+   "roof_w": 7.4,
+   "kind": "glass",
+   "position": "verified",
+   "look": "verified",
+   "end": "east",
+   "note": "see 1"
+  }
+ ]
+}

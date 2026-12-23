@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
 import { H, map, net } from './map.js';
-import { on } from './world.js';
+import { W, on } from './world.js';
 import { hash } from './chunks.js';
 
 const CELL = 128;
@@ -303,7 +303,7 @@ function stroll(w, p, first) {
       s = rnd() * l.len,
       q = point(l, s),
       r = Math.hypot(q[0] - p.x, q[1] - p.z);
-    if (r > 125 || (!first && r < 45) || on('road', q[0], q[1])) continue;
+    if (r > 125 || (!first && r < 45) || on('road', q[0], q[1]) || W.blocked(q[0], q[1])) continue;
     Object.assign(w, { line: l, s, x: q[0], z: q[1], yaw: q[2] });
     return;
   }
@@ -323,6 +323,14 @@ function walkOn(w, dt, p) {
     d = Math.hypot(q[0] - w.x, q[1] - w.z);
   }
   if (d < 0.01) return;
+  if (W.blocked(q[0], q[1]) && !W.blocked(w.x, w.z)) {
+    // a metro entrance stands on the way: turn round
+    const { o, side, d: dir } = w.line,
+      back = pavement(o, side, 1 - dir, w.j);
+    w.s = Math.max(0, back.len - w.s);
+    w.line = back;
+    return;
+  }
   const y = Math.atan2(q[0] - w.x, q[1] - w.z);
   w.yaw += Math.atan2(Math.sin(y - w.yaw), Math.cos(y - w.yaw)) * Math.min(1, dt * 6);
   w.x += ((q[0] - w.x) / d) * w.v * dt;
@@ -334,6 +342,7 @@ function furnish(solid) {
   const S = map.chunk,
     by = new Map(),
     add = (n, x, z, ...r) => {
+      if (W.blocked(x, z)) return;
       const k = Math.floor(x / S) + '_' + Math.floor(z / S);
       let b = by.get(k);
       if (!b) by.set(k, (b = { lamps: [], parked: [], poles: [], signals: [[], []] }));
@@ -363,7 +372,7 @@ function furnish(solid) {
           if (r > 0.3) continue;
           const q = at(s, side * (e.w / 2 - 1));
           add('parked', q[0], q[1], 1, q[2] + (side < 0 && !e.one ? Math.PI : 0), 0, paint[(r * 26.6) | 0]);
-          solid(q[0] - 1.1, q[1] - 1.1, q[0] + 1.1, q[1] + 1.1);
+          if (!W.blocked(q[0], q[1])) solid(q[0] - 1.1, q[1] - 1.1, q[0] + 1.1, q[1] + 1.1);
         }
     for (const [k, n, end] of [
       [0, B, true],

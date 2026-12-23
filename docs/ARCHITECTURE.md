@@ -14,6 +14,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/places.js` | The sights: position, where you arrive, text. |
 | `src/landmarks/` | Places modelled by hand, one file each (`kbtu.js` is the example); `index.js` explains the format. |
 | `src/transport.js` | Lines, stops, rails and wires, vehicle bodies and interiors, `Vehicle`, arrival prediction. |
+| `src/metro/` | The metro. `index.js`: the `METRO` controller, the only part `game.js` calls. `line.js`: line, trains as a function of the clock. `station.js`: the shared platform, stair, escalator and ticket hall; `looks.js`: what makes each station itself. `train.js`, `people.js`, `kit.js` (materials, vaults, arcades), `street.js` (entrances). |
 | `src/koktobe.js` | Gondola on its real line, hilltop park, TV tower. |
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
@@ -63,6 +64,25 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - **Time of day and snow** are a small table of light settings that every material follows.
 - **The gondola** (`koktobe.js`): cabins on one closed loop, slow through stations, the player walks
   in and out.
+
+### The metro
+
+- Underground is **its own `THREE.Scene`**, straightened: z runs along the line from Raiymbek batyr, x across, platform
+  floor at 0. While `METRO.inside`, `G.step` moves only the metro and `G.render` draws only that scene, so the city is
+  neither simulated nor drawn. `G.p.x`, `G.p.z` keep the matching point on the real map.
+- Where a train is depends only on the clock (`trainAt`), so arrival boards are always right. Trains run every 204 s.
+- A street entrance is a hole cut in the ground of near chunks (`carve` in `chunks.js`). `groundAt(x, z, y)` goes down
+  into it only when the third argument is given, which only the player does. `METRO.clear` keeps props, parked cars and
+  passers-by off it.
+- Stations are built when a train or the player comes near; two are kept. The shiny floor is a mirrored copy of the
+  hall under a slightly clear floor, hidden on slow phones (`G.low`).
+- **Verified** (photos, OpenStreetMap): places and numbers of the 18 entrances, station order, lengths and names, the
+  look of the six halls, the glass roof at Auezov Theatre, the front of Zhibek Zholy. **Estimated:** ticket halls, street
+  roofs at Raiymbek batyr, Abay and Baikonur, the open stair at Almaly, side platforms of Zhibek Zholy, Almaly and Abay,
+  which end the art walls are on, section sizes, wording of announcements. **Invented:** trains turn back just beyond
+  Raiymbek batyr and Auezov Theatre, because the map ends there.
+- For tools: `METRO.visit(k, x, z, yaw, pitch, y)` stands in station `k` (0 to 5), `METRO.WAYS[i].out(a, b)` is a point
+  `a` to the side and `b` metres into entrance `i`.
 
 ## Known weak spots
 
