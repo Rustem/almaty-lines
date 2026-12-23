@@ -12,6 +12,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/world.js` | What you stand on and walk into: `groundAt`, `on('road' / 'water' / 'grass')`, `pushOut`, `solid`. |
 | `src/streets.js` | Cars and walkers on the network; lamps, parked cars and signals per chunk (`furnish`). |
 | `src/places.js` | The sights: position, where you arrive, text. |
+| `src/landmarks/` | Places modelled by hand, one file each (`kbtu.js` is the example); `index.js` explains the format. |
 | `src/transport.js` | Lines, stops, rails and wires, vehicle bodies and interiors, `Vehicle`, arrival prediction. |
 | `src/koktobe.js` | Gondola on its real line, hilltop park, TV tower. |
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |

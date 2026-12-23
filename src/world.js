@@ -1,12 +1,20 @@
 /* Almaty Lines - questions about the place you stand on: what you walk into, what you walk on. */
-import { KERB } from './map.js';
+import { H, KERB } from './map.js';
 import { pushOut as pushBoxes, solid } from './city.js';
 
 export const W = {
   city: null, // the City of chunks.js, once it exists
+  floors: [], // steps and terraces of the landmarks, see landmarks/index.js
   pad: null, // [x0, z0, x1, z1, height] a built platform above the ground: the park on Kok-Tobe
 };
 export { solid };
+const local = (f, x, z) => {
+  const c = Math.cos(f.m.yaw),
+    s = Math.sin(f.m.yaw),
+    dx = x - f.m.x,
+    dz = z - f.m.z;
+  return [dx * c - dz * s, dx * s + dz * c];
+};
 /* keep a circle out of buildings and street furniture; true if it touched something */
 export function pushOut(p, r) {
   const a = W.city?.pushOut(p, r),
@@ -17,6 +25,12 @@ export const onPad = (x, z) => W.pad && x > W.pad[0] && x < W.pad[2] && z > W.pa
 /* height of the surface above the terrain: 0 on the carriageway, KERB on pavements and lawns */
 export function groundAt(x, z) {
   if (onPad(x, z)) return W.pad[4];
+  for (const f of W.floors) {
+    if (Math.abs(x - f.m.x) > f.R || Math.abs(z - f.m.z) > f.R) continue;
+    const [a, b] = local(f, x, z);
+    if (a > f.x0 && a < f.x1 && b > f.z0 && b < f.z1)
+      return Math.max(KERB, f.m.base + f.h0 + ((f.h1 - f.h0) * (b - f.z0)) / (f.z1 - f.z0) - H(x, z));
+  }
   return W.city?.at(x, z)?.low ? W.city.groundAt(x, z) : KERB;
 }
 export const on = (n, x, z) => !!W.city?.on(n, x, z);

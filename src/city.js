@@ -1015,6 +1015,38 @@ const grit = (g, S, n, a, b, r = 1.6, hv = 60) => {
     lift(up ? 128 + rt() * hv : 128 - rt() * hv, x, y, w + 0.6, w + 0.6);
   }
 };
+/* the wings of the former Government House: sand-coloured blocks, dark wooden windows between slim ribs,
+   a granite foot with balustrades (reference/kbtu/p1180218.jpg) */
+const government = (g, e, W, H) => {
+  plaster(g, W, H, '#dcc3a0');
+  const m = H / 21,
+    bw = W / 4;
+  for (let y = 0, r = 0; y < H; y += 0.62 * m, r++) {
+    part(g, 'rgba(110,80,50,.2)', 100, 0, y, W, 1.2);
+    for (let x = (r % 2) * 32; x < W; x += 64) part(g, 'rgba(110,80,50,.14)', 104, x, y, 1.2, 0.62 * m);
+  }
+  part(g, '#7a4a42', 175, 0, H - 2.1 * m, W, 2.1 * m);
+  part(g, '#c4ae8c', 200, 0, H - 2.4 * m, W, 0.35 * m);
+  part(g, '#c9b390', 170, 0, 2.1 * m, W, 0.3 * m);
+  for (let b = 0; b < 4; b++) {
+    const x = (b + 0.5) * bw,
+      w = 1.5 * (bw / 3.9);
+    for (const [y, h] of [
+      [2.75, 2.3],
+      [7, 2.3],
+      [11.2, 2.3],
+      [15.3, 2.2],
+    ]) {
+      part(g, '#cbb48f', 165, x - w / 2 - 7, y * m - 5, w + 14, h * m + 12);
+      glass(g, x - w / 2, y * m, w, h * m, '#5a3a28', 2);
+      lit(e, x - w / 2, y * m, w, h * m, 0.35);
+      part(g, '#c4ae8c', 205, x - w / 2 - 9, (y + h) * m + 2, w + 18, 0.2 * m);
+    }
+    for (let k = -3; k <= 3; k++) part(g, '#c9b795', 200, x + k * 11 - 3, H - 3.35 * m, 6, 0.85 * m);
+    part(g, '#d4bd98', 190, b * bw - 6, 2.4 * m, 12, H - 4.8 * m);
+    part(g, '#bfa883', 225, b * bw - 11, 2.4 * m, 22, 0.75 * m);
+  }
+};
 function makeMaterials() {
   U.uN.value = softNoise();
   const L = (o) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
@@ -1262,6 +1294,7 @@ function makeMaterials() {
       side: THREE.DoubleSide,
     }),
     lm: facade(monumental),
+    gh: facade(government),
     ss: facade(sunscreen),
     st0: facade(stalin('#dcb068')),
     st1: facade(stalin('#cf9480')),
@@ -1336,7 +1369,7 @@ function makeMaterials() {
     M.yard.userData.noCast =
       true;
   M.ao.userData.noCast = M.man.userData.noCast = true;
-  M.facades = ['lm', 'ss', 'st0', 'st1', 'st2', 'st3', 'st4', 'st5', 'kh0', 'kh1', 'md0', 'md1', 'shop'].map(
+  M.facades = ['lm', 'gh', 'ss', 'st0', 'st1', 'st2', 'st3', 'st4', 'st5', 'kh0', 'kh1', 'md0', 'md1', 'shop'].map(
     (k) => M[k],
   );
   return M;

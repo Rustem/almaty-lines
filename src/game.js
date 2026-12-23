@@ -6,6 +6,7 @@ import { H, KERB, map, nearestRoad, net, streetName } from './map.js';
 import { City, hash } from './chunks.js';
 import { W, groundAt, hold as keepIn, on, pushOut, solid } from './world.js';
 import { furnish } from './streets.js';
+import { placeLandmarks, settleLandmarks } from './landmarks/index.js';
 import { PLACES as LANDMARKS } from './places.js';
 import {
   paths,
@@ -2464,7 +2465,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     $('title').classList.add('off');
     setTimeout(() => ($('title').hidden = true), 700);
     $('hud').hidden = false;
-    toast('KBTU · Old Square', 'Trams run along Tole Bi beside you. When the doors open at a stop, walk right in.');
+    toast('KBTU · Old Square', 'Trams run along Tole Bi behind you. When the doors open at a stop, walk right in.');
     hud();
   }
   G.start = start;
@@ -2481,6 +2482,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       return w > -14 && w < KT.L + 14 && Math.abs(dx * KT.r[0] + dz * KT.r[1]) < (w < 14 || w > KT.L - 14 ? 10 : 0);
     };
   function plant(c, g, near) {
+    if (near) placeLandmarks(c, g, M);
     const cull = (g.userData.cull = []),
       put = (list, geo, mat, n, f, shadow, y = KERB) => {
         if (!list.length) return;
@@ -2585,6 +2587,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     () => {
       size();
       M.far = L({ vertexColors: true });
+      settleLandmarks();
       props = furnish(solid);
       const P = W.pad;
       W.city = city = new City({
@@ -2635,7 +2638,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
         const k = p.S.n,
           home =
             p.line === 'tram'
-              ? p.stops.reduce((a, q) => (Math.hypot(q.x, q.z + 95) < Math.hypot(a.x, a.z + 95) ? q : a))
+              ? p.stops.reduce((a, q) => (Math.hypot(q.x, q.z - 108) < Math.hypot(a.x, a.z - 108) ? q : a))
               : null;
         for (let i = 0; i < k; i++)
           fleet.push(new Vehicle(p, ((p.len * i) / k + (home ? home.s - 42 + p.len : 0)) % p.len, world));

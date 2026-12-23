@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { H, KERB, map } from './map.js';
 import { col } from './city.js';
+import { skins } from './landmarks/index.js';
 
 const SURF = {
   // material, colour, height above the carriageway, colour from afar
@@ -118,7 +119,37 @@ function ground(d, ox, oz, near, out) {
       }
 }
 
+/* a projecting cornice with teeth along one wall */
+function ledge(out, a, e, nx, nz, l, top, gy, skin) {
+  const b = out.buf('plain'),
+    ux = (e[0] - a[0]) / l,
+    uz = (e[1] - a[1]) / l,
+    P = (s, d, y) => [a[0] + ux * s + nx * d, y, a[1] + uz * s + nz * d];
+  const face = (p, n, c) => {
+    const o = b.k,
+      u = p[1].map((v, i) => v - p[0][i]),
+      w = p[2].map((v, i) => v - p[0][i]);
+    for (const q of p) out.v(b, ...q, ...n, 0, 0, c, gy);
+    // wind each face to look along n, whichever way the wall runs
+    const d =
+      (u[1] * w[2] - u[2] * w[1]) * n[0] + (u[2] * w[0] - u[0] * w[2]) * n[1] + (u[0] * w[1] - u[1] * w[0]) * n[2];
+    d > 0 ? b.i.push(o, o + 1, o + 2, o, o + 2, o + 3) : b.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
+  };
+  const bar = (s0, s1, d, y0, y1, color) => {
+    const c = col(color);
+    face([P(s0, d, y0), P(s1, d, y0), P(s1, d, y1), P(s0, d, y1)], [nx, 0, nz], c);
+    face([P(s0, 0, y1), P(s1, 0, y1), P(s1, d, y1), P(s0, d, y1)], [0, 1, 0], c);
+    face([P(s0, 0, y0), P(s1, 0, y0), P(s1, d, y0), P(s0, d, y0)], [0, -1, 0], c);
+    face([P(s0, 0, y0), P(s0, d, y0), P(s0, d, y1), P(s0, 0, y1)], [-ux, 0, -uz], c);
+    face([P(s1, 0, y0), P(s1, d, y0), P(s1, d, y1), P(s1, 0, y1)], [ux, 0, uz], c);
+  };
+  bar(-0.3, l + 0.3, 0.3, top - 1.7, top - 1.35, skin.teeth);
+  for (let s = 0.4; s < l; s += 1) bar(s, s + 0.45, 0.7, top - 1.1, top - 0.6, skin.teeth);
+  bar(-0.9, l + 0.9, 0.95, top - 0.6, top + 0.1, skin.cornice);
+}
 function building(q, ox, oz, near, out, solids) {
+  const skin = skins.get(q.id); // a landmark's own dress; null: modelled by hand
+  if (near && skin === null) return;
   const rings = [q.p, ...(q.o || [])].map((r) => {
     const a = [];
     for (let i = 0; i < r.length; i += 2) a.push([ox + r[i] / 10, oz + r[i + 1] / 10]);
@@ -133,13 +164,16 @@ function building(q, ox, oz, near, out, solids) {
   }
   const mid = sum / rings[0].length,
     base = q.b ? mid + q.b : lo - 0.4,
-    top = mid + q.h,
+    tall = (near && skin?.h) || q.h,
+    top = mid + tall,
     seed = hash(q.id),
-    [mats, bay, tile] = WALL[q.s],
+    [mats, bay, tile] = near && skin ? [[skin.mat], skin.bay, skin.tile] : WALL[q.s],
     wall = out.buf(near ? mats[(seed * mats.length) | 0] : 'far'),
-    wc = near
-      ? col(q.c || (q.s === 7 ? '#b9b2a4' : '#fff'))
-      : col(q.c || FARWALL[q.s]).map((v) => v * (0.8 + seed * 0.25));
+    wc = skin
+      ? col(near ? skin.color : skin.far)
+      : near
+        ? col(q.c || (q.s === 7 ? '#b9b2a4' : '#fff'))
+        : col(q.c || FARWALL[q.s]).map((v) => v * (0.8 + seed * 0.25));
   rings.forEach((r, ri) => {
     for (let i = 0; i < r.length; i++) {
       const a = r[i],
@@ -151,7 +185,7 @@ function building(q, ox, oz, near, out, solids) {
         nz = ((a[0] - e[0]) / l) * s,
         u = l < 2 ? l / bay / 4 : Math.max(1, Math.round(l / bay)) / 4,
         v0 = (base - mid) / tile,
-        v1 = q.h / tile,
+        v1 = tall / tile,
         shade = near ? 1 : 0.82 + 0.18 * Math.abs(nz),
         c = shade === 1 ? wc : wc.map((v) => v * shade);
       const o = out.v(wall, a[0], base, a[1], nx, 0, nz, 0, v0, c, mid);
@@ -160,6 +194,7 @@ function building(q, ox, oz, near, out, solids) {
       out.v(wall, a[0], top, a[1], nx, 0, nz, 0, v1, c, mid);
       ri ? wall.i.push(o, o + 1, o + 2, o, o + 2, o + 3) : wall.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
       if (solids && !(q.b > 2.2)) solids.push([a[0], a[1], e[0], e[1], nx, nz]);
+      if (near && skin?.cornice && !ri) ledge(out, a, e, nx, nz, l, top, mid, skin);
     }
   });
   const V = rings.map((r) => r.map((p) => new THREE.Vector2(p[0], p[1]))),

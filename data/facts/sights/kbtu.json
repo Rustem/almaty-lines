@@ -1,0 +1,28 @@
+{
+  "slug": "kbtu",
+  "name": {
+    "en": "KBTU, former Government House",
+    "ru": "КБТУ, бывший Дом правительства",
+    "kk": "ҚБТУ, бұрынғы Үкімет үйі"
+  },
+  "osm": ["r3206854", "w1458055608", "w1458055607", "w1458055747"],
+  "x": 0,
+  "z": 0,
+  "facing": 174,
+  "height_m": {
+    "value": 27,
+    "status": "estimated",
+    "source": "Portico cornice above its terrace, measured on reference/kbtu/columns-2013.jpg against the 60 m OSM frontage (w1458055607 says 25)"
+  },
+  "floors": {
+    "value": 5,
+    "status": "verified",
+    "source": "https://informburo.kz/stati/v-almaty-otkryli-kruglyy-zal-gde-prinimali-zakon-o-nezavisimosti-kazahstana-reportazh.html (five storeys on a high plinth)"
+  },
+  "built": {
+    "value": 1957,
+    "status": "verified",
+    "source": "https://en.wikipedia.org/wiki/KBTU_Building and informburo.kz (begun 1938, resumed 1951, finished 1957)"
+  },
+  "blurb": "The former Government House of Soviet Kazakhstan, now a university, looks over Old Square through its giant white columns."
+}

@@ -5,10 +5,10 @@ export const PLACES = [
   P(
     'kbtu',
     'KBTU, former Government House',
-    3,
-    30,
-    -4,
-    -104,
+    6,
+    60,
+    -7,
+    101,
     "The grandest of the city's Stalin-era buildings, facing Old Square across Tole Bi.",
   ),
   P(
