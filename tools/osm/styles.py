@@ -77,7 +77,7 @@ def kind(r, main):
     if k == 'roof': return CANOPY                                # open: a roof on posts, never walls
     if k in SMALL and r['use'] == 'other': return SHED
     if t.get('building:material') == 'glass' and l >= 2: return GLASS
-    if not lived_in(r): return works(r['use'], k, y, l, golden and (wide >= 13.6 or odd), q)
+    if not lived_in(r): return works(r['use'], k, y, l, golden and (wide >= 13.6 or odd), q, r['sure'])
     flats = r['use'] == 'flats'
     if t.get('historic') in ('manor', 'building', 'house') and l <= 2 and not y: return MERCHANT
     if r['use'] == 'house' and not y: return HOUSE
@@ -104,8 +104,9 @@ def kind(r, main):
     if len(g.exterior.coords) > 14: return INFILL if q < .75 else CLAD
     if l <= 12: return INFILL if q < .4 else CLAD if q < .7 else LATTICE if golden else LOGGIA
     return CLAD if q < .72 else GLASS if q < .85 else INFILL
-def works(use, k, y, l, stately, q):
-    """Designs without flats. `stately`: a deep or L-shaped block in the Soviet-era centre, plastered rather than panelled."""
+def works(use, k, y, l, stately, q, sure):
+    """Designs without flats. `stately`: a deep or L-shaped block in the Soviet-era centre, plastered rather than panelled.
+    Not `sure` of the use: no glass front, which would be the loudest way to be wrong."""
     if use == 'other': return SHED if l <= 2 else RIBBON
     if use == 'public':
         if not y or y < 1959 or l <= 2: return PUBLIC
@@ -115,7 +116,7 @@ def works(use, k, y, l, stately, q):
     if use == 'shop' and l == 3: return RETAIL
     if y: return RIBBON if y < 1992 or l < 5 else GLASS
     if l <= 4: return PUBLIC if stately else RIBBON
-    return GLASS if l >= 7 or q < .35 else RIBBON if q < .75 else PUBLIC
+    return GLASS if sure and (l >= 7 or q < .35) else RIBBON if q < .75 else PUBLIC
 
 
 # ---------------------------------------------------------------- roof

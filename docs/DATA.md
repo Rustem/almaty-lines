@@ -63,3 +63,6 @@ Shop and office points are in `data/raw/uses.json` (2,050 on 23 December 2026), 
 that file the build still works, says so, and step 3 finds less.
 
 `tools/osm/check_buildings.py` tests all this in seconds, in all three years, with the game's own year code.
+
+After a change to the rules or corrections, rebuild with `bake.py`, `eras.py` and `skyline.py` (its view from above colours
+roofs by design). The routes, walks and bicycles depend only on outlines and stay as they are.

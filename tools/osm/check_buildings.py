@@ -110,15 +110,17 @@ def streets(rows, B):
         kind = 'modelled' if r['id'] in modelled else (('known' if named else 'guessed') if old else 'guessed' if not q.get('u') else 'inside' if q['u'] > 10 else 'known')
         for n in here: table[n][kind] += 1; table[n]['all'] += 1; table[n]['homes'] += kind == 'guessed' and q['s'] in styles.HOMES
         if here: total['all'] += 1; total[kind] += 1
-        if here and kind == 'guessed' and q['l'] >= 4:
-            e = seen.setdefault(r['whole'], dict(t=r['t'], see=0, l=0, e=q.get('e'), s=set(), n=set(), c=r['g'].centroid)); e['see'] += sum(here.values()); e['l'] = max(e['l'], q['l']); e['s'].add(styles.NAMES[q['s']]); e['n'] |= set(here)
+        if here and kind in ('guessed', 'inside') and q['l'] >= 4:
+            e = seen.setdefault(r['whole'], dict(t=r['t'], kind=kind, use=r['use'], see=0, l=0, e=q.get('e'), s=set(), n=set(), c=r['g'].centroid)); e['see'] += sum(here.values()); e['l'] = max(e['l'], q['l']); e['s'].add(styles.NAMES[q['s']]); e['n'] |= set(here)
     print(f'\n{"shapes facing the street":26}{"all":>6}{"modelled":>10}{"known":>7}{"by what is inside":>19}{"guessed":>9}{"  of those drawn as homes":>26}')
     for n in STREETS: c = table[n]; print(f'{n:26}{c["all"]:6}{c["modelled"]:10}{c["known"]:7}{c["inside"]:19}{c["guessed"]:9}{c["homes"]:26}')
     c = total; print(f'{"together, corners once":26}{c["all"]:6}{c["modelled"]:10}{c["known"]:7}{c["inside"]:19}{c["guessed"]:9}')
-    print(f'\n{len(seen)} buildings of 4 or more floors whose use is still guessed, most visible first (~ floors guessed too):')
-    for n, (i, e) in enumerate(sorted(seen.items(), key=lambda x: (-x[1]['see'], x[0])), 1):
-        t = e['t']; street = re.sub(' (Street|Avenue)$', '', english(t['addr:street'], t['addr:street'], t['addr:street'])) if 'addr:street' in t else 'no address,'
-        print(f'{n:3}. {street} {t.get("addr:housenumber", "")} | {"/".join(sorted(e["n"]))} | {i} | {"~" if e["e"] else ""}{e["l"]} floors | drawn as {", ".join(sorted(e["s"]))} | x {e["c"].x:.0f}, z {e["c"].y:.0f}')
+    for kind, what in (('inside', 'whose use is estimated from what is inside'), ('guessed', 'whose use is still guessed')):
+        some = sorted(((i, e) for i, e in seen.items() if e['kind'] == kind), key=lambda x: (-x[1]['see'], x[0]))
+        print(f'\n{len(some)} buildings of 4 or more floors {what}, most visible first (~ floors guessed too):')
+        for n, (i, e) in enumerate(some, 1):
+            t = e['t']; street = re.sub(' (Street|Avenue)$', '', english(t['addr:street'], t['addr:street'], t['addr:street'])) if 'addr:street' in t else 'no address,'
+            print(f'{n:3}. {street} {t.get("addr:housenumber", "")} | {"/".join(sorted(e["n"]))} | {i} | {"~" if e["e"] else ""}{e["l"]} floors | {e["use"] + ", " if e["use"] else ""}drawn as {", ".join(sorted(e["s"]))} | x {e["c"].x:.0f}, z {e["c"].y:.0f}')
 
 
 if __name__ == '__main__':
