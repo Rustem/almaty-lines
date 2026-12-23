@@ -49,6 +49,7 @@ import {
   buildCars,
   updateCars,
 } from './transport.js';
+import { METRO } from './metro/index.js';
 import { buildPeds, parade, peds, updatePeds } from './people/index.js';
 import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
 import { kioskLight, kiosks, placeKiosks, planKiosks } from './kiosks.js';
@@ -1004,7 +1005,17 @@ const LANDMARKS = placesThen(PLACES);
     if (!AC || !G.started) return;
     const t = AC.currentTime,
       set = (p, v) => p.setTargetAtTime(G.mute ? 0 : v, t, 0.15),
-      rd = wetness();
+      rd = METRO.inside ? 99 : wetness();
+    if (METRO.inside) {
+      const v = METRO.hum();
+      for (const k of ['city', 'river']) set(snd[k].g, 0);
+      set(snd.roll.g, clamp(v / 14, 0, 1) * 0.5);
+      set(snd.eng.g, v > 0.3 ? 0.03 : 0);
+      snd.eng.o.frequency.setTargetAtTime(80 + v * 26, t, 0.15);
+      snd.eng.o2.frequency.setTargetAtTime(120 + v * 39, t, 0.15);
+      snd.eng.f.frequency.setTargetAtTime(420 + v * 30, t, 0.2);
+      return;
+    }
     set(snd.city.g, 0.1);
     set(snd.river.g, clamp(1 - rd / 45, 0, 1) * 0.35);
     let b = null,
@@ -1179,7 +1190,7 @@ const LANDMARKS = placesThen(PLACES);
 
   /* ---------- player ---------- */
   function jump() {
-    if (!G.ride && !G.gon && G.p.air < 0.05) G.p.vy = 4.6;
+    if (!G.ride && !G.gon && !METRO.inside && G.p.air < 0.05) G.p.vy = 4.6;
   }
   let bob = 0;
   function walk(dt) {
@@ -1235,6 +1246,7 @@ const LANDMARKS = placesThen(PLACES);
       p.z = clamp(p.z, KT.cz - KT.hz + 1, KT.cz + KT.hz - 1);
     } else {
       keepIn(p, map);
+      if (METRO.street(p)) return;
     }
     nearC = null;
     if (G.time > cabinWait) {
@@ -1632,6 +1644,7 @@ const LANDMARKS = placesThen(PLACES);
     waveV = null;
   function act(i) {
     if (!G.started) return;
+    if (METRO.inside) return METRO.act(i);
     const r = G.ride;
     if (G.gon) {
       if (i === 0) G.gon.c.o.end ? leaveCabin() : toast('Enjoy the view', 'You can step out at the next station.');
@@ -1812,6 +1825,7 @@ const LANDMARKS = placesThen(PLACES);
       trace(p.p.filter((_, i) => i % 6 === 0).flat(), true);
       g.stroke();
     }
+    METRO.drawMap(g, mx, mz);
     g.strokeStyle = '#6b7f86';
     g.setLineDash([8, 6]);
     trace([...KT.A, ...KT.B]);
@@ -1840,7 +1854,13 @@ const LANDMARKS = placesThen(PLACES);
     g.fillStyle = '#d9d2bf';
     g.fillRect(0, 0, w, w);
     g.translate(w / 2, w / 2);
-    const yaw = G.gon ? G.gon.c.o.yaw + G.gon.yaw : G.ride ? G.ride.v.yaw + (G.ride.out ? 0 : G.ride.yaw) : G.p.yaw;
+    const yaw = METRO.inside
+      ? METRO.yaw
+      : G.gon
+        ? G.gon.c.o.yaw + G.gon.yaw
+        : G.ride
+          ? G.ride.v.yaw + (G.ride.out ? 0 : G.ride.yaw)
+          : G.p.yaw;
     g.rotate(yaw - Math.PI);
     g.scale(k, k);
     g.drawImage(mapC, -mx(G.p.x), -mz(G.p.z));
@@ -1853,6 +1873,7 @@ const LANDMARKS = placesThen(PLACES);
       g.fill();
       g.stroke();
     }
+    METRO.signs(g, mx, mz, 8 / k, Math.PI - yaw, mx(G.p.x), mz(G.p.z), w / k);
     for (const l of LANDMARKS) {
       g.fillStyle = G.stamps[l.id] ? '#2f7d5b' : '#1f2a30';
       g.save();
@@ -1891,6 +1912,7 @@ const LANDMARKS = placesThen(PLACES);
     g.drawImage(mapC, 0, 0);
     const sm = innerWidth < 820,
       F = sm ? 44 : 24;
+    METRO.signs(g, mx, mz, sm ? 17 : 11);
     g.font = `600 ${F}px "Golos Text",Arial`;
     g.textAlign = 'center';
     // name the longest streets once each, along the street, where no other name is
@@ -1969,6 +1991,7 @@ const LANDMARKS = placesThen(PLACES);
         b.onclick = () => go(l);
         return b;
       }),
+      ...METRO.buttons(go),
     );
   }
   function go(l) {
@@ -1980,6 +2003,7 @@ const LANDMARKS = placesThen(PLACES);
     }
     G.gon = null;
     nearC = null;
+    METRO.quit();
     Object.assign(G.p, {
       top: !!l.top,
       x: l.sx,
@@ -2012,6 +2036,10 @@ const LANDMARKS = placesThen(PLACES);
       if (e.textContent !== t) e.textContent = t;
     };
   function hud() {
+    if (METRO.inside) {
+      METRO.hud({ show, txt, timetable });
+      return mini();
+    }
     const p = G.p,
       s = p.top || G.gon ? null : streetName(p.x, p.z),
       r = G.ride;
@@ -2514,6 +2542,17 @@ const LANDMARKS = placesThen(PLACES);
   function step(dt) {
     G.time += dt;
     readInput();
+    METRO.step(dt);
+    if (METRO.inside) {
+      // the city above waits
+      hT -= dt;
+      if (hT < 0) {
+        hT = 0.16;
+        hud();
+        updateSound(0.16);
+      }
+      return;
+    }
     for (const v of fleet) v.update(dt, G);
     updateCars(dt, G);
     updatePeds(dt, G);
@@ -2597,7 +2636,7 @@ const LANDMARKS = placesThen(PLACES);
     }
   }
   G.step = step;
-  G.render = () => renderer.render(scene, cam);
+  G.render = () => (METRO.inside ? METRO.render(renderer) : renderer.render(scene, cam));
   G.reflect = reflect;
   G.undergrowth = () => {
     ux = 1e9;
@@ -2755,6 +2794,7 @@ const LANDMARKS = placesThen(PLACES);
   };
   function plant(c, g, near) {
     placeLandmarks(c, g, M, near);
+    METRO.plant(c, g, M);
     if (!c.treed) {
       // trees of a chunk are handed over once; the pools choose full crowns, light ones or far ones by distance
       c.treed = true;
@@ -2881,9 +2921,9 @@ const LANDMARKS = placesThen(PLACES);
       await new Promise((r) => setTimeout(r, 4));
     } while (id === settling && (city.pending || city.jobs));
     if (id !== settling) return;
-    if (G.started && !G.ride && !G.gon) cam.position.set(G.p.x, H(G.p.x, G.p.z) + G.p.y + 1.68, G.p.z);
+    if (G.started && !G.ride && !G.gon && !METRO.inside) cam.position.set(G.p.x, H(G.p.x, G.p.z) + G.p.y + 1.68, G.p.z);
     ux = 1e9;
-    if (G.p.y < 3 && !G.ride && !G.gon) pushOut(G.p, 0.4);
+    if (G.p.y < 3 && G.p.y > -1 && !G.ride && !G.gon && !METRO.inside) pushOut(G.p, 0.4);
     visible();
   }
   G.settle = settle;
@@ -2895,6 +2935,19 @@ const LANDMARKS = placesThen(PLACES);
       size();
       M.far = farCity(L({ vertexColors: true }), U.uSnow);
       settleLandmarks();
+      METRO.prepare();
+      W.blocked = METRO.clear;
+      METRO.init({
+        G,
+        cam,
+        input: I,
+        toast,
+        settle,
+        applyLight,
+        streetName,
+        touch,
+        ground: (p) => (p.y = groundAt(p.x, p.z, p.y)),
+      });
       props = furnish(solid);
       lamps = lampPoints(props, range.userData.lights);
       scene.add(lamps);
@@ -2905,8 +2958,9 @@ const LANDMARKS = placesThen(PLACES);
         near: touch ? 210 : 300,
         far: FAR,
         fine: touch ? 60 : 100,
-        replaced: new Set(TOWER_PARTS),
-        clear: (x, z) => (x > P[0] - 6 && x < P[2] + 6 && z > P[1] - 6 && z < P[3] + 6) || underCable(x, z),
+        replaced: new Set([...TOWER_PARTS, ...METRO.replaced]),
+        clear: (x, z) =>
+          (x > P[0] - 6 && x < P[2] + 6 && z > P[1] - 6 && z < P[3] + 6) || underCable(x, z) || METRO.clear(x, z),
         plant,
         unplant,
         stops,

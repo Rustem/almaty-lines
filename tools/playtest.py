@@ -442,17 +442,91 @@ def people(page):
     check(r < 4, 'moving everybody costs little', f'{r:.2f} ms a frame here')
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'light': light, 'eras': eras, 'people': people}
+METRO_WALK = """
+/* walks with the W key to a point of the station (its own coordinates, z from the middle of the platform) */
+window.toward = (x, z, near = .3, max = 2500) => { const s = METRO.LINE.stations[METRO.k].s; key('KeyW', 1);
+  for (let i = 0; i < max; i++) { const dx = x - METRO.q.x, dz = z - (METRO.q.z - s);
+    if (!METRO.inside || METRO.ride || Math.hypot(dx, dz) < near) { key('KeyW', 0); return true; }
+    G.p.yaw = Math.atan2(dx, dz); G.step(.04); }
+  key('KeyW', 0); return false; };
+/* the way between ticket hall and platform, on the belt that runs there */
+window.belt = (e, down) => METRO.station().walk.filter(r => r[6] && Math.sign(r[1] + r[3]) == e && (r[6] * e < 0) == down)[0];
+window.downstairs = () => { const x = METRO.station().exits.reduce((a, b) => Math.hypot(b.x - METRO.q.x, b.z + METRO.station().st.s - METRO.q.z) < Math.hypot(a.x - METRO.q.x, a.z + METRO.station().st.s - METRO.q.z) ? b : a), e = x.e, b = belt(e, true);
+  const far = b ? Math.max(Math.abs(b[1]), Math.abs(b[3])) : 0, X = b ? (b[0] + b[2]) / 2 : 0;
+  const top = b ? far + 3.4 : 60; let ok = toward(x.x, x.z - 3 * e); ok = ok && toward(.55, (top + 9.5) * e) && toward(.55, (top + 5) * e);
+  if (b) ok = ok && toward(X, (far + 1) * e) && toward(X, (Math.min(Math.abs(b[1]), Math.abs(b[3])) - .6) * e);
+  return ok && toward(0, 55 * e) && toward(e > 0 ? 1.6 : -1.6, 48 * e) && Math.abs(METRO.q.y) < .01; };
+window.upstairs = async (x) => { const e = x.e, b = belt(e, false), lo = b && Math.min(Math.abs(b[1]), Math.abs(b[3])), far = b && Math.max(Math.abs(b[1]), Math.abs(b[3])), X = b ? (b[0] + b[2]) / 2 : 0;
+  const top = b ? far + 3.4 : 60; let ok = toward(1.6 * (Math.sign(METRO.q.x) || 1), 48 * e) && toward(0, 51 * e) && toward(0, (b ? 59.6 : 61) * e);
+  if (b) ok = ok && toward(X, (lo - .5) * e) && toward(X, (far + .8) * e);
+  ok = ok && toward(.55, (top + 5) * e) && toward(.55, (top + 9.5) * e) && toward(x.x, x.z - 3 * e) && toward(x.x, x.out + 1 * e);
+  for (let i = 0; i < 400 && METRO.busy(); i++) await new Promise(r => setTimeout(r, 25));
+  return ok && !METRO.inside; };
+window.walkIn = (w) => { const [x, z] = w.out(0, -4.5); Object.assign(G.p, {x, z, yaw: w.yaw, pitch: 0, mx: 0, mz: 0, vy: 0, top: false}); G.p.y = .2; key('KeyW', 1);
+  let i = 0, low = 0; while (!METRO.inside && i < 400) { G.p.yaw = w.yaw; G.step(.04); low = Math.min(low, G.p.y); i++; } key('KeyW', 0); return [METRO.inside, low]; };
+"""
+
+
+def metro(page):
+    """Down a street entrance, through the gates, onto a train by its doors, along the line, up on another street."""
+    page.evaluate(METRO_WALK + ';0')
+    r = page.evaluate("() => [METRO.LINE.stations.length, METRO.WAYS.length]")
+    check(r[0] == 6 and r[1] == 18, 'six stations and all their mapped entrances', r)
+    r = page.evaluate("() => { const w = METRO.WAYS.find(w => w.st.n.en == 'Abay'); return walkIn(w); }")
+    check(r[0] and r[1] < -4.5, 'the player walks down the stairs in the street into the station', f'{r[1]:.1f} m')
+    r = page.evaluate("() => { G.hud(); G.render(); return [G.renderer.info.render.calls, G.renderer.info.render.triangles, document.getElementById('board').textContent]; }")
+    check(r[0] < 160 and r[1] < 200000 and 'Raiymbek' in r[2], 'underground only the metro is drawn', r)
+    check(page.evaluate('downstairs()'), 'through the gates and down the escalator to the platform')
+    r = page.evaluate("""() => { const b = METRO.station(), L = b.L, g = L.arcade ? L.arcade.zs.reduce((a, z) => Math.abs(z + 20) < Math.abs(a + 20) ? z : a, 99) : -20, side = -1;
+      toward(side * 1.5, g); toward(side * (L.hw - 1.6), g); let t, i = 0;
+      while (!(t = METRO.states.find(t => t.stop && t.k == METRO.k && t.dir == 1 && t.door > .95 && t.left > 12)) && i < 9000) { G.step(.04); i++; }
+      if (!t) return null; const s = b.st.s, d = METRO.DOORS.map(d => t.z - s + d).reduce((a, z) => Math.abs(z - g) < Math.abs(a - g) ? z : a, 99);
+      const shut = METRO.ride; toward(side * (L.hw - 1), d); toward(side * (L.hw + 1), d); return [i * .04, !!METRO.ride, METRO.k]; }""")
+    check(r and r[1], 'a train comes and the player walks in through its doors', r)
+    r = page.evaluate("""() => { const k = METRO.k, r = METRO.ride, t = METRO.states[r.i]; while (t.stop) G.step(.04);
+      let lo = 9, hi = -9, z0 = r.lz, z1 = r.lz, v = 0; key('KeyW', 1); for (let i = 0; !t.stop && i < 6000; i++) { G.p.yaw = i % 500 < 380 ? (i % 1000 < 500 ? 0 : Math.PI) : i / 9; G.step(.04);
+        if (!METRO.ride) break; v = Math.max(v, t.v); lo = Math.min(lo, r.lx); hi = Math.max(hi, r.lx); z0 = Math.min(z0, r.lz); z1 = Math.max(z1, r.lz); }
+      key('KeyW', 0); return [!!METRO.ride, lo, hi, z1 - z0, v, METRO.k - k]; }""")
+    check(r[0] and r[1] > -1 and r[2] < 1, 'walking about in the moving train, never through its walls', [round(x, 2) for x in r[1:5]])
+    check(r[3] > 15 and r[4] > 12, 'the gangways join the cars and the train gets up to speed')
+    check(r[5] == 1, 'it brings the player to the next station')
+    r = page.evaluate("""() => { const r = METRO.ride, t = METRO.states[r.i]; Object.assign(r, {lx: 0, lz: METRO.DOORS[5] + 1.9, mx: 0, mz: 0}); adv(2, .04); G.hud();
+      for (let i = 0; i < 40 && document.getElementById('a3').hidden; i++) { r.lz += .2; G.step(.02); G.hud(); }
+      tap('a3'); const a = !!r.seat; tap('a3'); const b = !r.seat; let i = 0;
+      while (!(t.stop && t.door > .9 && t.left > 5) && i < 9000) { G.step(.04); i++; } G.hud(); const l = document.getElementById('a0').textContent; tap('a0'); return [a, b, l, !METRO.ride, METRO.k]; }""")
+    check(r[0] and r[1] and r[3], 'sit, stand up, and step off at a station', r)
+    r = page.evaluate("""async () => { const b = METRO.station(), L = b.L, s = b.st.s, z = METRO.q.z - s, g = L.arcade ? L.arcade.zs.reduce((a, q) => Math.abs(q - z) < Math.abs(a - z) ? q : a, 1e9) : z, side = Math.sign(METRO.q.x);
+      const a = toward(side * (L.hw - 1), g) && toward(side * 1.6, g), x = b.exits[0], up = await upstairs(x), w = METRO.WAYS.find(w => w.d == x.d);
+      const y = G.p.y; key('KeyW', 1); for (let i = 0; i < 200; i++) { G.p.yaw = w.yaw + Math.PI; G.step(.04); } key('KeyW', 0);
+      return [a, up, y, G.p.y, Math.hypot(G.p.x - w.x, G.p.z - w.z), w.st.n.en]; }""")
+    check(r[0] and r[1] and r[3] > -.3 and r[4] < 45, 'the player comes up the stairs on another street', r)
+    bad = page.evaluate("""async () => { const bad = []; for (const w of METRO.WAYS) { const a = walkIn(w)[0], b = a && downstairs(), c = b && await upstairs(METRO.station().exits.find(x => x.d == w.d));
+        if (!c) { bad.push([w.st.n.en, w.d.ref, a, b, METRO.q.x, METRO.q.y, METRO.q.z - METRO.LINE.stations[METRO.k].s]); METRO.quit(); } } return bad; }""")
+    check(not bad, 'every entrance leads down to its platform and back up', bad)
+    r = page.evaluate("""() => { walkIn(METRO.WAYS[0]); downstairs(); const T = G.time; G.go({sx: -40, sz: -99, yaw: 0}); adv(5); return [METRO.inside, G.p.x, G.p.y]; }""")
+    check(not r[0] and abs(r[1] + 40) < 3, 'the map takes the player out of the metro', r)
+
+
+def before_metro(page):
+    r = page.evaluate("() => [METRO.WAYS.length, METRO.inside]")
+    check(r[0] == 0, 'no metro before it opened in December 2011')
+
+
+SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'light': light, 'eras': eras, 'people': people, 'metro': metro}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
-    runs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in names]
-    for r in runs: print(r.communicate()[0], flush=True)
-    bad = [n for n, r in zip(names, runs) if r.returncode]
+    from concurrent.futures import ThreadPoolExecutor
+    def one(n):
+        r = subprocess.run([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        print(r.stdout, flush=True)
+        return r.returncode
+    with ThreadPoolExecutor(3) as pool:      # three games at a time: more than that and a busy computer is too slow to load them
+        bad = [n for n, c in zip(names, pool.map(one, names)) if c]
     print('SECTIONS FAILED: ' + ', '.join(bad) if bad else 'ALL SECTIONS PASSED')
     sys.exit(1 if bad else 0)
 for name in sys.argv[1:]:
     print('\n== ' + name)
-    with game() as page:      # a fresh game for each section
+    with game(**({'year': 2000} if name == 'metro-before' else {})) as page:      # a fresh game for each section
         SECTIONS[name](page)
 print('\n' + (f'{len(FAILED)} FAILED: ' + '; '.join(FAILED) if FAILED else 'all passed'))
 sys.exit(1 if FAILED else 0)

@@ -66,8 +66,8 @@ def open_game(b, url, width=1000, height=600, mobile=False, start=True):
 
 
 @contextlib.contextmanager
-def game(**kw):
+def game(year=None, **kw):
     srv = serve()
     with browser() as b:
-        yield open_game(b, f'http://127.0.0.1:{srv.server_address[1]}/index.html?test', **kw)
+        yield open_game(b, f'http://127.0.0.1:{srv.server_address[1]}/index.html?test' + (f'&year={year}' if year else ''), **kw)
     srv.shutdown()

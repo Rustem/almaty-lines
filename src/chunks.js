@@ -7,6 +7,7 @@ import { farOut, skins } from './landmarks/index.js';
 import { covered, streetscape } from './streetscape.js';
 import { house, squareOf } from './facades.js';
 import { buildingsThen } from './era.js';
+import { W } from './world.js';
 
 const SURF = {
   // material, colour, height above the carriageway, colour from afar
@@ -74,7 +75,49 @@ class Mesher {
   }
 }
 
+/* what is left of a triangle outside the wells of the metro entrances: a list of convex [x, z] polygons */
+function carve(tri, wells) {
+  let left = [tri];
+  for (const { hole } of wells) {
+    const next = [];
+    for (const whole of left) {
+      const keep = [];
+      let p = whole;
+      for (let e = 0; e < 4 && p.length > 2; e++) {
+        const [ax, az] = hole[e],
+          [bx, bz] = hole[(e + 1) % 4],
+          side = (q) => (bx - ax) * (q[1] - az) - (bz - az) * (q[0] - ax),
+          s = Math.sign(side(hole[(e + 2) % 4])),
+          inn = [],
+          out = [];
+        p.forEach((a, i) => {
+          const b = p[(i + 1) % p.length],
+            u = side(a) * s,
+            v = side(b) * s;
+          (u > 0 ? inn : out).push(a);
+          if (u * v < 0) {
+            const t = u / (u - v),
+              c = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            inn.push(c);
+            out.push(c);
+          }
+        });
+        if (out.length > 2) keep.push(out);
+        p = inn;
+      }
+      p.length > 2 ? next.push(...keep) : next.push(whole);
+    }
+    left = next;
+  }
+  return left;
+}
 function ground(d, ox, oz, near, out) {
+  const S = map.chunk,
+    wells = near
+      ? W.wells.filter((w) =>
+          w.hole?.some(([x, z]) => x > ox - 30 && x < ox + S + 30 && z > oz - 30 && z < oz + S + 30),
+        )
+      : [];
   for (const n in d.ground) {
     const [mat, color, up, farC] = SURF[n];
     if (near && !mat) continue;
@@ -83,6 +126,28 @@ function ground(d, ox, oz, near, out) {
       c = col(near ? color : farC);
     for (let i = 0; i < f.length; i += 6) {
       const id = [];
+      if (wells.length) {
+        const t = [0, 2, 4].map((k) => [ox + f[i + k] / 10, oz + f[i + k + 1] / 10]),
+          hit = wells.filter(
+            (w) =>
+              Math.max(...t.map((q) => q[0])) > w.x - w.R &&
+              Math.min(...t.map((q) => q[0])) < w.x + w.R &&
+              Math.max(...t.map((q) => q[1])) > w.z - w.R &&
+              Math.min(...t.map((q) => q[1])) < w.z + w.R,
+          );
+        if (hit.length) {
+          for (const p of carve(t, hit)) {
+            const v = p.map(([x, z]) => {
+                const h = H(x, z);
+                return out.v(b, x, h + up, z, 0, 1, 0, x / 4, z / 4, c, h);
+              }),
+              turn = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]);
+            for (let k = 1; k + 1 < v.length; k++)
+              turn < 0 ? b.i.push(v[0], v[k], v[k + 1]) : b.i.push(v[0], v[k + 1], v[k]);
+          }
+          continue;
+        }
+      }
       for (let k = 0; k < 6; k += 2) {
         const x = ox + f[i + k] / 10,
           z = oz + f[i + k + 1] / 10,
@@ -109,6 +174,7 @@ function ground(d, ox, oz, near, out) {
           nz = (x0 - x1) / l,
           h0 = H(x0, z0),
           h1 = H(x1, z1);
+        if (wells.length && W.wellAt((x0 + x1) / 2, (z0 + z1) / 2) !== null) continue;
         // a kerbstone: two faces and a top, a little proud of the pavement
         const S = 0.08,
           T = KERB + 0.015,

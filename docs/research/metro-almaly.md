@@ -42,11 +42,13 @@ stained-glass wall closing one end. [V photos]
 - No free-standing columns. The supports are wide pylons between the arches. [V]
 - Arch shape: slightly pointed top with soft "shoulders", like a yurt door or ogee; legs nearly vertical, leaning
   with the wall. [V]
-- Frame: a band about 0.4 m wide [E] of polished dark brown marble with light flecks, lining the whole passage. [V]
+- Frame: a band about 0.4 m wide [E] of polished dark brown marble with light flecks, lining only the front of the
+  passage (about 0.5 to 1 m [E]); behind it the passage wall is the cream mosaic described below. [V, all three hall photos]
   Colour `#33261a`, flecks `#685739`.
 - Plinth: same marble, about 0.45 m high [E], along the whole wall. [V]
 - Pylon face: small square marble mosaic tiles. Pattern: a diagonal lattice (large diamonds, double tan lines), each
-  diamond filled with four curling ram's-horn spirals (qoshqar muiiz). [V] Ground `#cfc3a5`, lines `#94805f`. [E]
+  diamond filled right up to the bands with four curling ram's-horn spirals (qoshqar muiiz). [V] The spirals are cream
+  lines `#cfc3a5` on a tan ground `#b59a6c`; the bands are double, dark tan `#94805f` between cream lines. [E colours]
   Draw it once on a canvas and repeat; diamond about 1.2 x 1.5 m [E].
 - Seen through each arch: a plain warm cream-yellow mosaic surface with a brown plinth. [V] `#b89a62` to `#c7b88c`.
 

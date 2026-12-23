@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
 import { H, map, net } from './map.js';
-import { on } from './world.js';
+import { W, on } from './world.js';
 import { hash, onSurface } from './chunks.js';
 import { THEN } from './era.js';
 import { PAINTS, second } from './cars-then.js';
@@ -300,6 +300,7 @@ function furnish(solid) {
   const S = map.chunk,
     by = new Map(),
     add = (n, x, z, ...r) => {
+      if (W.blocked(x, z)) return;
       const k = Math.floor(x / S) + '_' + Math.floor(z / S);
       let b = by.get(k);
       if (!b) by.set(k, (b = { lamps: [], lanterns: [], parked: [], poles: [], signals: [[], []] }));
@@ -341,6 +342,7 @@ function furnish(solid) {
           const r = h(s.toFixed(1) + side);
           if (r > 0.3 * THEN.parked) continue;
           const q = at(s, side * (e.w / 2 - 1));
+          if (W.blocked(q[0], q[1])) continue;
           add(
             'parked',
             q[0],

@@ -2,7 +2,7 @@
    is their turn. A walker w leads its group; it keeps x, z, yaw, line (a pavement), s (metres along it) and mode:
    'walk', 'wait' at the kerb, 'cross', 'stop' (looks at something, talks), 'off' (nowhere to be). */
 import { net } from '../map.js';
-import { on, pushOut } from '../world.js';
+import { W, on, pushOut } from '../world.js';
 import { cars, crossing, near, pavement, point, walkway } from '../streets.js';
 import { random } from './look.js';
 import { pathsNear } from './paths.js';
@@ -166,7 +166,7 @@ export function place(w, p, r0, r1, seen, gather = 0) {
       q = point(l, s);
     }
     const r = Math.hypot(q[0] - p.x, q[1] - p.z);
-    if (r > r1 || r < r0 || on('road', q[0], q[1]) || seen?.(q[0], q[1], r)) continue;
+    if (r > r1 || r < r0 || on('road', q[0], q[1]) || W.blocked(q[0], q[1]) || seen?.(q[0], q[1], r)) continue;
     const c = { x: q[0], z: q[1] };
     if (pushOut(c, 0.3)) continue;
     Object.assign(w, { line: l, s, x: q[0], z: q[1], yaw: q[2], mode: 'walk', stuck: 0, dodge: 0 });
@@ -199,6 +199,15 @@ export function join(w) {
   w.stuck = 0;
 }
 
+/* turn round and go back the same way */
+function back(w) {
+  const l = w.line,
+    side = l.o.e && !walkway(l.o.e, -l.side, 1 - l.d) ? l.side : -l.side;
+  w.stuck = 0;
+  w.line = pavement(l.o, side, 1 - l.d, w.j);
+  w.s = Math.max(0, w.line.len - w.s);
+  w.mode = 'walk';
+}
 export function walkOn(w, dt, G) {
   const time = G.time,
     p = G.p;
@@ -227,6 +236,7 @@ export function walkOn(w, dt, G) {
     d = Math.hypot(q[0] - w.x, q[1] - w.z);
   }
   if (d < 0.01) return;
+  if (w.mode === 'walk' && W.blocked(q[0], q[1]) && !W.blocked(w.x, w.z)) return back(w); // a metro entrance
   let y = Math.atan2(q[0] - w.x, q[1] - w.z);
   if (w.dodge) y -= Math.atan2(w.dodge, 1.6);
   // the player in the way: slow down a little and walk round, on the side that is nearer to the way already taken
@@ -250,11 +260,7 @@ export function walkOn(w, dt, G) {
   w.stuck = got < v * dt * 0.2 && v > 0.5 ? (w.stuck || 0) + dt : Math.max(0, (w.stuck || 0) - dt);
   if (w.stuck > 1.5) {
     // something stands in the way: turn back
-    const l = w.line;
-    w.stuck = 0;
-    w.line = pavement(l.o, -l.side, 1 - l.d, w.j);
-    w.s = Math.max(0, w.line.len - w.s);
-    w.mode = 'walk';
+    back(w);
   }
   if (w.mode !== 'cross') return;
   if (!w.mark) crossing.push((w.mark = {}));
