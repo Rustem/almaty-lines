@@ -559,16 +559,21 @@ function bays(B, ax, az, bx, bz, n) {
   }
   attic(B, f, 1.6);
 }
+/* The block of the entrance runs on into the slanted faces of the towers either side, or daylight shows through the
+   joint: at the depth of its glass wall those faces are at x = 15, at the ends of its attic at 14.95 */
+const JOIN = 15.5, // where the recessed wall and the granite end, inside the tower
+  ATTIC_END = [15.1, 20.23];
 /* the middle of the west front */
 function entrance(B) {
   const D = -2.6, // the glass wall behind the attic face, z = 20.4
     f = frame(-14.5, 23, 14.5, 23),
-    C = 14.5; // s of the middle
-  face(B, f, 0, C - 4.3, D, 0, CORNICE);
-  face(B, f, C + 4.3, 29, D, 0, CORNICE);
+    C = 14.5, // s of the middle
+    IN = JOIN - C; // how far the wall runs on past the ends of f
+  face(B, f, -IN, C - 4.3, D, 0, CORNICE);
+  face(B, f, C + 4.3, 29 + IN, D, 0, CORNICE);
   face(B, f, C - 4.3, C + 4.3, D, 12, CORNICE);
-  plinth(B, f, 0, C - 4.3, D);
-  plinth(B, f, C + 4.3, 29, D);
+  plinth(B, f, -IN, C - 4.3, D);
+  plinth(B, f, C + 4.3, 29 + IN, D);
   for (const s of [-1, 1]) {
     // first pier, middle pier, last pier; towards the tower the last one runs straight up to the attic
     const E = -1.9, // the slit by the portal sits further forward, or the deep portal would hide it from the steps
@@ -582,7 +587,7 @@ function entrance(B) {
     for (const [x, w, top] of [
       [7.6, 0.52, CAP - 0.2],
       [10.5, 0.52, CAP - 0.2],
-      [13.75, 0.8, CORNICE - 0.3],
+      [14.3, 1, CORNICE - 0.3], // the dark slit right beside the tower
     ])
       pane(B, f, at(x) - w / 2, at(x) + w / 2, D + 0.04, LEDGE, top, P.slit);
     archGlass(B, f, at(9.05), 1.8, D);
@@ -679,9 +684,9 @@ function entrance(B) {
   pane(B, f, C - 2.25, C + 2.25, -1.85, 0, 3.15, P.doors);
   face(B, f, C - 4.3, C + 4.3, D - 0.02, 0, 5, DEEP);
   // the chamfered ends of the attic and its front
-  attic(B, frame(-14.5, 20.8, -12.2, 23), 2);
+  attic(B, frame(-ATTIC_END[0], ATTIC_END[1], -12.2, 23), 2);
   attic(B, frame(-12.2, 23, 12.2, 23), 2.6);
-  attic(B, frame(12.2, 23, 14.5, 20.8), 2);
+  attic(B, frame(12.2, 23, ...ATTIC_END), 2);
 }
 
 /* a regular many-sided ring at height y, one flat side facing +z */
@@ -1133,22 +1138,36 @@ const PAVED = [
       ]
     : [[-17, 17, 36.8, 45], [-5, 5, 45, 115], ...BEDS]),
 ];
+const within = (list, x, z, m) => list.some(([x0, x1, z0, z1]) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m);
+/* from the world back to the museum's own x and z */
+function inward(out) {
+  const [ox, oz] = out(0, 0),
+    [ax, az] = out(1, 0),
+    c = ax - ox,
+    s = oz - az;
+  return (x, z) => [(x - ox) * c - (z - oz) * s, (x - ox) * s + (z - oz) * c];
+}
+/* Nor may the map's scattered trees grow out of the building, the terrace, the steps with their side walls or the
+   paving. Called near and far, before the square plants its trees (all but the last 10 m of the alley is in one square) */
+const BUILT = [[-58, 58, -23.5, 20], ...PAVED];
+function clearTrees(out) {
+  const [x, z] = out(0, 0),
+    c = W.city?.at(x, z),
+    here = inward(out);
+  if (c?.d) c.d.trees = c.d.trees.filter(([a, b]) => !within(BUILT, ...here(c.x + a / 10, c.z + b / 10), 0.3));
+}
 const taught = new WeakSet();
 function keepPavingBare(out) {
   const city = W.city;
   if (!city || taught.has(city)) return;
   taught.add(city);
   const [ox, oz] = out(0, 0),
-    [ax, az] = out(1, 0),
-    c = ax - ox,
-    s = oz - az,
+    here = inward(out),
     on = city.on;
   city.on = function (n, x, z) {
     if (n === 'grass' && Math.abs(x - ox) < 140 && Math.abs(z - oz) < 140) {
-      const a = (x - ox) * c - (z - oz) * s,
-        b = (x - ox) * s + (z - oz) * c;
       // half a metre more, for the width of a tuft
-      if (PAVED.some(([x0, x1, z0, z1]) => a > x0 - 0.4 && a < x1 + 0.4 && b > z0 - 0.4 && b < z1 + 0.4)) return false;
+      if (within(PAVED, ...here(x, z), 0.4)) return false;
     }
     return on.call(this, n, x, z);
   };
@@ -1213,10 +1232,19 @@ function flatRoof(B, y, mat) {
   q(-55.6, 55.6, -20.9, 19.7);
   q(-12.2, 12.2, 19.7, 23);
   for (const s of [-1, 1])
-    B.quad(mat, [s * 12.2, y, 23], [s * 14.5, y, 20.8], [s * 14.5, y, 19.7], [s * 12.2, y, 19.7], [0, 1, 0], '#8b8c88');
+    B.quad(
+      mat,
+      [s * 12.2, y, 23],
+      [s * ATTIC_END[0], y, ATTIC_END[1]],
+      [s * ATTIC_END[0], y, 19.7],
+      [s * 12.2, y, 19.7],
+      [0, 1, 0],
+      '#8b8c88',
+    );
 }
 function build(B, { ground, year, out }) {
   keepPavingBare(out);
+  clearTrees(out);
   entrance(B);
   // wings, back and ends, going round
   bays(B, -51.4, 19.7, -20.8, 19.7, 5);
@@ -1235,10 +1263,13 @@ function build(B, { ground, year, out }) {
 }
 /* from a distance: the same outline and colours, no detail */
 function far(B, { ground, out }) {
+  clearTrees(out);
   banks(B, ground, out);
   const walls = [
     [-51, 18.8, -14.5, 18.8],
+    [-15.3, 20.3, -14.5, 21.4],
     [-14.5, 21.4, 14.5, 21.4],
+    [14.5, 21.4, 15.3, 20.3],
     [14.5, 18.8, 51, 18.8],
     [54.9, 15.6, 54.9, -17],
     [51, -20.2, -51, -20.2],
@@ -1254,9 +1285,9 @@ function far(B, { ground, out }) {
   }
   for (const [ax, az, bx, bz] of [
     [-51, 19.7, -14.5, 19.7],
-    [-14.5, 20.8, -12.2, 23],
+    [-ATTIC_END[0], ATTIC_END[1], -12.2, 23],
     [-12.2, 23, 12.2, 23],
-    [12.2, 23, 14.5, 20.8],
+    [12.2, 23, ...ATTIC_END],
     [14.5, 19.7, 51, 19.7],
     [55.6, 15.6, 55.6, -17],
     [51, -20.9, -51, -20.9],
@@ -1282,8 +1313,8 @@ const octagon = (x, z) => {
 };
 const WALLS = [
   // the granite either side of the portal, and the doors between
-  [-14.6, 22.8, -4.7, 22.8],
-  [4.7, 22.8, 14.6, 22.8],
+  [-16, 22.8, -4.7, 22.8],
+  [4.7, 22.8, 16, 22.8],
   [-4.8, 21.7, 4.8, 21.7],
   [-51, 19.3, -20.8, 19.3],
   [20.8, 19.3, 51, 19.3],

@@ -5,6 +5,7 @@
    panels' exact drawing and place, the west stair, door and canopy, the height of the west annex's parapet (set so the
    whole panel shows from the pavement), the south side, night lighting, and that the roof sign frame is gone today. */
 import * as THREE from 'three';
+import { YEAR } from '../era.js';
 
 const WHITE = '#e6e5e1',
   SHADE = '#cfd1d2',
@@ -551,14 +552,43 @@ function prism(B, pts, y0, y1, color, roof, skip = () => false) {
     B.quad('plain', a, b, c, c, [0, 1, 0], roof);
   }
 }
-/* a lip round the roof edge of a part */
-function coping(B, pts, y, h, out, color) {
-  pts.forEach(([x, z], i) => {
-    const [a, b] = pts[(i + 1) % pts.length];
-    // the parts are square to the frame, to within a few centimetres
-    if (Math.abs(a - x) > Math.abs(b - z))
-      B.box('plain', (x + a) / 2, y, (z + b) / 2, Math.abs(a - x) + out * 2, h, out * 2, color);
-    else B.box('plain', (x + a) / 2, y, (z + b) / 2, out * 2, h, Math.abs(b - z) + out * 2, color);
+/* a lip round the roof edge of a part: it follows the outline, slanted edges too, and is mitred at the corners.
+   `open` names an edge without a lip; the runs beside it end square on that edge */
+function coping(B, pts, y, h, out, color, open = () => false) {
+  const n = pts.length,
+    area = pts.reduce((t, [x, z], i) => t + x * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * z, 0),
+    s = area > 0 ? 1 : -1,
+    // per edge: its outward direction, and how far the lip reaches
+    edges = pts.map(([x, z], i) => {
+      const [a, b] = pts[(i + 1) % n],
+        l = Math.hypot(a - x, b - z);
+      return { nx: (s * (b - z)) / l, nz: (s * (x - a)) / l, d: open(x, z, a, b) ? 0 : out };
+    }),
+    // corner i moved out (side 1) or in (side -1): where the two shifted edges meet
+    corner = (i, side) => {
+      const e = edges[(i + n - 1) % n],
+        f = edges[i],
+        k = e.nx * f.nz - e.nz * f.nx;
+      return [pts[i][0] + (side * (e.d * f.nz - f.d * e.nz)) / k, pts[i][1] + (side * (f.d * e.nx - e.d * f.nx)) / k];
+    },
+    O = pts.map((_, i) => corner(i, 1)),
+    I = pts.map((_, i) => corner(i, -1)),
+    wall = ([x, z], [a, b], hint) => B.quad('plain', [x, y, z], [a, y, b], [a, y + h, b], [x, y + h, z], hint, color);
+  edges.forEach(({ nx, nz, d }, i) => {
+    const j = (i + 1) % n;
+    if (!d) {
+      // close the ends of the runs on either side
+      wall(O[i], I[i], [nx, 0, nz]);
+      wall(O[j], I[j], [nx, 0, nz]);
+      return;
+    }
+    wall(O[i], O[j], [nx, 0, nz]);
+    wall(I[i], I[j], [-nx, 0, -nz]);
+    for (const [q, up] of [
+      [y, -1],
+      [y + h, 1],
+    ])
+      B.quad('plain', ...[O[i], O[j], I[j], I[i]].map(([x, z]) => [x, q, z]), [0, up, 0], color);
   });
 }
 
@@ -1034,7 +1064,7 @@ function appleCar(B, g) {
     }
   }
   // it rests on a white block
-  B.box('plain', 0.05, g, 0, 0.5, 0.37, 1.1, '#cfccc4');
+  B.box('plain', 0.05, g - 0.05, 0, 0.5, 0.42, 1.1, '#cfccc4');
   for (const side of [-1, 1]) {
     // headlights let into the wings, chrome rims
     turned(
@@ -1151,6 +1181,41 @@ function appleCar(B, g) {
     );
 }
 
+/* what draw() adds is leaned to a slope: `along` and `across` are the rise per metre on the local x and z axes */
+function tilted(B, along, across, draw) {
+  const [X, Z, k, s] = B.tf,
+    from = new Map([...B.m].map(([name, b]) => [name, b.p.length]));
+  draw();
+  for (const [name, { p }] of B.m)
+    for (let i = from.get(name) || 0; i < p.length; i += 3) {
+      const dx = p[i] - X,
+        dz = p[i + 2] - Z;
+      p[i + 1] += (dx * k - dz * s) * along + (dx * s + dz * k) * across;
+    }
+}
+/* soft dark patches on the paving where the tyres and the block stand, and a faint one under the whole car */
+function contact(B, y) {
+  const patch = (a, b, w, d, soft, dark) => {
+    const ring = (o) => [
+        [a - w - o, y, b - d - o],
+        [a + w + o, y, b - d - o],
+        [a + w + o, y, b + d + o],
+        [a - w - o, y, b + d + o],
+      ],
+      p = ring(0),
+      q = ring(soft),
+      v = 1 - dark;
+    B.quad('ao', ...p, [0, 1, 0], '#fff', [0, v, 1, v, 1, v, 0, v]);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      B.quad('ao', p[i], p[j], q[j], q[i], [0, 1, 0], '#fff', [0, v, 1, v, 1, 0.98, 0, 0.98]);
+    }
+  };
+  patch(0.05, 0, 1.55, 0.55, 0.4, 0.75);
+  patch(0.05, 0, 0.25, 0.55, 0.14, 0.95);
+  for (const a of [-1.1, 1.28]) for (const b of [-0.77, 0.77]) patch(a, b, 0.13, 0.11, 0.17, 1);
+}
+
 function levels(ground) {
   const D = ground(0, 32.5); // the pavement in front of the north face; the ground climbs about 2.5 m to the south
   return {
@@ -1176,10 +1241,24 @@ function build(B, { year, ground, out }) {
   B.quad('plain', [-15.7, EAVE, 31.8], [20.47, EAVE, 31.8], [20.47, TOP, 31.8], [-15.7, TOP, 31.8], [0, 0, 1], WHITE);
   coping(B, MAIN, TOP - 0.06, 0.22, 0.14, SHADE);
   // one-storey parts
-  prism(B, WESTN, Y0, LOW, WHITE, ROOF2);
-  coping(B, WESTN, LOW - 0.5, 0.6, 0.1, PARAPET);
-  prism(B, WESTS, Y0, WESTTOP, WHITE, ROOF2);
+  // the two stretches of the west annex meet at z = -1: no walls inside the joint, only the step up to the higher roof,
+  // and the low parapet stops flush against it
+  const joint = (x, z, a, b) => z === -1 && b === -1;
+  prism(B, WESTN, Y0, LOW, WHITE, ROOF2, joint);
+  coping(B, WESTN, LOW - 0.5, 0.6, 0.1, PARAPET, joint);
+  prism(B, WESTS, Y0, WESTTOP, WHITE, ROOF2, joint);
   coping(B, WESTS, WESTTOP - 0.5, 0.6, 0.1, PARAPET);
+  B.quad(
+    'plain',
+    [20.47, LOW - 0.1, -1],
+    [32.69, LOW - 0.1, -1],
+    [32.69, WESTTOP, -1],
+    [20.47, WESTTOP, -1],
+    [0, 0, 1],
+    WHITE,
+  );
+  // a strip just behind the outer faces, so no light shows through the hairline between them
+  B.quad('plain', [32.67, Y0, -0.7], [32.67, Y0, -1.3], [32.67, LOW, -1.3], [32.67, LOW, -0.7], [1, 0, 0], WHITE);
   // the north end stands higher, behind the folded cornice
   B.box('plain', (BAY0 + 26.75) / 2, LOW - 0.1, 31.66, 26.75 - BAY0, 1.3, 0.3, WHITE);
   prism(B, SOUTH, Y0, SOUTHTOP, WHITE, ROOF2);
@@ -1488,9 +1567,11 @@ function build(B, { year, ground, out }) {
     for (const q of [-w / 2, 0, w / 2]) B.box('plain', x + 0.02, y, z + q, 0.08, h, 0.09, WOOD);
     for (const q of [0, h]) B.box('plain', x + 0.02, y + q - 0.05, z, 0.08, 0.1, w + 0.09, WOOD);
   };
-  pane(26.86, D + 0.7, 27.5, 2.2, 1.7);
-  pane(26.86, D + 1.35, 10.5, 2.2, 1.15);
-  for (let z = -20; z < 4; z += 6) pane(32.77, ground(33, z) + 0.6, z, 2.4, 1.5);
+  pane(26.86, D + 0.7, 27.5, 2.2, 1.6);
+  pane(26.86, D + 1.35, 10.5, 2.2, 0.95);
+  // estimated: two low windows on one level, clear of the parapet (from D + 3.8) and of the joint; further south the
+  // ground has climbed too far for any
+  for (const z of [-6, -11]) pane(32.77, D + 2.6, z, 2.4, 0.9);
   // the back: only doors, the south side is not known
   for (const x of [-22, -4, 8]) B.box('plain', x, ground(x, -30), -29.52, 1.8, 2.3, 0.1, '#4a4d50');
 
@@ -1606,7 +1687,22 @@ function build(B, { year, ground, out }) {
     name(-15.8, -24, -15.8, 31.8, -1, 0);
   }
 
-  if (year >= 2024) appleCar(B.at(...out(CAR.x, CAR.z), YAW - CAR.turn), ground(CAR.x, CAR.z) + 0.14);
+  if (year >= 2024) {
+    const turn = YAW - CAR.turn,
+      [X, Z] = out(CAR.x, CAR.z),
+      c = Math.cos(CAR.turn),
+      s = Math.sin(CAR.turn),
+      // the ground a metres along the car and b across it
+      under = (a, b) => ground(CAR.x + a * c - b * s, CAR.z + a * s + b * c),
+      along = (under(1.28, 0) - under(-1.1, 0)) / 2.38,
+      across = (under(0, 0.71) - under(0, -0.71)) / 1.42,
+      g = ground(CAR.x, CAR.z) + 0.14;
+    B.at(X, Z, turn);
+    tilted(B, along, across, () => {
+      appleCar(B, g - 0.01);
+      contact(B, g + 0.012);
+    });
+  }
 }
 
 /* from far off: the white block, its low skirt, the blue band and the two grey panels */
@@ -1656,7 +1752,13 @@ const WALLS = [
   [-1.6, 31.3, 9.6, 31.3], // the planter
   [29.5, 16.5, 29.5, 23.3], // the stair's rail
   [27, 16.2, 29.5, 16.2], // the landing's open end
-  [CAR.x - 1.35, CAR.z - 0.92, CAR.x + 1.35, CAR.z + 0.92], // the car
+  // the car, a line down each side; it is not there in earlier years
+  ...(YEAR >= 2024 ? [-1, 1] : []).map((k) => [
+    CAR.x - 1.35 - k * 0.2,
+    CAR.z - 0.92 + k * 0.29,
+    CAR.x + 1.35 - k * 0.2,
+    CAR.z + 0.92 + k * 0.29,
+  ]),
 ];
 
 export default {

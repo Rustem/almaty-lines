@@ -2,8 +2,8 @@
    Plan from the OpenStreetMap parts; the central block measured on reference/almaty-2/front-2018.jpg, the wings,
    rotundas, roofs and lettering on aerial-station.jpg (2022). See docs/sights/almaty-2.md.
    Estimated: every height, the north face and its canopy, the west end block and east annex, the night lighting,
-   the monument (size, facing, shape of horse and rider), the figure that stood here before 2000, the platforms'
-   width. The marble is today's and is shown in every year.
+   the shelters' height and fittings, the monument (size, facing, shape of horse and rider), the figure that stood here
+   before 2000, the platforms' width. The marble is today's and is shown in every year.
    Frame: the middle of the central front, x east along the front, z out of the front (south). */
 import { part, glass } from '../city.js';
 import { YEAR } from '../era.js';
@@ -803,7 +803,39 @@ function clearTrees() {
   });
 }
 
+/* The two plain shelters at the kerb east of the entrance, open to the road: place and length from
+   aerial-station.jpg, height and fittings estimated. [middle, length, bays] */
+const SHELTERS = [
+    [25, 8, 2],
+    [34.6, 4.4, 1],
+  ],
+  SHELTER_Z = [13.3, 14.9]; // back and front
+function shelter(B, x, w, bays, ground) {
+  const [z0, z1] = SHELTER_Z,
+    mid = (z0 + z1) / 2,
+    g = ground(x, mid) + 0.14,
+    IRON = '#5d6468',
+    PANE = '#9fb2b6';
+  B.box('plain', x, g + 2.4, mid + 0.1, w + 0.3, 0.14, z1 - z0 + 0.5, '#d3d7d8');
+  for (let i = 0; i <= bays; i++) {
+    const X = x - w / 2 + (w * i) / bays;
+    for (const z of [z0, z1]) B.box('plain', X, g - 0.3, z, 0.09, 2.7, 0.09, IRON, 'b');
+  }
+  for (let i = 0; i < bays; i++) {
+    const l = w / bays,
+      X = x - w / 2 + l * (i + 0.5);
+    B.box('plain', X, g + 0.3, z0, l - 0.09, 1.8, 0.03, PANE);
+    B.box('plain', X, g + 2.1, z0, l - 0.09, 0.06, 0.06, IRON);
+    B.box('plain', X, g + 0.24, z0, l - 0.09, 0.06, 0.06, IRON);
+    B.box('plain', X, g + 0.44, z0 + 0.42, l - 0.8, 0.07, 0.4, '#8b6a48');
+    for (const s of [-1, 1]) B.box('plain', X + s * (l / 2 - 0.7), g - 0.3, z0 + 0.42, 0.07, 0.74, 0.34, IRON, 'b');
+  }
+  for (const s of [-1, 1]) B.box('plain', x + (s * w) / 2, g + 0.3, mid, 0.03, 1.8, z1 - z0 - 0.09, PANE);
+  B.box('lamp', x, g + 2.36, mid, w * 0.6, 0.04, 0.12, '#fff');
+}
+
 function forecourt(B, ground) {
+  for (const [x, w, bays] of SHELTERS) shelter(B, x, w, bays, ground);
   FIRS.forEach(([x, z, h], i) => fir(B, x, z, ground(x, z), h, i));
   // the yellow tactile path from the doors to the kerb
   const strip = (x0, z0, x1, z1) => {
@@ -851,13 +883,16 @@ function monument(B) {
   const x = 0,
     z = 0,
     g = 0,
-    oct = (r, y0, y1, color, r1 = r) => {
+    // `under`: colour of the underside, for a slab wider than what carries it
+    oct = (r, y0, y1, color, r1 = r, under = null) => {
       shaft(B, x, z, g + y0, r, g + y1, r1, 'plain', color, 8);
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * TAU,
           b = ((i + 1) / 8) * TAU,
-          p = (t) => [x + Math.sin(t) * r1, g + y1, z + Math.cos(t) * r1];
-        B.quad('plain', [x, g + y1, z], p(a), p(b), [x, g + y1, z], [0, 1, 0], color);
+          p = (t, R, y) => [x + Math.sin(t) * R, g + y, z + Math.cos(t) * R],
+          disc = (R, y, up, c) => B.quad('plain', [x, g + y, z], p(a, R, y), p(b, R, y), [x, g + y, z], [0, up, 0], c);
+        disc(r1, y1, 1, color);
+        if (under) disc(r, y0, -1, under);
       }
     };
   oct(5.3, -1, 0.45, '#8d8682');
@@ -872,18 +907,19 @@ function monument(B) {
     }
     return;
   }
+  const COL = 1.3; // the corner columns stand wholly on the plinth and under the cornice
   oct(2.3, 1.05, 1.9, '#77716d');
   oct(1.25, 1.9, 6.4, '#ded9d0', 1.1);
   for (const s of [-1, 1])
     for (const t of [-1, 1]) {
-      B.box('plain', x + s * 1.45, g + 1.9, z + t * 1.45, 0.68, 0.3, 0.68, '#8d8682');
-      B.cyl('plain', x + s * 1.45, g + 2.2, z + t * 1.45, 0.26, 4, '#e8e4dc', 8, 0.22);
-      B.box('plain', x + s * 1.45, g + 6.1, z + t * 1.45, 0.66, 0.3, 0.66, '#8d8682');
+      B.box('plain', x + s * COL, g + 1.9, z + t * COL, 0.68, 0.3, 0.68, '#8d8682');
+      B.cyl('plain', x + s * COL, g + 2.2, z + t * COL, 0.26, 4, '#e8e4dc', 8, 0.22);
+      B.box('plain', x + s * COL, g + 6.1, z + t * COL, 0.66, 0.3, 0.66, '#8d8682');
     }
-  oct(2.35, 6.4, 6.85, '#e8e4dc');
-  oct(2.55, 6.85, 7.1, '#8d8682');
+  oct(2.35, 6.4, 6.85, '#e8e4dc', 2.35, '#cfcac1');
+  oct(2.55, 6.85, 7.1, '#8d8682', 2.55, '#8d8682');
   oct(1.75, 7.1, 7.9, '#ded9d0', 1.55);
-  oct(1.6, 7.9, 8.2, '#77716d');
+  oct(1.6, 7.9, 8.2, '#77716d', 1.6, '#77716d');
   horse(B, x, g + 8.2, z);
 }
 /* a plain bronze rider facing west: staff in the right hand, bridle in the left */
@@ -1146,6 +1182,11 @@ const walls = [
   [69, -3.3, 62, -3.3],
   ...[87, 90, 92.6, 95.6].map((x) => [x - 0.1, -12.6, x + 0.1, -12.6]),
   ...box(-41.2, 10, -34.8, 12),
+  // shelters: back and ends
+  ...SHELTERS.flatMap(([x, w]) => [
+    [x - w / 2, SHELTER_Z[0], x + w / 2, SHELTER_Z[0]],
+    ...[x - w / 2, x + w / 2].map((X) => [X, SHELTER_Z[0], X, SHELTER_Z[1]]),
+  ]),
   ...FIRS.map(([x, z]) => [x - 0.1, z, x + 0.1, z]),
 ];
 const step = (r, y) => ({ x0: -r, x1: r, z0: -r, z1: r, h0: y, h1: y });

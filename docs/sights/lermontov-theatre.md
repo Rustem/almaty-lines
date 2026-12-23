@@ -18,7 +18,9 @@ The one facade photo is from March 2007, during the 2006-2008 renovation, with a
 
 ## Heights [E: scaled from the 2007 photo against the 61 m width; could be 20% out]
 - Ground glass storey about 4.5 m; white panel block about 10.5 m; **parapet top about 15 m** above the terrace.
-- Stage tower top about **22 m**, with a small box on it.
+- Stage tower top about **27 m** above the terrace, with a small box on it. [E: a camera solved from the fins in
+  `front-2007.jpg`, with the tower at its OSM position, puts its top 11.5-14 m over the parapet; an earlier 22 m ignored
+  that the tower stands far behind the front]
 - OSM: 3 levels, tower part 4. The rear (north) face has 5 storeys because the ground falls. [V: OSM, ru.wikipedia]
 
 ## Front (south), bottom to top
@@ -38,7 +40,9 @@ The one facade photo is from March 2007, during the 2006-2008 renovation, with a
 - East and west: the same panel rhythm over glazing is likely. ru.wikipedia says main and side facades have the glass
   lower tier and ribbed upper tier. [V text; detail not seen]
 - West: the box-office hall is in a plinth exposed by the slope. [V: archcode]
-- East: a terrace along this side, partly walled in underneath, with a barn-like gate. [V: archcode]
+- East: a terrace along this side, open underneath until a restaurant used the basement in the early 2000s, then
+  partly walled in, with a barn-like gate. [V: archcode] In the model the gate is at the north end, where the ground is
+  lowest and leaves about 2 m; its place and size, and that the terrace reaches the north corner, are [E].
 - North (courtyard): five storeys, plain walls, square and rectangular windows of different sizes, a shallow recess with
   full-height glazing; ribbon windows. [V: ru.wikipedia, archcode] Not seen in a photo.
 

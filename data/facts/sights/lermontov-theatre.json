@@ -10,9 +10,9 @@
   "z": 1395,
   "facing": 175,
   "height_m": {
-    "value": 22,
+    "value": 27,
     "status": "estimated",
-    "source": "Stage tower, scaled from reference/lermontov-theatre/front-2007.jpg; the front parapet is about 15 m"
+    "source": "Stage tower top above the front terrace: a camera solved from the facade fins in reference/lermontov-theatre/front-2007.jpg, with the tower at its OSM position, puts it 11.5-14 m over the parapet, which is about 15 m"
   },
   "floors": {
     "value": 3,

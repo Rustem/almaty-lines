@@ -8,7 +8,7 @@ const WHITE = '#e8e6df',
   SHADE = '#cbc8c0',
   DEEP = '#b4b1a9',
   LEDGE = '#a9a59b',
-  PLINTH = '#8d857a',
+  PLINTH = '#a59d90',
   PAVE = '#a39b91',
   KERB = '#a39485',
   ROOF = '#878787',
@@ -725,27 +725,56 @@ function slope(B, x, w, z0, y0, z1, y1) {
   const a = x - w / 2,
     b = x + w / 2,
     foot = -4;
-  B.quad('conc', [a, y1, z1], [b, y1, z1], [b, y0, z0], [a, y0, z0], [0, 1, 0.4], KERB);
-  B.quad('conc', [a, foot, z1], [b, foot, z1], [b, y1, z1], [a, y1, z1], [0, 0, 1], KERB);
-  B.quad('conc', [a, foot, z0], [b, foot, z0], [b, y0, z0], [a, y0, z0], [0, 0, -1], KERB);
+  B.quad('plain', [a, y1, z1], [b, y1, z1], [b, y0, z0], [a, y0, z0], [0, 1, 0.4], KERB);
+  B.quad('plain', [a, foot, z1], [b, foot, z1], [b, y1, z1], [a, y1, z1], [0, 0, 1], KERB);
+  B.quad('plain', [a, foot, z0], [b, foot, z0], [b, y0, z0], [a, y0, z0], [0, 0, -1], KERB);
   for (const [u, n] of [
     [a, -1],
     [b, 1],
   ])
-    B.quad('conc', [u, foot, z0], [u, foot, z1], [u, y1, z1], [u, y0, z0], [n, 0, 0], KERB);
+    B.quad('plain', [u, foot, z0], [u, foot, z1], [u, y1, z1], [u, y0, z0], [n, 0, 0], KERB);
 }
 
 const FRONT = H + 5.5, // outer edge of the terrace
   STEP = 0.45;
-function terrace(B) {
-  const stone = (x0, x1, z0, z1, top) =>
-    B.box('conc', (x0 + x1) / 2, -5, (z0 + z1) / 2, x1 - x0, top + 5, z1 - z0, PLINTH, 'b');
-  stone(-34, 36, H - 1.2, FRONT, T - 0.02);
-  stone(H - 1.2, 36, -24, H - 1.2, T - 0.02);
-  // block paving with darker joints
-  B.box('plain', 1, T - 0.02, (H + FRONT) / 2, 70, 0.022, FRONT - H, PAVE, 'b');
-  for (let x = -33; x < 36; x += 1.5) B.flat('plain', x, H - 1, x + 0.05, FRONT, T + 0.006, '#7b746b');
-  for (let z = H - 0.4; z < FRONT; z += 1.2) B.flat('plain', -34, z, 36, z + 0.05, T + 0.008, '#7b746b');
+/* the barn-like gate in the walled-in underside, at the north end, where the ground is lowest (place and size
+   estimated). Its leaves hang from a rail in front of the edge of the floor, 2 m high */
+function gate(B, mid) {
+  const top = T + 0.12;
+  for (const s of [-1, 1]) {
+    const z = mid + s * 0.86;
+    B.box('plain', 36.05, -0.4, z, 0.1, top + 0.4, 1.68, '#6b5443', 'b');
+    for (let k = -2; k <= 2; k++) B.box('plain', 36.1, -0.4, z + k * 0.28, 0.02, top + 0.4, 0.025, '#3d3027', 'b');
+    for (const y of [0.3, top - 0.24]) B.box('plain', 36.12, y, z, 0.05, 0.16, 1.68, '#7d6552');
+    // the brace rises from the hinge side to the middle
+    const [a, b] = [z + s * 0.8, z - s * 0.8];
+    B.quad(
+      'plain',
+      [36.14, 0.46, a],
+      [36.14, 0.64, a],
+      [36.14, top - 0.24, b],
+      [36.14, top - 0.42, b],
+      [1, 0, 0],
+      '#7d6552',
+    );
+  }
+  B.box('plain', 36.08, top, mid, 0.18, 0.12, 3.9, '#4a4640');
+}
+
+function terrace(B, year) {
+  // plinth under a slab of block paving with darker joints: in front, and along the east side to the back corner
+  const G0 = H - 1.2, // just behind the glass
+    joint = '#7b746b';
+  for (const [x0, x1, z0, z1] of [
+    [-34, 36, G0, FRONT],
+    [G0, 36, -H, G0],
+  ]) {
+    B.box('plain', (x0 + x1) / 2, -5, (z0 + z1) / 2, x1 - x0, T + 4.8, z1 - z0, PLINTH, 'b');
+    B.box('plain', (x0 + x1) / 2, T - 0.2, (z0 + z1) / 2, x1 - x0, 0.202, z1 - z0, PAVE, 'b');
+  }
+  for (let x = -33; x < 36; x += 1.5) B.flat('plain', x, x > G0 ? -H : G0, x + 0.05, FRONT, T + 0.006, joint);
+  for (let z = H - 0.4; z < FRONT; z += 1.2) B.flat('plain', -34, z, 36, z + 0.05, T + 0.008, joint);
+  for (let z = H - 1.6; z > -H; z -= 1.2) B.flat('plain', G0, z, 36, z + 0.05, T + 0.008, joint);
   for (let i = 0; i < 10; i++) {
     const top = T - 0.18 * (i + 1),
       z = FRONT + STEP * i + STEP / 2;
@@ -754,15 +783,17 @@ function terrace(B) {
   }
   // smooth sloping kerbs at the ends and between the two flights, as beside the steps in the photo
   for (const x of [-33.8, -12, 35.8]) slope(B, x, 0.4, FRONT, T + 0.25, FRONT + STEP * 10.4, T + 0.25 - 0.18 * 10.4);
-  for (const x of [-33.9, 35.9]) B.box('conc', x, -4, H + 2.75, 0.3, T + 4.25, 5.5, KERB, 'b');
+  for (const x of [-33.9, 35.9]) B.box('plain', x, -4, H + 2.75, 0.3, T + 4.25, 5.5, KERB, 'b');
   for (const x of [-27, -18.5, 17.5, 26]) railing(B, x, FRONT - 0.25);
-  // east: the terrace is walled in underneath, with a wide barn-like gate
-  B.box('plain', 36.02, -4, -12, 0.1, 5.4, 4.4, '#54453a', 'b');
-  for (let z = -14; z <= -10; z += 0.5) B.box('plain', 36.08, -4, z, 0.03, 5.3, 0.06, '#382e27', 'b');
-  B.box('plain', 36.05, 1.4, -12, 0.2, 0.25, 4.8, LEDGE);
-  B.box('plain', 35.9, T, 3, 0.25, 0.35, 54, KERB);
+  // east: a kerb along the edge, and the space underneath
+  B.box('plain', 35.9, T, -0.25, 0.25, 0.35, 60.5, KERB);
+  B.box('plain', (H + 35.775) / 2, T, -H + 0.125, 35.775 - H, 0.35, 0.25, KERB);
+  if (year > 2000) gate(B, -28.3);
+  // before it was walled up in the early 2000s: dark bays at the low end (their number and size are estimated)
+  else for (const z of [-28.2, -24, -19.8]) B.box('plain', 36, -0.4, z, 0.04, T + 0.15, 3.5, '#24221f', 'b');
   // west: the box office hall in the plinth the slope uncovers
-  B.quad('conc', [-H, -5, -H], [-H, -5, H - 1.2], [-H, T, H - 1.2], [-H, T, -H], [-1, 0, 0], '#a59d90');
+  B.quad('plain', [-H, -5, -H], [-H, -5, G0], [-H, T, G0], [-H, T, -H], [-1, 0, 0], PLINTH);
+  B.flat('plain', -H, -H, -H + 1.1, G0, T, PLINTH);
   for (let z = -24; z <= 20; z += 4.4) {
     B.box('plain', -H - 0.03, -0.15, z, 0.08, 1.75, 2.7, '#c9c5ba');
     B.box('lamp', -H - 0.09, -0.02, z, 0.04, 1.45, 2.4, '#3d3a34');
@@ -995,7 +1026,7 @@ function build(B, { ground, year, out }) {
   // the main one stands inside one glass bay, between the piers at u 4 and 10.8
   portal(B, 7.4, 4.5);
   portal(B, 19.6, 2.6);
-  terrace(B);
+  terrace(B, year);
 
   fountains(B, ground);
   bed(B, ground, -13.6, 43, 61, 3.2);
@@ -1056,7 +1087,7 @@ export default {
   floors: [
     { x0: -34, x1: 36, z0: H - 1.2, z1: FRONT, h0: T, h1: T },
     { x0: -34, x1: 36, z0: FRONT, z1: FRONT + STEP * 10, h0: T, h1: 0.2 },
-    { x0: H - 1.2, x1: 36, z0: -24, z1: H - 1.2, h0: T, h1: T },
+    { x0: H - 1.2, x1: 36, z0: -H, z1: H - 1.2, h0: T, h1: T },
   ],
   walls: [
     // the building, at the line of the glass
@@ -1066,8 +1097,8 @@ export default {
     // the drops at the ends of the terrace
     [-34, H - 1.1, -34, FRONT + 3.5],
     [-34, H - 1.1, -H, H - 1.1],
-    [36, -24, 36, 14],
-    [H, -24, 36, -24],
+    [36, -H, 36, 14],
+    [H, -H, 36, -H],
     ...[-27, -18.5, 17.5, 26].map((x) => [x - 1.6, FRONT - 0.25, x + 1.6, FRONT - 0.25]),
     // trees and the statue
     ...[...FIRS, [-15, 33.6], [-12.4, 34], [19.6, 66.7]].map(([x, z]) => [x - 0.2, z, x + 0.2, z]),
