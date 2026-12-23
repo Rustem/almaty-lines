@@ -380,8 +380,11 @@ def eras(page):
     r = p.evaluate('''() => { const t = document.getElementById('toast').getBoundingClientRect();
       return ['plate', 'tod', 'snow', 'snd', 'era', 'mini'].filter(i => { const b = document.getElementById(i).getBoundingClientRect(); return b.left < t.right && b.right > t.left && b.top < t.bottom && b.bottom > t.top; }); }''')
     check(not r, 'on a phone held sideways a message covers neither the street sign nor the buttons', r)
-    p.evaluate("tap('era')"); p.wait_for_timeout(700)
-    check(p.evaluate("getComputedStyle(document.getElementById('toast')).opacity") == '0', 'messages stay away while the period is being chosen')
+    p.evaluate("tap('era')")
+    for _ in range(20):      # it fades out; a busy computer takes longer over it. The message itself would stay 4 s and more
+        if p.evaluate("getComputedStyle(document.getElementById('toast')).opacity") == '0': break
+        p.wait_for_timeout(150)
+    check(p.evaluate("document.getElementById('toast').classList.contains('on') && getComputedStyle(document.getElementById('toast')).opacity") == '0', 'messages stay away while the period is being chosen')
     p.evaluate("tap('era')"); p.set_viewport_size(size)
     check('mosque' not in z['places'] and not p.evaluate(hit, mosque), '1990-95: the mosque of 1999 does not stand yet')
     r = p.evaluate("""async () => { const q = [...kiosks()].sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]))[0]; G.go({sx: q[0] + Math.sin(q[2]) * 4, sz: q[1] + Math.cos(q[2]) * 4, yaw: q[2] + Math.PI}); await G.settle();

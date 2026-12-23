@@ -30,6 +30,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, polygonize, unary_union
 from geo import AREA, RAW, ROOT, Ground, xz
+from names import english
 import streetscape as st
 import styles
 from roofs import roof, wings
@@ -82,12 +83,15 @@ WIDTH = dict(motorway=14, trunk=14, primary=14, secondary=13, tertiary=9, reside
 FOOT = dict(footway=2.4, path=1.6, steps=2.4, cycleway=2.6, pedestrian=6, corridor=0)
 streets = [e for e in load('streets') if e['type'] == 'way' and 'highway' in e['tags']]
 names, name_id = [], {}
+def english_name(t):
+    e = t.get('name:en') or t.get('name:ru', t['name'])
+    return english(t['name'], t.get('name:kk', t['name']), t.get('name:ru', t['name'])) if re.search('[а-яА-Я]', e) else e
 def street_name(t):
     if not t.get('name'): return -1
     key = t['name']
     if key not in name_id:
         name_id[key] = len(names)
-        names.append([t.get('name:kk', t['name']), t.get('name:ru', t['name']), t.get('name:en', t.get('name:ru', t['name'])), t.get('old_name:en') or t.get('old_name:ru') or t.get('old_name') or ''])
+        names.append([t.get('name:kk', t['name']), t.get('name:ru', t['name']), english_name(t), t.get('old_name:en') or t.get('old_name:ru') or t.get('old_name') or ''])
     return name_id[key]
 
 roads, shapes = [], collections.defaultdict(list)
