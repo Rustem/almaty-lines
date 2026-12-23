@@ -14,7 +14,7 @@ data files, modules and tests.
 - [ ] Get a real frame-rate baseline. Add an on-screen FPS and draw-call readout behind a URL flag
   (`?debug`) and ask the owner to open it on their phone and report the numbers at three spots:
   the start, a busy street, the top of Kok-Tobe. Record phone model and results in this file.
-- [ ] Show the "© OpenStreetMap contributors" credit somewhere unobtrusive before any OSM data ships.
+- [x] Show the "© OpenStreetMap contributors" credit somewhere unobtrusive before any OSM data ships.
 
 ## Phase 1: The real street layout, at real scale
 
@@ -54,6 +54,15 @@ whole centre cannot be built at start-up.
 every street has its right name, the map screen matches a real map, and the phone frame rate is no
 worse than the Phase 0 baseline. Buildings may still be simple boxes on real footprints at this
 point.
+
+**Status, 23 December 2026:** the pipeline and engine work and every playtest passes.
+
+- [x] Streets, footprints, trees, water, real heights, chunk streaming, collision, maps, street names
+- [x] Cars, walkers, signals, trolleybuses, bus and gondola on the real network
+- [ ] Lane markings, crossings, pavements beside every street, bridges, the Esentai's channel
+- [ ] Tram on its researched route
+- [ ] Chunk building off the main thread; draw calls under 250 on a busy street
+- [ ] Phone frame rate (needs the owner's phone)
 
 ## Phase 2: Buildings
 

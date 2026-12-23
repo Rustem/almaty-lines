@@ -8,9 +8,10 @@ the way people really do: on foot, by bicycle, scooter, tram, trolleybus, bus, m
 The owner grew up with this city. The point is recognition: someone from Almaty should open it and say "that's my
 street". Everything below serves that.
 
-**Today** `src/` is a working proof of concept. The rides are real and worth keeping, but the streets sit on an
-invented regular grid at about half scale, only about a dozen landmarks are modelled, people are box figures, and there
-is no metro, bicycle or scooter. The next big step is the real street map (Phase 1 of the roadmap).
+**Today** the game runs on the real street map at real scale (6.4 by 5.6 km) with real ground heights, 14,396 building
+footprints, traffic, walkers, trolleybuses, a tram, a bus and the gondola on its real line. Buildings still wear generic
+facades, landmarks are plain blocks in the right places, people are box figures, and there is no metro, bicycle or
+scooter yet.
 
 ## Read before you work on
 
@@ -86,7 +87,7 @@ npm run build     # static site in dist/
 npm run format    # Prettier
 python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt    # once, for the two below
 npm test          # builds, then plays the game: rides, gondola, timetable, traffic
-npm run shots     # builds, then photographs 19 fixed views into tools/out/, with draw-call counts
+npm run shots     # builds, then photographs 23 fixed views into tools/out/, with draw-call counts
 ```
 
 After a build, `.venv/bin/python tools/shots.py kbtu hotel` takes only those views, `--mobile` uses a phone shape, and

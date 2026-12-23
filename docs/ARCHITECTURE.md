@@ -1,67 +1,46 @@
-# How the prototype works
+# How the game works
 
-Read this before changing `src/`. It explains the parts that are not obvious from the code, and
-says plainly which parts are worth keeping.
+Read this before changing `src/`. It explains the parts that are not obvious from the code.
 
 ## Files
 
 | File | What it holds |
 |---|---|
-| `index.html`, `src/style.css` | Page, HUD, title screen, map overlay, styles. |
-| `src/math.js` | `clamp`, `lerp`. Imports nothing. |
-| `src/city.js` | Street tables, landmarks list, the `Batch` mesh builder, all canvas-painted textures and materials, collision grid, and `buildCity()` which generates every block. |
-| `src/transport.js` | Route paths, stops, rails and wires, vehicle bodies and interiors, the `Vehicle` class, arrival prediction, cars and pedestrians. |
-| `src/koktobe.js` | The hill, gondola line and cabins, hilltop park, TV tower, and the low-detail houses that surround the centre. |
-| `src/game.js` | Entry point: renderer, sky and mountains, lighting and time of day, trees and grass, input, the player, riding and driving, HUD, map, sound, the frame loop and boot sequence. |
-| `poc/` | The original prototype, untouched. Tests can run against it for comparison. |
-
-The code was converted from global scripts to ES modules on 23 December 2026 with no change in behaviour: 19 fixed
-views came out pixel-identical and every playtest passed. File boundaries are still the prototype's; do not expect to
-preserve them.
-
-**Import cycle.** `city.js`, `transport.js` and `koktobe.js` import each other. Use those imports only inside functions
-that run after loading. Anything needed while a module loads belongs in `math.js`. The build does not catch a
-mistake here; the page simply fails to start, so run it.
+| `src/main.js` | Loads the map and the network, then the game. Everything else may assume they are there. |
+| `src/map.js` | `H(x, z)` ground height, streets and their names, the network (`net`). |
+| `src/chunks.js` | `City`: streams 256 m squares; near ones get facades, kerbs and collision, far ones one coloured mesh. |
+| `src/world.js` | What you stand on and walk into: `groundAt`, `on('road' / 'water' / 'grass')`, `pushOut`, `solid`. |
+| `src/streets.js` | Cars and walkers on the network; lamps, parked cars and signals per chunk (`furnish`). |
+| `src/places.js` | The sights: position, where you arrive, text. |
+| `src/transport.js` | Lines, stops, rails and wires, vehicle bodies and interiors, `Vehicle`, arrival prediction. |
+| `src/koktobe.js` | Gondola on its real line, hilltop park, TV tower. |
+| `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
+| `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
+| `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
+| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json). |
+| `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
 
-## Coordinates and the sloping city
+## Coordinates and height
 
-- Units are metres. **x grows east, z grows south** (towards the mountains, which Almaty people call
-  "up"). y is up.
-- All game logic runs in a **flat** world. The real city climbs towards the mountains, so the whole
-  `world` group is drawn through a shear matrix that adds `SLOPE * z` (0.032) to every height.
-  Anything that positions the camera by hand must add `SLOPE * z` itself, as `walk()` and
-  `rideCam()` do. Kok-Tobe lives in the same sheared space.
-- When real elevation data arrives, this shear should be replaced by real ground heights.
+- Metres from the KBTU portico. **x grows east, z grows south** (towards the mountains), y is up.
+- **Game logic measures height from the ground**: 0 is the carriageway, `KERB` (0.14) pavements and lawns. Add
+  `H(x, z)` only where something is drawn or a camera is placed. The gondola is the exception: `cableY` and a cabin's
+  `o.y` are absolute.
+- The ground is flat inside each 64 m terrain triangle, and `bake.py` cuts every surface along those triangles. That is
+  why there are no cracks, and why `H` must stay exactly this simple.
+- `Batch.lift = H` raises a finished mesh onto the ground; `Batch.at(x, z, yaw)` draws in a turned local frame.
+- `level()` flattens the grid under Kok-Tobe's park before anything is built.
 
-## What is real and what is invented
+## What is real, estimated or placeholder
 
-Real, and checked against sources during the prototype session:
-
-- Street names, in Kazakh, Russian and English, with the Soviet-era names shown as "once ...".
-- North-south and east-west order of the streets; the Esentai (Vesnovka) river between Baizakov and
-  Baitursynov; Bukhar Zhyrau as a boulevard with a planted middle.
-- Tram: the network ran 1937 to 31 October 2015; routes 4 and 6 were the last. Route 4 used Tole Bi
-  and Baitursynov; Shevchenko carried trams too.
-- Kok-Tobe gondola: lower station by the Palace of the Republic on Dostyk, 1,620 m long, 250 m rise,
-  about 6 minutes, 17 cabins since the 2016 rebuild (two large cabins from 1967 before that).
-  TV tower about 371 m tall on the south-east slope. 30 m Ferris wheel, apple fountain on top.
-- Golden Square is roughly Zheltoksan to Kunaev, Abay to Bogenbai/Kabanbai.
-
-Invented or squeezed, and expected to be replaced:
-
-- **The grid.** `NS` and `EW` in `city.js` place 13 streets each way exactly 100 m apart. Real
-  blocks are larger and irregular. The playable area is 1,540 m by 1,450 m; the real area is
-  several kilometres across.
-- Route shapes, the numbers "trolleybus 9" and "bus 2", every stop name and position.
-- Kok-Tobe stands about 500 m from Abay/Dostyk instead of about 1.6 km, is 205 m high, and the TV
-  tower is about 160 m tall.
-- Every building that is not in the `LANDMARKS` list is generated: a style (`st` Stalin-era, `kh`
-  1960s panel, `ss` 1970s sun-screen, `md` modern tower) picked by district and a seeded random
-  number.
-- The yellow spire house was placed on the south-east corner of Panfilov and Tole Bi. The owner was
-  asked whether that is the right corner and has not answered yet.
+- **From OpenStreetMap:** streets, names, footprints, trees, signals, metro and gondola line, trolleybus 19, 5 and 1.
+- **From open elevation data:** ground heights, smoothed.
+- **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, trolleybus 1's way back along Tole Bi.
+- **Placeholder:** the tram's route and stops (waits for `docs/research/tram-history.md`), bus 2, building facades,
+  every landmark's appearance, the hilltop park's layout, the mountain skyline.
+- Lines are edited in `data/facts/lines.json`; run `tools/osm/net.py`, then `tools/calibrate.py`.
 
 ## Parts worth keeping
 
@@ -84,18 +63,13 @@ Invented or squeezed, and expected to be replaced:
 - **The gondola** (`koktobe.js`): cabins on one closed loop, slow through stations, the player walks
   in and out.
 
-## Parts that will not scale
+## Known weak spots
 
-- The whole city is generated at load. Fine for 200 blocks, not for a real centre at full scale.
-  That needs data files, chunk streaming and distance-based detail.
-- `buildCity()` depends on the exact order of calls to one seeded random generator (`SEED0` exists
-  because of this). Adding one call anywhere changes every building after it. Real data removes the
-  need for most randomness; what remains should be seeded per object.
-- Roads, cars, pedestrians, the mini-map and collision all assume axis-aligned streets from the
-  `NS`/`EW` tables. Real streets are polylines at angles.
-- Cars drive straight along one street and wrap around. Pedestrians walk around one block and are
-  moved when out of sight. People are box figures.
-- Collision is a grid of axis-aligned boxes (`solid()`, `pushOut()`).
+- A near chunk is built on the main thread in one go; a slower phone may hitch. Moving it to a worker is the next step.
+- Start-up spends most of its time painting facade textures, not loading the map.
+- Cars at junctions without signals give way only roughly. Walkers cross without waiting for the light.
+- There are no lane markings, crossings or bridges yet, and pavements beside streets appear only where mapped.
+- People are box figures.
 
 ## Performance, as measured
 
@@ -103,11 +77,11 @@ Headless Chromium, software rendering, 1000 by 600. These are counts, not frame 
 
 | View | Draw calls | Triangles |
 |---|---|---|
-| Typical street | 300 to 700 | 250k to 490k |
-| Busy night street | about 870 | about 570k |
-| Looking down from Kok-Tobe | about 2,300 | about 1.2 million |
+| Streets and squares | 140 to 760 | 160k to 330k |
+| Riding the gondola | about 330 | about 230k |
+| Kok-Tobe park | 180 to 540 | 200k to 230k |
 
-The hilltop view is certainly too heavy for phones. Starting targets, to be validated on a real
+Triangles are near the target; draw calls are still too many on busy streets. Starting targets, to be validated on a real
 mid-range phone: at most about 250 draw calls and 300k triangles in view, 30 fps sustained, first
 playable screen within 5 seconds on 4G. The game already lowers its render resolution when the
 frame rate drops (`ratio`, `G.low` in `game.js`); keep that safety net.
