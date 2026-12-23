@@ -62,7 +62,7 @@ point.
 
 - [x] Streets, footprints, trees, water, real heights, chunk streaming, collision, maps, street names
 - [x] Cars, walkers, signals, trolleybuses, bus and gondola on the real network
-- [ ] Lane markings, crossings, pavements beside every street, bridges, the Esentai's channel
+- [x] Lane markings, crossings, pavements beside every street, bridges, the Esentai's channel (looks partly estimated)
 - [x] Tram on its researched route
 - [ ] Chunk building off the main thread; draw calls under 250 on a busy street
 - [ ] Phone frame rate (needs the owner's phone)
@@ -89,7 +89,20 @@ point.
 **Done when** the owner recognises each street of the Golden Square from a screenshot without
 being told which one it is.
 
+**Status, 23 December 2026:** facades by type, age and colour on every footprint, with shops on real shop streets;
+landmarks modelled from photos, each checked by an independent reviewer. Still plain: Kok-Tobe's park and tower,
+the gondola stations, the Panfilov promenade, Bukhar Zhyrau boulevard. The owner confirms all landmarks together.
+
 ## Phase 3: Transport
+
+**Status, 23 December 2026:**
+
+- [x] Trolleybuses 19, 5, 1, bus 12 and trams on real streets with real stop names; remodelled vehicles
+- [x] Unbroken wires; shelters and signs on pavement
+- [x] Metro: the 6 stations inside the map, 18 entrances, trains you can ride
+- [x] Bicycles and scooters from stands and parking bays; cars stop for riders
+- [x] Cars turn at junctions and obey signals; parked cars
+- [ ] Vehicle types confirmed by the owner
 
 - Trolleybus and bus routes from OSM route relations, with real stop names and positions.
 - The tram no longer exists, so OSM will not have it. Research the historical alignment of routes
@@ -129,6 +142,13 @@ Medeu and Shymbulak cable cars, Kok-Tobe's own rides, taxis.
 
 ## Phase 4: People, cafés and street life
 
+**Status, 23 December 2026:**
+
+- [x] Real figures with a walk, clothes by season and year, families, prams, passengers
+- [x] Street sound for transport, people, water, birds, rain, metro. **Nobody has listened to it yet.**
+- [ ] The new figures on metro platforms (still the simple ones)
+- [ ] Cafes to walk into, street sellers, dogs, umbrellas
+
 - Replace the box figures. Low-polygon people with a walk cycle, a few body types and clothes for
   each season, seated passengers and café customers. This is the single most visible weakness now.
 - Cafés where café streets really are (Panfilov promenade, Tulebaev, Kabanbai Batyr), with
@@ -150,10 +170,11 @@ Play and look at the city as it was: **Now, 2000, 1990-95**. `src/era.js` holds 
 
 - [x] Choose the period on the title screen, and in the game, on the same spot
 - [x] Landmarks and other buildings appear and disappear by year (`docs/research/eras.md`; most undated towers go by a rule)
-- [ ] Transport of the time: tram network and old rolling stock, no metro before 2011
+- [x] Transport of the time: tram network and old rolling stock, no metro before 2011
 - [x] The old two-cabin Kok-Tobe cable car (before 2015; towers and hilltop estimated)
 - [x] Street names and name plates, cars, kiosks, lamps of the time
-- [ ] Clothes, trees, banners and flags of the time; roads that were not built yet
+- [x] Clothes of the time
+- [ ] Trees, banners and flags of the time; roads that were not built yet
 - Every dated fact goes in `data/facts/eras.json` with its source and `verified` or `estimated`
 
 ## Phase 6: Making it a game people keep

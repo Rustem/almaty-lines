@@ -34,7 +34,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/outskirts.js` | The city past the edge of the map: invented houses and trees on the real slope, made when somebody comes near. |
 | `src/light.js` | Sun position by month and hour, snow line, street lamps, lit windows far off, TV tower lights, rain and snow. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
-| `tools/osm/` | `fetch.mjs` (downloads, once); `bake.py` (city.json and chunks) with `streetscape.py` (pavements, aryks, crossings, paint), `styles.py` (type, colour, shops of a building) and `roofs.py`; then `net.py` (net.json; reads the chunks, so run it after every bake) with `clear.py` (room beside the lines) and `verge.py` (where wire poles and lamps stand); `fetch-range.mjs` and `skyline.py` (range.*, the mountains). |
+| `tools/osm/` | `fetch.mjs` (downloads, once); `bake.py` (city.json and chunks) with `streetscape.py` (pavements, aryks, crossings, paint), `styles.py` (type, colour, shops of a building) and `roofs.py`; then `net.py` (net.json; reads the chunks, so run it after every bake) with `clear.py` (room beside the lines), `verge.py` (where wire poles and lamps stand), `shelters.py` (where stops stand when the usual spot is taken: `net.stand`) and `names.py` (street and stop names in Latin letters where the map has none; the spelling is ours); `fetch-range.mjs` and `skyline.py` (range.*, the mountains). |
 | `tools/osm/eras.py` | eras.json; run it after `bake.py` or after editing `data/facts/eras.json`. |
 | `tools/osm/walk.py` | walk.json, the footpaths people use; run it after `net.py`. |
 | `tools/osm/bikes.py` | bikes.json; run it after `bake.py`. |
@@ -57,6 +57,8 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - Lamplight on the ground (`lightPools`) is cut along the terrain folds too; a flat square would be swallowed by a slope.
 - Nothing may stand in the carriageway: `bake.py` keeps trees, benches and bins behind the kerb, `offRoad()` in
   `streets.js` moves or drops lamps and signals when a chunk is planted, and the `streets` playtest checks the whole map.
+- Long things laid on the ground must bend with it: kerbs get a corner wherever the ground leaves the straight line by
+  more than 2 cm (`overGround()` in `chunks.js`).
 - `level()` flattens the grid under Kok-Tobe's park before anything is built.
 
 ## Mountains, air and light
@@ -65,12 +67,13 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
   detailed only where some viewpoint in the city can see it. Run it after `bake.py`: it joins that ground at the map edge.
   It prints the known peaks against the result; they agree within about 0.2 degrees.
 - The vertex shader keeps each point's true direction from the camera and only pulls the distance in, so the skyline is
-  right from every street and from Kok-Tobe. Under the streamed city (`LAND.reach`) the mesh steps down out of sight;
+  right from every street and from Kok-Tobe. Under the streamed city (`LAND.reach`) the mesh steps down out of sight, but only
+  as far as the squares are really built (`LAND.built`), or sky shows through the hole;
   past it, `range-city.webp` shows the mapped city from above.
 - `airFog()` replaces three.js's fog for every ordinary material by the air of `range.js`, before tone mapping, by distance alone.
   City, mapped city and plain so end in one haze colour. Two different hazes make an edge that looks like a lake.
-- In the streets the fog closes the view at `FAR`, and the land fades with it near the horizon only. High up (`G.high`) the
-  fog opens and the air alone hides things. Air thins with height, so the crest floats above winter smog. Use `hazy()` for
+- In the streets the fog closes the view at `FAR`, and the land fades with it near the horizon only. From 5 m above the
+  ground (`G.high`, full at 65 m) the fog opens and the air alone hides things. Air thins with height, so the crest floats above winter smog. Use `hazy()` for
   anything that must stay visible across the city.
 - The four times of day get their sun from `sunAt()` for the month: September, or `?month=1` to `12`. Snow uses January.
   The night light (moon) is invented.
@@ -140,6 +143,7 @@ is right without knowing about years.
   `data/facts/buildings.json` is used exactly as written.
 - The dice are a small table of bytes that `roll()` reads in JavaScript too: that is how a real balcony stands exactly where
   the shader paints one. **Change the rule in both places.**
+- A building the map calls a roof or canopy is type 15: a slab on posts, open underneath.
 - Balconies, signs, awnings, canopies and air conditioners are separate meshes, shown within `fine` metres.
 - Mapped cafes, banks and pharmacies get a sign with the plain word for what they are. Shops between them are seeded.
 - To add a type: a painter and a line in `SHEETS`, a palette in `PAINT`, a number in `styles.py`.
@@ -207,6 +211,7 @@ is right without knowing about years.
   the soles need to reach the floor (`thigh` in `pose.js`), for seats up to about 0.5 m. Sleeves run over the shoulder
   into the body and share its light there (`yoke` in `body.js`); loose shirts hang from the chest. To add a place to sit, push `[x, z, yaw, seat height]` to `W.seats` (`world.js`), or
   give a landmark `seats`. A vehicle's `userData.riders` are empty marks where a passenger may be seated.
+  Children walk in groups with parents or as school friends (9, or 6 on a phone); a pram pusher's arms reach for the bar.
   Look at them with `parade([ids], { far, gap, yaw, walk, sit })` in `tools/look.py`.
 - **The gondola** (`koktobe.js`): cabins on one closed loop, slow through stations, the player walks
   in and out.
@@ -256,6 +261,8 @@ Headless Chromium, software rendering, 1000 by 600. These are counts, not frame 
 | Tole Bi with trams and trolleybuses passing | 170 to 280 | 215k to 270k |
 | The same kind of streets at night, from the ground | 160 to 285 | 225k to 255k |
 | At the lower gondola station | 250 | 215k |
+| Kok-Tobe, whole city loaded, worst direction, desktop settings | 306 | 615k |
+| The same with phone settings and shape | 93 | 208k |
 
 The city itself takes most of this. On Tole Bi the passing trams and buses added 0 to about 110 calls; each is still
 some 30 separate meshes. Earlier views of 380 to 520 calls were not caused by vehicles but by the gondola: its 34 cabins
