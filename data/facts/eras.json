@@ -4,9 +4,9 @@
   "First: a dated fact in this file. Second: start_date in OpenStreetMap. Third, for buildings with neither (all estimated):",
   "13 floors or more: built after 2000. The Soviet city built up to 12 in the earthquake zone, apart from the towers listed above.",
   "Mostly glass walls (building:material=glass): after 2000.",
-  "Offices, shops and hotels of 5 floors or more, or named as a business centre, mall or plaza: after 2000.",
+  "Offices, shops and hotels of 5 floors or more: after 2000 only if named as a business centre, business park, plaza, tower or mall. Without such a name they stay, because Soviet institutes, ministries and hotels had 5 to 12 floors too.",
   "Flats of 5 floors or more inside a named housing estate (a \"ZhK\" area), or numbered as a block of one: after 2000.",
-  "Filling stations, car washes, malls and fast-food pavilions: after 2000.",
+  "Filling stations and car washes of up to 4 floors, fast-food pavilions of one floor: after 2000. A shop or cafe in a bigger building says nothing about its age, so shop=mall alone removes nothing.",
   "Everything else is taken to have stood since before 1990. Plots left empty get a few trees (estimated)."
  ],
  "buildings": [
@@ -267,6 +267,164 @@
    "from": 2003,
    "status": "verified",
    "source": "https://ru.wikipedia.org/wiki/Памятники_Алма-Аты (15 February 2003)"
+  },
+  {
+   "name": "TsUM, the central department store",
+   "osm": [
+    "w112931261"
+   ],
+   "from": 1961,
+   "status": "verified",
+   "source": "https://en.wikipedia.org/wiki/TsUM_(Almaty) and https://forbes.kz/articles/prospekt-zhibek-zholy-kak-menyalas-znamenitaya-ulitsa-almaty-d5c9d8: first building 1961, second 1969. The cinema in the courtyard and the panels over the glass front are of 2013-2014, so today's 6 floors on the whole footprint are too high for earlier years (4 floors then)."
+  },
+  {
+   "name": "Universam No. 100",
+   "osm": [
+    "w27482328"
+   ],
+   "from": 1979,
+   "status": "verified",
+   "source": "https://forbes.kz/articles/prospekt-zhibek-zholy-kak-menyalas-znamenitaya-ulitsa-almaty-d5c9d8: opened 1979 at Gorky and Furmanov streets"
+  },
+  {
+   "name": "GUM on Kunaev Street",
+   "osm": [
+    "w50651504"
+   ],
+   "from": 1978,
+   "status": "estimated",
+   "source": "https://krisha.kz/a/show/1013408735 (year given in letting adverts, read as a search extract)"
+  },
+  {
+   "name": "Passage shopping arcade",
+   "osm": [
+    "w27482803"
+   ],
+   "from": 2002,
+   "status": "verified",
+   "source": "https://informburo.kz/stati/durno-posazhennyy-passazh-oblicovan-alyukobondom-10222.html: built within months and opened in 2002 as Silk Way, in the middle of the avenue"
+  },
+  {
+   "name": "Symbat fashion house",
+   "osm": [
+    "w112794442",
+    "w112794444"
+   ],
+   "from": 1980,
+   "status": "estimated",
+   "source": "https://forbes.kz/articles/modnyiy_biznes_akademii_modyi_syimbat_70_let: a Soviet institution, the republic's fashion house of 1947, named Symbat in 1987. The year of the building is not known; that it is Soviet is estimated."
+  },
+  {
+   "name": "Business centre at Kunaev 38",
+   "osm": [
+    "w50651502"
+   ],
+   "from": 1980,
+   "status": "estimated",
+   "source": "No date found. A broad, plain five-floor block, now let as offices; kept because a missing block harms more than a newer one left standing. Ask the owner."
+  },
+  {
+   "name": "Business centre Saryarka, Seifullin 531",
+   "osm": [
+    "w50876761"
+   ],
+   "from": 1980,
+   "status": "estimated",
+   "source": "No date found. A plain eight-floor block with a flat roof, now let as offices; kept for the same reason as Kunaev 38. Ask the owner."
+  },
+  {
+   "name": "Offices at Zhibek Zholy 64",
+   "osm": [
+    "w27482816"
+   ],
+   "from": 1994,
+   "status": "estimated",
+   "source": "https://krisha.kz/a/show/1013956691 (year given in letting adverts, read as a search extract)"
+  },
+  {
+   "name": "Business centre at Dostyk 43",
+   "osm": [
+    "w50898942"
+   ],
+   "from": 1996,
+   "status": "estimated",
+   "source": "https://krisha.kz/a/show/1005139242 (year given in letting adverts, read as a search extract)"
+  },
+  {
+   "name": "Offices at Tole Bi 101",
+   "osm": [
+    "w241035747"
+   ],
+   "from": 2008,
+   "status": "estimated",
+   "source": "https://krisha.kz/a/show/1012161061 (year given in letting adverts, read as a search extract); another advert says 2012"
+  },
+  {
+   "name": "Business centre Karatal, Shevchenko 90",
+   "osm": [
+    "w51267885"
+   ],
+   "from": 2010,
+   "status": "estimated",
+   "source": "https://krisha.kz/a/show/1000969292 (year given in letting adverts, read as a search extract)"
+  },
+  {
+   "name": "Offices at Abylai Khan 122a",
+   "osm": [
+    "w1458489555"
+   ],
+   "from": 2014,
+   "status": "estimated",
+   "source": "https://krisha.kz/a/show/1012986411 (year given in letting adverts, read as a search extract)"
+  },
+  {
+   "name": "Abylai Khan Plaza",
+   "osm": [
+    "w378695072"
+   ],
+   "from": 2018,
+   "status": "verified",
+   "source": "https://www.renco.it/projects/abylai-khan-plaza-multifunctional-building"
+  },
+  {
+   "name": "Mega Park mall",
+   "osm": [
+    "w247006982"
+   ],
+   "from": 2014,
+   "status": "verified",
+   "source": "https://www.nur.kz/society/2195517-10-let-mega-park-kak-torgovyy-centr-izmenil-zhizn-celogo-rayona/: opened 2014 on the site of the closed Kirov plant"
+  },
+  {
+   "name": "Trading centres and market pavilions, looked at one by one",
+   "osm": [
+    "w50876696",
+    "w635099024",
+    "w1459001268",
+    "w334783321",
+    "w765716174",
+    "w801525144",
+    "w27107724",
+    "w218948538",
+    "w218948539",
+    "w219002027",
+    "w219002033",
+    "w253581315",
+    "w466832455"
+   ],
+   "from": 2003,
+   "status": "estimated",
+   "source": "Silk Way City, Zhibek Zholy, Colibri, Globus, Asia, Alma, Na Zelenom and the Merey pavilions: no dates found. Taken as new for their modern names and pavilion form."
+  },
+  {
+   "name": "Small hotel and office block with modern names",
+   "osm": [
+    "w1123262731",
+    "w1551665487"
+   ],
+   "from": 2003,
+   "status": "estimated",
+   "source": "Baitursynov 54 and Zhambyl 106: no dates found, taken as new for their names (Golden Palace, Zhambyl park office)."
   }
  ],
  "streets": [

@@ -21,13 +21,19 @@ rule, not on facts. Rules, in order:
 - First: a dated fact in this file. Second: start_date in OpenStreetMap. Third, for buildings with neither (all estimated):
 - 13 floors or more: built after 2000. The Soviet city built up to 12 in the earthquake zone, apart from the towers listed above.
 - Mostly glass walls (building:material=glass): after 2000.
-- Offices, shops and hotels of 5 floors or more, or named as a business centre, mall or plaza: after 2000.
+- Offices, shops and hotels of 5 floors or more: after 2000 only if named as a business centre, business park, plaza, tower or mall. Without such a name they stay, because Soviet institutes, ministries and hotels had 5 to 12 floors too.
 - Flats of 5 floors or more inside a named housing estate (a "ZhK" area), or numbered as a block of one: after 2000.
-- Filling stations, car washes, malls and fast-food pavilions: after 2000.
+- Filling stations and car washes of up to 4 floors, fast-food pavilions of one floor: after 2000. A shop or cafe in a bigger building says nothing about its age, so shop=mall alone removes nothing.
 - Everything else is taken to have stood since before 1990. Plots left empty get a few trees (estimated).
 
-The rule removes about 800 of 14,368 footprints, most of them blocks of 13 floors or more. It will be wrong for single
-buildings: Soviet towers we do not know of disappear, and new low houses stay. Corrections go into the facts file.
+The file leaves out 679 of 14,368 footprints in 1990-95, half of them blocks of 13 floors or more. It will be wrong for
+single buildings: Soviet towers we do not know of disappear, and some newer offices stay. Where a date is missing in the
+old centre the building stays, because a hole there harms recognition more than a newer block. Corrections go into the
+facts file.
+
+Undated offices that stay for this reason (E, no date found): the oil and gas institute at Baitursynov 132b,
+Kazybek Bi 54 and 65, Nazarbayev 48a, 50, 103 and 107, Panfilov 84/54 and 98, Gogol 111, Kunaev 41 and 66, Tulebaev 55,
+Seifullin 521. Not every one of them was looked up.
 
 | What | Stands from | Was there before | Status | Source |
 |---|---|---|---|---|
@@ -53,6 +59,22 @@ buildings: Soviet towers we do not know of disappear, and new low houses stay. C
 | President's Residence | 1995 | The unfinished Lenin museum. Verified that a 90 % finished building stood here; its look is estimated. | V | https://ru.wikipedia.org/wiki/Проспект_Назарбаева_(Алма-Ата): begun as a Lenin museum, stopped at 90 % in 1986, finished 1995; the 1995 building is gone since 2022, today's shape is a rebuild |
 | White Tower, Forum and other malls | 2019 |  | E | Newer than 2000 by common knowledge; exact years not checked |
 | Afghan war memorial | 2003 |  | V | https://ru.wikipedia.org/wiki/Памятники_Алма-Аты (15 February 2003) |
+| TsUM, the central department store | 1961 |  | V | https://en.wikipedia.org/wiki/TsUM_(Almaty) and https://forbes.kz/articles/prospekt-zhibek-zholy-kak-menyalas-znamenitaya-ulitsa-almaty-d5c9d8: first building 1961, second 1969. The cinema in the courtyard and the panels over the glass front are of 2013-2014, so today's 6 floors on the whole footprint are too high for earlier years (4 floors then). |
+| Universam No. 100 | 1979 |  | V | https://forbes.kz/articles/prospekt-zhibek-zholy-kak-menyalas-znamenitaya-ulitsa-almaty-d5c9d8: opened 1979 at Gorky and Furmanov streets |
+| GUM on Kunaev Street | 1978 |  | E | https://krisha.kz/a/show/1013408735 (year given in letting adverts, read as a search extract) |
+| Passage shopping arcade | 2002 |  | V | https://informburo.kz/stati/durno-posazhennyy-passazh-oblicovan-alyukobondom-10222.html: built within months and opened in 2002 as Silk Way, in the middle of the avenue |
+| Symbat fashion house | 1980 |  | E | https://forbes.kz/articles/modnyiy_biznes_akademii_modyi_syimbat_70_let: a Soviet institution, the republic's fashion house of 1947, named Symbat in 1987. The year of the building is not known; that it is Soviet is estimated. |
+| Business centre at Kunaev 38 | 1980 |  | E | No date found. A broad, plain five-floor block, now let as offices; kept because a missing block harms more than a newer one left standing. Ask the owner. |
+| Business centre Saryarka, Seifullin 531 | 1980 |  | E | No date found. A plain eight-floor block with a flat roof, now let as offices; kept for the same reason as Kunaev 38. Ask the owner. |
+| Offices at Zhibek Zholy 64 | 1994 |  | E | https://krisha.kz/a/show/1013956691 (year given in letting adverts, read as a search extract) |
+| Business centre at Dostyk 43 | 1996 |  | E | https://krisha.kz/a/show/1005139242 (year given in letting adverts, read as a search extract) |
+| Offices at Tole Bi 101 | 2008 |  | E | https://krisha.kz/a/show/1012161061 (year given in letting adverts, read as a search extract); another advert says 2012 |
+| Business centre Karatal, Shevchenko 90 | 2010 |  | E | https://krisha.kz/a/show/1000969292 (year given in letting adverts, read as a search extract) |
+| Offices at Abylai Khan 122a | 2014 |  | E | https://krisha.kz/a/show/1012986411 (year given in letting adverts, read as a search extract) |
+| Abylai Khan Plaza | 2018 |  | V | https://www.renco.it/projects/abylai-khan-plaza-multifunctional-building |
+| Mega Park mall | 2014 |  | V | https://www.nur.kz/society/2195517-10-let-mega-park-kak-torgovyy-centr-izmenil-zhizn-celogo-rayona/: opened 2014 on the site of the closed Kirov plant |
+| Trading centres and market pavilions, looked at one by one | 2003 |  | E | Silk Way City, Zhibek Zholy, Colibri, Globus, Asia, Alma, Na Zelenom and the Merey pavilions: no dates found. Taken as new for their modern names and pavilion form. |
+| Small hotel and office block with modern names | 2003 |  | E | Baitursynov 54 and Zhambyl 106: no dates found, taken as new for their names (Golden Palace, Zhambyl park office). |
 
 Other changes, known but not all built in the game:
 

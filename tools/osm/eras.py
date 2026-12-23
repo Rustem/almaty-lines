@@ -44,16 +44,17 @@ for b in facts['buildings']:
         if b.get('from', 0) <= 1990: continue
         was = b.get('was')
         out[i] = [b['from'], {k: v for k, v in was.items() if k != 'note'} if was else 0]; why['fact'] += 1
-NAMED = re.compile(r'(?i)\bбц\b|бизнес|\bбо\b|трц|\bтц\b|plaza|плаза|tower|тауэр|\bmall|молл')
+# a new building's name; "business centre" alone is a tenant's sign on a lower house, so it counts from 5 floors only
+NAMED = re.compile(r'(?i)\bбц\b|бизнес|\bбо\b|business|трц|\bтц\b|plaza|плаза|tower|тауэр|\bmall|молл')
 def rule(i, x, z, q):
     t, l = tags.get(i, {}), q['l']
-    kind, name = t.get('building', 'yes'), ' '.join(t.get(k, '') for k in ('name', 'name:ru', 'name:en'))
+    name = ' '.join(t.get(k, '') for k in ('name', 'name:ru', 'name:en'))
     if l >= 13: return 'thirteen floors or more'
     if t.get('building:material') == 'glass': return 'glass'
-    if l >= 5 and kind in ('office', 'commercial', 'retail', 'hotel') or NAMED.search(name) and l >= 3: return 'office or mall'
+    if l >= 5 and NAMED.search(name): return 'business centre or mall by name'
     if l >= 5 and re.search(r'(?i)блок|корпус|\bк\d', t.get('addr:housenumber', '')): return 'numbered block'
     if l >= 5 and len(tree.query(Point(x, z), predicate='intersects')): return 'housing estate'
-    if t.get('amenity') in ('fuel', 'car_wash', 'fast_food') or t.get('shop') == 'mall': return 'filling station, fast food'
+    if t.get('amenity') in ('fuel', 'car_wash') and l <= 4 or t.get('amenity') == 'fast_food' and l == 1: return 'filling station, fast food'
 for i, (x, z, q) in houses.items():
     if i in settled: continue
     y = year(tags.get(i, {}).get('start_date'))

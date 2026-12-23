@@ -110,20 +110,26 @@ def eras(page):
     hit = """async ([x, z]) => { G.go({sx: x, sz: z, yaw: 0}); await G.settle();
       for (let d = -15; d < 15; d += .5) for (const p of [{x: x + d, z}, {x, z: z + d}]) if (W.city.pushOut(p, .5)) return true; return false; }"""
     tower, mosque = [-2215, 2086], [801, -1396]
+    # a point at a wall, or the middle of a narrow building
+    old = {'TsUM': [-189, -722], 'GUM': [367, -1258], 'Universam': [314, -759], 'the oil institute': [-868, 2499], 'Panfilov 98': [169, -142]}
+    missing = lambda p: [n for n, at in old.items() if not p.evaluate(hit, at)]
     now = page.evaluate(look)
     check(now['name'] == 'Tole Bi Street' and now['kiosks'] == 0 and now['plates'] == 0 and now['cabins'] == 34, 'the city of today is left alone', now['name'])
     check(page.evaluate(hit, tower) and page.evaluate(hit, mosque), 'today the towers on Al-Farabi and the mosque stand')
+    m = missing(page); check(not m, 'today TsUM and the other old shops and offices stand', m)
     b, url = page.context.browser, page.url
     p = open_game(b, url + '&year=2000')
     y = p.evaluate(look)
     check(y['name'] == 'Tole Bi Street' and y['furm'] == 'Furmanov Street', '2000: Tole Bi has its new name, Furmanov Street still the old one', y['furm'])
     check(y['cars'] < now['cars'] and y['cabins'] == 2 and 'mosque' in y['places'], '2000: fewer cars, the old cable car, the new mosque', y['cars'])
     check(not p.evaluate(hit, tower), '2000: the towers of 2008 are gone, and nothing invisible is left to bump into')
+    m = missing(p); check(not m, '2000: TsUM and the other old shops and offices stand', m)
     p.close()
     p = open_game(b, url + '&year=1992')
     z = p.evaluate(look)
     check(z['name'] == 'Komsomolskaya Street' and z['year'] == '1990–95', '1990-95: Komsomolskaya Street, and the period shows on the button', z['name'])
     check(z['cars'] < y['cars'] and z['kiosks'] > y['kiosks'] > 0 and z['plates'] > 50, '1990-95: fewer cars still, more kiosks, name plates at corners', f"{z['cars']} cars, {z['kiosks']} kiosks")
+    m = missing(p); check(not m, '1990-95: TsUM and the other old shops and offices stand', m)
     r = p.evaluate("""() => { const s = stops.find(s => s.name == 'Komsomolskaya'); G.go({sx: s.sx, sz: s.sz, yaw: 1}); adv(2); return [!!s, G.p.x, G.p.z]; }""")
     check(r[0], 'stops carry the names of the time')
     p.evaluate("tap('era')")
