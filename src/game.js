@@ -49,6 +49,21 @@ import {
   buildCars,
   updateCars,
 } from './transport.js';
+import {
+  bikeKey,
+  buildBikes,
+  leave as leaveBike,
+  mapBikes,
+  offer,
+  reach,
+  ride as rideBike,
+  riders,
+  ring,
+  standing,
+  slots,
+  stepBikes,
+  take,
+} from './bikes.js';
 import { METRO } from './metro/index.js';
 import { buildPeds, parade, peds, updatePeds } from './people/index.js';
 import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
@@ -964,6 +979,7 @@ const LANDMARKS = placesThen(PLACES);
     o.start(t);
     o.stop(t + d + 0.05);
   }
+  G.riders = riders;
   G.sound = (k, v) => {
     const d = v ? Math.hypot(v.x - G.p.x, v.z - G.p.z) : 0,
       a = v === G.ride?.v ? 1 : clamp(1 - d / 90, 0, 1);
@@ -982,6 +998,12 @@ const LANDMARKS = placesThen(PLACES);
       tone(160, 0, 0.25, 0.1 * a, 'sawtooth');
       tone(90, 0.25, 0.15, 0.16 * a, 'square');
     }
+    if (k === 'ring')
+      for (const t of [0, 0.13]) {
+        tone(2350, t, 0.55, 0.09 * a);
+        tone(3720, t, 0.4, 0.05 * a);
+      }
+    if (k === 'kerb') tone(105, 0, 0.09, 0.16 * a, 'triangle');
     if (k === 'thud') tone(70, 0, 0.25, 0.5 * a, 'square');
     if (k === 'ding') {
       tone(784, 0, 0.5, 0.12);
@@ -1045,8 +1067,15 @@ const LANDMARKS = placesThen(PLACES);
         }
       }
     } else {
-      set(snd.eng.g, 0);
-      set(snd.roll.g, 0);
+      const k = G.bike,
+        s = Math.abs(k?.v || 0);
+      set(snd.eng.g, k?.kind === 'scooter' ? clamp(s / 5, 0, 1) * 0.012 : 0);
+      set(snd.roll.g, clamp(s / 8, 0, 1) * 0.16);
+      if (k?.kind === 'scooter') {
+        snd.eng.o.frequency.setTargetAtTime(150 + s * 62, t, 0.1);
+        snd.eng.o2.frequency.setTargetAtTime(300 + s * 124, t, 0.1);
+        snd.eng.f.frequency.setTargetAtTime(900, t, 0.2);
+      }
     }
     set(snd.rain.g, (G.wet || 0) * (G.ride || G.gon ? 0.12 : 0.3));
     bird -= dt;
@@ -1095,7 +1124,8 @@ const LANDMARKS = placesThen(PLACES);
   const cv = $('c'),
     hold = { gas: false, brake: false, rev: false };
   function turn(dx, dy, k) {
-    const r = G.ride || G.gon;
+    const r = G.ride || G.gon || G.bike;
+    if (G.bike) G.bike.looked = G.time;
     if (r) {
       r.yaw -= dx * k;
       r.pitch = clamp(r.pitch - dy * k, -1.2, 1.2);
@@ -1185,12 +1215,12 @@ const LANDMARKS = placesThen(PLACES);
       s = K('KeyS', 'ArrowDown');
     I.rev = hold.rev || (free && s && sp < 0.3);
     I.gas = hold.gas || !!K('KeyW', 'ArrowUp') || I.rev;
-    I.brake = hold.brake || !!(s && !I.rev);
+    I.brake = hold.brake || !!(s && !I.rev) || !!(G.bike && keys.Space);
   }
 
   /* ---------- player ---------- */
   function jump() {
-    if (!G.ride && !G.gon && !METRO.inside && G.p.air < 0.05) G.p.vy = 4.6;
+    if (!G.ride && !G.gon && !G.bike && !METRO.inside && G.p.air < 0.05) G.p.vy = 4.6;
   }
   let bob = 0;
   function walk(dt) {
@@ -1476,6 +1506,7 @@ const LANDMARKS = placesThen(PLACES);
   }
   /* walking in through an open door, or stepping in with the button */
   function enter(v, lx, lz, ease) {
+    leaveBike(G, false);
     const p = G.p,
       [a, b] = v.toLocal(p.x, p.z),
       vy = v.yawAt(lz),
@@ -1641,6 +1672,7 @@ const LANDMARKS = placesThen(PLACES);
     if (G.ride?.v === v) toast('Doors open', 'The driver let you out here. Walk through a door, or stay on.');
   };
   let nearV = null,
+    nearB = null,
     waveV = null;
   function act(i) {
     if (!G.started) return;
@@ -1650,7 +1682,13 @@ const LANDMARKS = placesThen(PLACES);
       if (i === 0) G.gon.c.o.end ? leaveCabin() : toast('Enjoy the view', 'You can step out at the next station.');
       return;
     }
+    if (G.bike) {
+      if (i === 0) G.bike.stop = true; // brakes, then steps off
+      if (i === 1) ring(G);
+      return;
+    }
     if (i === 0 && nearC && !r) return enterCabin(nearC);
+    if (i === 0 && nearB && !nearV && !r) return mount(nearB);
     if (!r) {
       if (i === 0 && nearV) board(nearV);
       else if (i === 1 && nearV) board(nearV, true);
@@ -1683,6 +1721,28 @@ const LANDMARKS = placesThen(PLACES);
       r.cy = undefined;
     }
     if (i === 3) sit();
+  }
+  function mount(o) {
+    take(o, G);
+    nearB = null;
+    toast(
+      o.k === 'scooter' ? 'Electric scooter' : o.k === 'city' ? 'City bicycle' : 'Bicycle',
+      touch
+        ? 'Stick up to go, down to brake, sideways to steer. Leave it anywhere.'
+        : 'W to go, S to brake, A and D to steer, B for the bell. E to get off anywhere.',
+    );
+    if (!G.rides[o.k]) {
+      G.rides[o.k] = 1;
+      save();
+    }
+  }
+  function cycling(dt) {
+    const b = G.bike,
+      free = !look && G.time - (b.looked ?? -9) > 1.2;
+    if (rideBike(dt, G, cam, free) === 'off' && leaveBike(G) === 'docked') {
+      toast('Back in the docking station', '');
+      G.sound('ding');
+    }
   }
   function doors() {
     const r = G.ride;
@@ -1727,6 +1787,7 @@ const LANDMARKS = placesThen(PLACES);
   }
   function bell() {
     const r = G.ride;
+    if (G.bike) return ring(G);
     if (r?.drive) G.sound(r.v.kind === 'tram' ? 'bell' : 'horn', r.v);
   }
   G.arrive = (v, s) => {
@@ -1826,6 +1887,7 @@ const LANDMARKS = placesThen(PLACES);
       g.stroke();
     }
     METRO.drawMap(g, mx, mz);
+    mapBikes(g, mx, mz);
     g.strokeStyle = '#6b7f86';
     g.setLineDash([8, 6]);
     trace([...KT.A, ...KT.B]);
@@ -1897,7 +1959,7 @@ const LANDMARKS = placesThen(PLACES);
   }
   function bigMap() {
     $('lines').replaceChildren(
-      ...paths.map((p) => {
+      ...[...paths, ...bikeKey].map((p) => {
         const e = document.createElement('span'),
           b = document.createElement('b');
         b.style.background = p.S.color;
@@ -1995,6 +2057,7 @@ const LANDMARKS = placesThen(PLACES);
     );
   }
   function go(l) {
+    leaveBike(G, false);
     if (G.ride) {
       if (G.ride.drive) G.ride.v.release();
       G.ride.v.hide = null;
@@ -2051,7 +2114,7 @@ const LANDMARKS = placesThen(PLACES);
       txt('st2', s.now ? `today ${s.now}` : s.old ? `once ${s.old}` : '');
     }
     nearV = null;
-    if (!r && !G.gon && !p.top) {
+    if (!r && !G.gon && !G.bike && !p.top) {
       let m = 4.2;
       for (const v of fleet) {
         if (v.door < 0.5) continue;
@@ -2063,8 +2126,9 @@ const LANDMARKS = placesThen(PLACES);
         }
       }
     }
+    nearB = r || G.gon || G.bike || nearC ? null : reach(G);
     waveV = null;
-    if (!r && !nearV && !G.gon && !p.top && !nearC) {
+    if (!r && !nearV && !nearB && !G.gon && !G.bike && !p.top && !nearC) {
       let m = 48;
       for (const v of fleet) {
         if (v.dwell > 0 || v.free || v.req) continue;
@@ -2084,6 +2148,10 @@ const LANDMARKS = placesThen(PLACES);
     else if (nearV) {
       a0 = `Board ${nearV.S.kind.toLowerCase()} ${nearV.S.no}`;
       a1 = 'Drive it';
+    } else if (nearB) a0 = offer(nearB);
+    if (G.bike) {
+      a0 = 'Get off';
+      a1 = 'Bell';
     }
     if (G.gon) a0 = G.gon.c.o.end ? 'Step out' : '';
     else if (!r && nearC) {
@@ -2097,7 +2165,7 @@ const LANDMARKS = placesThen(PLACES);
     show('a2', !!r);
     show('cab', !!(r && r.drive));
     show('rev', !!(r && r.drive && r.v.free));
-    show('jump', !r && !G.gon && touch);
+    show('jump', !r && !G.gon && !G.bike && touch);
     show('stick', !r || (!r.out && !r.drive) || (r.drive && r.v.free));
     $('a0').classList.toggle('dim', !!r && !!r.v.req);
     const fs = r && !r.drive && !r.out && (r.mode === 'seat' ? 'Stand up' : freeSeat() ? 'Sit' : '');
@@ -2136,7 +2204,8 @@ const LANDMARKS = placesThen(PLACES);
           ? 'Kok-Tobe station'
           : 'Lower station'
         : `${up ? 'Kok-Tobe' : 'Lenina'} in ${Math.round((left / KT.speed + 12) / 5) * 5} s · ${Math.round(cam.position.y - H(...KT.A))} m up`;
-    } else {
+    } else if (G.bike) board = Math.round(Math.abs(G.bike.v) * 3.6) + ' km/h';
+    else {
       let m = 18,
         q;
       for (const s of p.top ? [] : stops) {
@@ -2148,7 +2217,7 @@ const LANDMARKS = placesThen(PLACES);
       }
       timetable(q);
     }
-    if (r || G.gon) timetable(null);
+    if (r || G.gon || G.bike) timetable(null);
     txt('board', board);
     show('board', !!board);
     if (G.started)
@@ -2336,7 +2405,7 @@ const LANDMARKS = placesThen(PLACES);
   function undergrowth() {
     const px = cam.position.x,
       pz = cam.position.z,
-      hide = G.low || (G.ride && Math.abs(G.ride.v.v) > 7) || !G.started;
+      hide = G.low || (G.ride && Math.abs(G.ride.v.v) > 7) || (G.bike && G.bike.v > 5) || !G.started;
     blades.visible = !hide && !G.winter;
     fall.visible = !hide && !G.winter;
     if (hide || Math.hypot(px - ux, pz - uz) < 1.6) return;
@@ -2594,7 +2663,9 @@ const LANDMARKS = placesThen(PLACES);
       cam.rotation.set(-0.13, Math.PI + 0.12 + Math.sin(a * 1.3) * 0.05, 0);
     } else if (G.gon) cabinCam(dt);
     else if (G.ride) rideCam(dt);
+    else if (G.bike) cycling(dt);
     else walk(dt);
+    stepBikes(dt, G, cam);
     {
       const h = clamp(
         (cam.position.y - (p1.top || G.gon ? H(...KT.A) : H(cam.position.x, cam.position.z)) - 22) / 90,
@@ -2921,7 +2992,8 @@ const LANDMARKS = placesThen(PLACES);
       await new Promise((r) => setTimeout(r, 4));
     } while (id === settling && (city.pending || city.jobs));
     if (id !== settling) return;
-    if (G.started && !G.ride && !G.gon && !METRO.inside) cam.position.set(G.p.x, H(G.p.x, G.p.z) + G.p.y + 1.68, G.p.z);
+    if (G.started && !G.ride && !G.gon && !G.bike && !METRO.inside)
+      cam.position.set(G.p.x, H(G.p.x, G.p.z) + G.p.y + 1.68, G.p.z);
     ux = 1e9;
     if (G.p.y < 3 && G.p.y > -1 && !G.ride && !G.gon && !METRO.inside) pushOut(G.p, 0.4);
     visible();
@@ -3018,6 +3090,7 @@ const LANDMARKS = placesThen(PLACES);
       drops = weather(touch ? 800 : 1500);
       scene.add(drops.rain, drops.snow);
     },
+    () => buildBikes(world, touch),
     () => {
       drawBase();
       for (const m of world.children)
@@ -3153,6 +3226,11 @@ const LANDMARKS = placesThen(PLACES);
       arrivals,
       updateCars,
       nearestRoad,
+      riders,
+      standing,
+      slots: () => [...slots.values()].flat(),
+      reach,
+      leaveBike,
       city: () => city,
       furniture: () => props,
       offRoad,

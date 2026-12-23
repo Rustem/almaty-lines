@@ -239,6 +239,7 @@ function updateCars(dt, G, fleet, green) {
     }
     if (!G.ride && !p.top) look(p.x, p.z, 1.1);
     for (const w of crossing) if (G.time - w.t < 0.3) look(w.x, w.z, 0.5);
+    for (const r of G.riders || []) if (r.line && G.time - r.t < 1) look(r.x, r.z, 0.45);
     c.v = c.v < lim ? Math.min(lim, c.v + 2 * dt) : Math.max(lim, c.v - 6 * dt);
     c.still = c.v < 0.1 ? c.still + dt : 0;
     c.age += dt;
@@ -414,6 +415,7 @@ function offRoad(c, list) {
 export {
   offRoad,
   near,
+  shift,
   cars,
   carMesh,
   buildCars,

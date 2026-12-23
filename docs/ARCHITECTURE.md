@@ -23,6 +23,8 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/transport.js` | Lines, stops, rails and wires, `Vehicle` (how they move, bend and are boarded), arrival prediction. |
 | `src/vehicles.js` | What trams, trolleybuses and buses look like, outside and inside, by type and year. |
 | `src/metro/` | The metro. `index.js`: the `METRO` controller, the only part `game.js` calls. `line.js`: line, trains as a function of the clock. `station.js`: the shared platform, stair, escalator and ticket hall; `looks.js`: what makes each station itself. `train.js`, `people.js`, `kit.js` (materials, vaults, arcades), `street.js` (entrances). |
+| `src/bikes.js` | Bicycles and scooters: where they stand, the player's ride (`G.bike`), other riders. |
+| `src/bikeforms.js` | Their shapes: bicycles, scooter, dock, riders, the player's hands, and the one material for all. |
 | `src/koktobe.js` | Gondola on its real line, hilltop park, TV tower. |
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
@@ -33,6 +35,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `tools/osm/` | `fetch.mjs` (downloads, once); `bake.py` (city.json and chunks) with `streetscape.py` (pavements, aryks, crossings, paint), `styles.py` (type, colour, shops of a building) and `roofs.py`; then `net.py` (net.json; reads the chunks, so run it after every bake) with `clear.py` (room beside the lines) and `verge.py` (where wire poles and lamps stand); `fetch-range.mjs` and `skyline.py` (range.*, the mountains). |
 | `tools/osm/eras.py` | eras.json; run it after `bake.py` or after editing `data/facts/eras.json`. |
 | `tools/osm/walk.py` | walk.json, the footpaths people use; run it after `net.py`. |
+| `tools/osm/bikes.py` | bikes.json; run it after `bake.py`. |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -111,6 +114,9 @@ is right without knowing about years.
   water, slab bridges, tree rows, lane lines on untagged main streets, channel depth and steps, weir height, looks of all
   fences, lamps, signals and benches. No bus bays are mapped, so there are none.
 - **Footpaths** (`walk.json`): real, including 1,449 crossings. How strongly each kind of path draws people is estimated.
+- **Bicycles:** station, rack and cycle path positions are OpenStreetMap's. Estimated: scooter bays and their paint, how
+  full anything is, all sizes, the scooter's colour, and that the stations of 2016 still work (sources say they stopped
+  in 2023).
 - Lines are edited in `data/facts/lines.json`; run `tools/osm/net.py`, then `tools/calibrate.py`.
 
 ## Ordinary buildings
@@ -178,6 +184,12 @@ is right without knowing about years.
   from curvature, stops, signals, a following distance, and doors that wait for a player in the
   doorway. The player inside a vehicle has a real local position (`G.ride.lx`, `lz`) and collides
   with seat and wall boxes (`userData.walls`), so interiors are walkable while moving.
+- **Bicycles** (`bikes.js`): everything standing lives in one grid (`standing`); the nearest are copied into a few
+  instanced meshes every 7 m, so taking or leaving one is moving an entry and `dirty = true`. Speed comes from watts per
+  kilogram against rolling, air and the real slope. Cyclists' legs turn in the vertex shader. Other riders follow cycle
+  paths, else the street edge; cars see them through `G.riders`. Years: docks from 2016, scooters from 2019.
+  Shapes are single-sided: a new part in `bikeforms.js` must wind its triangles outwards, or it shows its inside. Bodies
+  are one closed `loft`; the city bicycle's rear panel is an outline measured from the 2019 station photo.
 - **`arrivals()`**: predicts seconds to each stop from distance, stops and junctions on the way.
   The three constants per line were fitted by `tools/calibrate.py` against the simulation. Refit
   them whenever routes, speeds or signals change.
@@ -259,7 +271,7 @@ the game deterministically:
 
 `G.start()`, `G.step(dt)`, `G.render()`, `G.visible()`, `G.hud()`, `G.reflect()`,
 `G.undergrowth()`, `G.go({sx, sz, yaw, top})`, `G.setTod(0..3, true)`, `G.boardV(vehicle, drive)`,
-`G.p` (player), `G.ride`, `G.gon`, `G.renderer.info.render`. Opening the page with `?test` also puts `fleet`,
+`G.p` (player), `G.ride`, `G.gon`, `G.bike`, `G.renderer.info.render`. Opening the page with `?test` also puts `fleet`,
 `stops`, `paths`, `cabins`, `LANDMARKS`, `KT` and a few more on `window` (see the end of `src/game.js`). Keep an equivalent of
 these hooks through any restructuring; the tests and the promo-video tool depend on them.
 
