@@ -53,6 +53,10 @@ without asking:
 4. After a visible change, get an independent check from `visual-qa`.
 5. Commit locally, tick the roadmap, record what was learned in `docs/`. Go to 1.
 
+**Spend wisely** (their request, 23 December 2026). Give agents `model: 'sonnet'` when the task is clear and can be
+checked: research to a template, placing listed props, tests, docs. Keep the stronger model for design, hard geometry,
+conflicting sources and the final independent check. If a Sonnet result fails its check twice, move that task up.
+
 A milestone is the end of a roadmap phase. Bring screenshots beside references (landmarks are confirmed here, together),
 something to open, what is approximate, and the collected questions. Stop earlier only for something that costs money,
 publishes anything, needs their accounts, or cannot be undone.

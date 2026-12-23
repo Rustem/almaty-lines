@@ -2,3 +2,4 @@ playwright
 pillow
 numpy
 scipy
+shapely

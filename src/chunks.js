@@ -1,0 +1,349 @@
+/* Almaty Lines - the real city, streamed around the player in 256 m chunks.
+   Near chunks get painted facades, kerbs, trees and collision; far ones are a single coloured mesh each. */
+import * as THREE from 'three';
+import { H, KERB, map } from './map.js';
+import { col } from './city.js';
+
+const SURF = {
+  // material, colour, height above the carriageway, colour from afar
+  road: ['asph', '#fff', 0, '#6f7378'],
+  water: ['water', '#cfe3ea', 0.03, '#6f9fb8'],
+  service: ['asph', '#d9d6d0', KERB, '#8d8f8f'],
+  plaza: ['pave', '#fff', KERB, '#c9bba6'],
+  path: ['pave', '#f4efe6', KERB, '#bfb5a4'],
+  pitch: ['yard', '#d8c4a4', KERB, '#b9a27f'],
+  grass: ['grass', '#fff', KERB, '#7f9a55'],
+  yard: ['yard', '#fff', KERB, '#a8a395'],
+};
+/* facade by style: materials to choose from, metres per window bay, metres per texture height, wall colours */
+const WALL = [
+  [['st0', 'st1', 'st2', 'st3', 'st4'], 3.5, 15.4],
+  [['st0', 'st1', 'st2', 'st3', 'st4'], 3.5, 15.4],
+  [['kh0', 'kh1'], 3.3, 14.8],
+  [['ss'], 3.6, 12],
+  [['md0', 'md1'], 3.7, 13],
+  [['lm'], 3.8, 21],
+  [['kh0', 'kh1'], 3.3, 14.8],
+  [['plain'], 4, 4],
+];
+const FARWALL = ['#d3c7ae', '#d6c08f', '#b9aa93', '#c2b69f', '#8fa3ab', '#d9cdb2', '#b8ada0', '#a39d92'];
+const ROOF = ['#7b5a4a', '#7a5747', '#6c6862', '#75716a', '#6b6e70', '#77736b', '#747069', '#7d7d79'];
+const HC = 16;
+export const hash = (s) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0) / 4294967296;
+};
+
+class Mesher {
+  constructor() {
+    this.m = new Map();
+  }
+  buf(mat) {
+    let b = this.m.get(mat);
+    if (!b) this.m.set(mat, (b = { p: [], n: [], u: [], c: [], g: [], i: [], k: 0 }));
+    return b;
+  }
+  v(b, x, y, z, nx, ny, nz, u, v, c, g) {
+    b.p.push(x, y, z);
+    b.n.push(nx, ny, nz);
+    b.u.push(u, v);
+    b.c.push(c[0], c[1], c[2]);
+    b.g.push(g);
+    return b.k++;
+  }
+  build(mats, parent, near) {
+    for (const [k, b] of this.m) {
+      const g = new THREE.BufferGeometry(),
+        A = (n, a, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
+      A('position', b.p, 3);
+      A('normal', b.n, 3);
+      A('color', b.c, 3);
+      if (near) {
+        A('uv', b.u, 2);
+        A('gy', b.g, 1); // ground height, so dirt and stains start at the foot of the wall
+      }
+      g.setIndex(b.i);
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mats[k]);
+      m.castShadow = near && !mats[k].userData.noCast;
+      m.receiveShadow = near;
+      m.matrixAutoUpdate = false;
+      parent.add(m);
+    }
+  }
+}
+
+function ground(d, ox, oz, near, out) {
+  for (const n in d.ground) {
+    const [mat, color, up, farC] = SURF[n],
+      f = d.ground[n],
+      b = out.buf(near ? mat : 'far'),
+      c = col(near ? color : farC);
+    for (let i = 0; i < f.length; i += 6) {
+      const id = [];
+      for (let k = 0; k < 6; k += 2) {
+        const x = ox + f[i + k] / 10,
+          z = oz + f[i + k + 1] / 10,
+          h = H(x, z);
+        id.push(out.v(b, x, h + up, z, 0, 1, 0, x / 4, z / 4, c, h));
+      }
+      // face up whichever way the triangle was wound
+      const w = (f[i + 2] - f[i]) * (f[i + 5] - f[i + 1]) - (f[i + 3] - f[i + 1]) * (f[i + 4] - f[i]);
+      w < 0 ? b.i.push(id[0], id[1], id[2]) : b.i.push(id[0], id[2], id[1]);
+    }
+  }
+  if (!near) return;
+  const b = out.buf('conc'),
+    c = col('#d8d4ca');
+  for (const list of [d.kerb, d.bank])
+    for (const q of list)
+      for (let i = 0; i + 3 < q.length; i += 2) {
+        const x0 = ox + q[i] / 10,
+          z0 = oz + q[i + 1] / 10,
+          x1 = ox + q[i + 2] / 10,
+          z1 = oz + q[i + 3] / 10,
+          l = Math.hypot(x1 - x0, z1 - z0) || 1,
+          nx = (z1 - z0) / l,
+          nz = (x0 - x1) / l,
+          h0 = H(x0, z0),
+          h1 = H(x1, z1);
+        for (const s of [1, -1]) {
+          const o = out.v(b, x0, h0 - 0.05, z0, nx * s, 0, nz * s, 0, 0, c, h0);
+          out.v(b, x1, h1 - 0.05, z1, nx * s, 0, nz * s, l / 4, 0, c, h1);
+          out.v(b, x1, h1 + KERB, z1, nx * s, 0, nz * s, l / 4, 0.05, c, h1);
+          out.v(b, x0, h0 + KERB, z0, nx * s, 0, nz * s, 0, 0.05, c, h0);
+          s > 0 ? b.i.push(o, o + 1, o + 2, o, o + 2, o + 3) : b.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
+        }
+      }
+}
+
+function building(q, ox, oz, near, out, solids) {
+  const rings = [q.p, ...(q.o || [])].map((r) => {
+    const a = [];
+    for (let i = 0; i < r.length; i += 2) a.push([ox + r[i] / 10, oz + r[i + 1] / 10]);
+    return a;
+  });
+  let lo = 1e9,
+    sum = 0;
+  for (const p of rings[0]) {
+    const h = H(p[0], p[1]);
+    lo = Math.min(lo, h);
+    sum += h;
+  }
+  const mid = sum / rings[0].length,
+    base = q.b ? mid + q.b : lo - 0.4,
+    top = mid + q.h,
+    seed = hash(q.id),
+    [mats, bay, tile] = WALL[q.s],
+    wall = out.buf(near ? mats[(seed * mats.length) | 0] : 'far'),
+    wc = near
+      ? col(q.c || (q.s === 7 ? '#b9b2a4' : '#fff'))
+      : col(q.c || FARWALL[q.s]).map((v) => v * (0.8 + seed * 0.25));
+  rings.forEach((r, ri) => {
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i],
+        e = r[(i + 1) % r.length],
+        l = Math.hypot(e[0] - a[0], e[1] - a[1]);
+      if (l < 0.05) continue;
+      const s = ri ? -1 : 1, // courtyards face inwards
+        nx = ((e[1] - a[1]) / l) * s,
+        nz = ((a[0] - e[0]) / l) * s,
+        u = l < 2 ? l / bay / 4 : Math.max(1, Math.round(l / bay)) / 4,
+        v0 = (base - mid) / tile,
+        v1 = q.h / tile,
+        shade = near ? 1 : 0.82 + 0.18 * Math.abs(nz),
+        c = shade === 1 ? wc : wc.map((v) => v * shade);
+      const o = out.v(wall, a[0], base, a[1], nx, 0, nz, 0, v0, c, mid);
+      out.v(wall, e[0], base, e[1], nx, 0, nz, u, v0, c, mid);
+      out.v(wall, e[0], top, e[1], nx, 0, nz, u, v1, c, mid);
+      out.v(wall, a[0], top, a[1], nx, 0, nz, 0, v1, c, mid);
+      ri ? wall.i.push(o, o + 1, o + 2, o, o + 2, o + 3) : wall.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
+      if (solids && !(q.b > 2.2)) solids.push([a[0], a[1], e[0], e[1], nx, nz]);
+    }
+  });
+  const V = rings.map((r) => r.map((p) => new THREE.Vector2(p[0], p[1]))),
+    rb = out.buf(near ? 'plain' : 'far'),
+    rc = col(ROOF[q.s]),
+    o = rb.k;
+  for (const p of rings.flat()) out.v(rb, p[0], top, p[1], 0, 1, 0, p[0] / 4, p[1] / 4, rc, mid);
+  for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(V[0], V.slice(1))) {
+    const P = rings.flat(),
+      w = (P[b][0] - P[a][0]) * (P[c][1] - P[a][1]) - (P[b][1] - P[a][1]) * (P[c][0] - P[a][0]);
+    w < 0 ? rb.i.push(o + a, o + b, o + c) : rb.i.push(o + a, o + c, o + b);
+  }
+}
+
+/* ---------- streaming ---------- */
+export class City {
+  /* o: { mats, parent, near, far, replaced:Set of building ids drawn by hand, plant(chunk, group) } */
+  constructor(o) {
+    Object.assign(this, o);
+    this.c = new Map();
+    this.jobs = 0;
+    this.onload = [];
+  }
+  key(x, z) {
+    return Math.floor(x / map.chunk) + '_' + Math.floor(z / map.chunk);
+  }
+  at(x, z) {
+    return this.c.get(this.key(x, z));
+  }
+  dist(c, x, z) {
+    const S = map.chunk;
+    return Math.hypot(Math.max(c.x - x, 0, x - c.x - S), Math.max(c.z - z, 0, z - c.z - S));
+  }
+  /* call often: asks for what is missing, builds at most `n` meshes, drops what is far behind */
+  update(x, z, n = 1, far = this.far) {
+    const S = map.chunk,
+      R = Math.ceil(far / S),
+      a = Math.floor(x / S),
+      b = Math.floor(z / S),
+      want = [];
+    for (let i = Math.max(map.i0, a - R); i <= Math.min(map.i1 - 1, a + R); i++)
+      for (let j = Math.max(map.j0, b - R); j <= Math.min(map.j1 - 1, b + R); j++) {
+        const k = i + '_' + j;
+        let c = this.c.get(k);
+        if (!c) this.c.set(k, (c = { k, i, j, x: i * S, z: j * S, d: null }));
+        c.dist = this.dist(c, x, z);
+        if (c.dist <= far) want.push(c);
+      }
+    want.sort((p, q) => p.dist - q.dist);
+    let left = n;
+    this.pending = 0;
+    for (const c of want) {
+      if (!c.d) {
+        this.pending++;
+        if (!c.asked && this.jobs < 6) this.load(c);
+        continue;
+      }
+      const near = c.dist < this.near;
+      if (near && !c.nearG) {
+        this.pending++;
+        if (left-- > 0) this.make(c, true);
+      } else if (!near && !c.farG) {
+        this.pending++;
+        if (left-- > 0) this.make(c, false);
+      }
+      const showNear = c.nearG && c.dist < this.near + 40;
+      if (c.nearG) c.nearG.visible = showNear;
+      if (c.farG) c.farG.visible = !showNear;
+    }
+    for (const c of this.c.values()) {
+      const d = this.dist(c, x, z);
+      if (c.nearG && d > this.near + 120) this.drop(c, 'nearG');
+      if (d > far + 150) {
+        if (c.farG) this.drop(c, 'farG');
+        if (c.d && d > far + 600) this.c.delete(c.k);
+      }
+    }
+  }
+  async load(c) {
+    c.asked = true;
+    this.jobs++;
+    try {
+      const r = await fetch(`data/c/${c.k}.json`);
+      if (!r.ok) throw new Error(r.status);
+      c.d = await r.json();
+      c.d.buildings = c.d.buildings.filter((q) => !this.replaced.has(q.id));
+    } catch (e) {
+      setTimeout(() => (c.asked = false), 3000); // offline or a hiccup: try again
+    }
+    this.jobs--;
+  }
+  make(c, near) {
+    const g = new THREE.Group(),
+      out = new Mesher(),
+      solids = near ? [] : null;
+    ground(c.d, c.x, c.z, near, out);
+    for (const q of c.d.buildings) building(q, c.x, c.z, near, out, solids);
+    out.build(this.mats, g, near);
+    if (near) {
+      c.solid = new Map();
+      for (const s of solids)
+        for (let i = Math.floor(Math.min(s[0], s[2]) / HC); i <= Math.floor(Math.max(s[0], s[2]) / HC); i++)
+          for (let j = Math.floor(Math.min(s[1], s[3]) / HC); j <= Math.floor(Math.max(s[1], s[3]) / HC); j++) {
+            const k = i + ',' + j;
+            (c.solid.get(k) || c.solid.set(k, []).get(k)).push(s);
+          }
+      c.low = {};
+      for (const n of ['road', 'water', 'grass']) {
+        const f = c.d.ground[n] || [],
+          m = (c.low[n] = new Map());
+        for (let i = 0; i < f.length; i += 6) {
+          const X = [f[i], f[i + 2], f[i + 4]],
+            Z = [f[i + 1], f[i + 3], f[i + 5]];
+          for (let a = Math.floor(Math.min(...X) / 80); a <= Math.floor(Math.max(...X) / 80); a++)
+            for (let b = Math.floor(Math.min(...Z) / 80); b <= Math.floor(Math.max(...Z) / 80); b++) {
+              const k = a * 100 + b;
+              (m.get(k) || m.set(k, []).get(k)).push(i);
+            }
+        }
+      }
+      for (const f of this.onload) f(c, g);
+    }
+    this.plant?.(c, g, near);
+    this.parent.add(g);
+    c[near ? 'nearG' : 'farG'] = g;
+  }
+  drop(c, k) {
+    this.parent.remove(c[k]);
+    c[k].traverse((m) => {
+      if (m.isInstancedMesh) m.dispose();
+      else if (m.isMesh && !m.userData.shared) m.geometry.dispose();
+    });
+    c[k] = null;
+    if (k === 'nearG') c.solid = c.low = null;
+  }
+  /* is the point on this kind of surface ('road', 'water', 'grass')? */
+  on(n, x, z) {
+    const c = this.at(x, z);
+    if (!c?.low) return false;
+    const f = c.d.ground[n],
+      px = (x - c.x) * 10,
+      pz = (z - c.z) * 10;
+    for (const i of c.low[n].get(Math.floor(px / 80) * 100 + Math.floor(pz / 80)) || []) {
+      const s = (a, b) => (f[i + b] - f[i + a]) * (pz - f[i + a + 1]) - (f[i + b + 1] - f[i + a + 1]) * (px - f[i + a]),
+        p = s(0, 2),
+        q = s(2, 4),
+        r = s(4, 0);
+      if ((p >= 0 && q >= 0 && r >= 0) || (p <= 0 && q <= 0 && r <= 0)) return true;
+    }
+    return false;
+  }
+  /* height of the walking surface above the terrain */
+  groundAt(x, z) {
+    return this.on('road', x, z) ? 0 : this.on('water', x, z) ? 0.03 : KERB;
+  }
+  /* keep a circle outside the walls; true if it touched one */
+  pushOut(p, r) {
+    let hit = false;
+    const a = Math.floor(p.x / HC),
+      b = Math.floor(p.z / HC);
+    for (let i = a - 1; i <= a + 1; i++)
+      for (let j = b - 1; j <= b + 1; j++) {
+        const c = this.at((i + 0.5) * HC, (j + 0.5) * HC);
+        for (const s of c?.solid?.get(i + ',' + j) || []) {
+          const ex = s[2] - s[0],
+            ez = s[3] - s[1],
+            l = ex * ex + ez * ez,
+            t = Math.max(0, Math.min(1, ((p.x - s[0]) * ex + (p.z - s[1]) * ez) / l)),
+            dx = p.x - s[0] - ex * t,
+            dz = p.z - s[1] - ez * t,
+            d = Math.hypot(dx, dz);
+          if (d >= r) continue;
+          hit = true;
+          const side = dx * s[4] + dz * s[5];
+          if (side < 0 || d < 1e-5) {
+            // just crossed the wall: put it back on the outside
+            p.x += s[4] * (r - side);
+            p.z += s[5] * (r - side);
+          } else {
+            p.x += (dx / d) * (r - d);
+            p.z += (dz / d) * (r - d);
+          }
+        }
+      }
+    return hit;
+  }
+}

@@ -929,8 +929,8 @@ function dress(m, kind, snow = 0) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uSnow: U.uSnow, uN: U.uN });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vW;varying float vUp;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vUp=normal.y;');
+      .replace('#include <common>', '#include <common>\nattribute float gy;varying vec3 vW;varying float vUp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vW.y-=gy;vUp=normal.y;');
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
