@@ -17,7 +17,7 @@ export const SHEETS = [
   { n: 'house', w: 3.2, h: 3 },
   { n: 'stalin', w: 3.1, h: 3.6 },
   { n: 'plain', w: 3.1, h: 3.4 },
-  { n: 'merchant', w: 2.4, h: 3.7 },
+  { n: 'merchant', w: 4.8, h: 3.7 },
   { n: 'panel', w: 3.1, h: 2.85 },
   { n: 'brick', w: 3.1, h: 2.85 },
   { n: 'loggia', w: 3.4, h: 3 },
@@ -64,10 +64,10 @@ class Cell {
     this.g.fillStyle = `rgba(30,24,20,${k})`;
     this.g.fillRect(x, this.H - y - h, w, h);
   }
-  shape(c, paint, up, path) {
+  shape(c, paint, up, path, glass = 0) {
     for (const [q, s] of [
       [this.g, c],
-      [this.a, `rgb(0,${paint},${up})`],
+      [this.a, `rgb(${glass},${paint},${up})`],
     ]) {
       q.fillStyle = s;
       q.beginPath();
@@ -103,20 +103,28 @@ class Cell {
     if (y) (this.box('#a5a198', 90, 80, 0, 0, this.W, 0.035), this.dark(k * 0.3, 0, 0, this.W, 0.035));
     if (x) (this.box('#a5a198', 90, 80, 0, 0, 0.035, this.H), this.dark(k * 0.3, 0, 0, 0.035, this.H));
   }
-  plinth(h, c = '#c4bfb5') {
-    this.box(c, 0, 165, 0, 0, this.W, h);
-    this.dark(0.18, 0, h - 0.03, this.W, 0.03);
+  /* a shadow that fades out downwards */
+  shade(k, x, y, w, h) {
+    const q = this.g.createLinearGradient(0, this.H - y - h, 0, this.H - y);
+    q.addColorStop(0, `rgba(30,24,20,${k})`);
+    q.addColorStop(1, 'rgba(30,24,20,0)');
+    this.g.fillStyle = q;
+    this.g.fillRect(x, this.H - y - h, w, h);
   }
+  /* courses of about 9 cm: 32 to a floor, so that each is a whole number of pixels */
   bricks(k = 0.1) {
-    const { g, W, H } = this;
+    const { g, W, H } = this,
+      h = H / 32,
+      w = W / Math.round(W / 0.26);
     g.fillStyle = `rgba(60,40,25,${k})`;
-    for (let y = 0, i = 0; y < H; y += 0.15, i++) {
-      g.fillRect(0, y, W, 0.022);
-      for (let x = i % 2 ? 0 : 0.13; x < W; x += 0.26) g.fillRect(x, y, 0.016, 0.15);
+    for (let i = 0; i < 32; i++) {
+      g.fillRect(0, i * h, W, h * 0.2);
+      for (let x = i % 2 ? 0 : w / 2; x < W; x += w) g.fillRect(x, i * h, 0.016, h);
     }
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < 130; i++) {
       g.fillStyle = r() < 0.5 ? 'rgba(50,30,15,.10)' : 'rgba(255,250,240,.16)';
-      g.fillRect(Math.floor((r() * W) / 0.26) * 0.26, Math.floor((r() * H) / 0.15) * 0.15, 0.26, 0.15);
+      const y = (r() * 32) | 0;
+      g.fillRect((Math.floor((r() * W) / w) + (y % 2 ? 0 : 0.5)) * w, y * h, w, h);
     }
   }
   /* concrete panel with pebbles */
@@ -132,12 +140,15 @@ function balcony(c, kind, o = {}) {
   const { W, H } = c,
     x = 0.22,
     w = W - 0.44;
-  c.box('#8f8a80', 60, 60, x, 0.02, w, H - 0.2);
-  c.dark(0.42, x, 0.02, w, H - 0.2);
   if (kind === 'open') {
-    c.glass(x + 0.3, 0.2, 0.75, 2.05, PVC, 1);
-    c.glass(x + 1.2, 0.95, Math.min(1.2, w - 1.5), 1.3, PVC, 2);
-    c.dark(0.5, x, H - 0.75, w, 0.55);
+    // the house wall in the shade of the balcony above, with its door and window
+    const day = { top: '#33414a', low: '#6b7b84' };
+    c.box('#cbc7be', 225, 60, x, 0.02, w, H - 0.2);
+    c.glass(x + 0.25, 0.15, 0.8, 2.1, PVC, 1, day);
+    c.glass(x + 1.15, 0.9, Math.min(1.25, w - 1.35), 1.35, PVC, 2, day);
+    c.dark(0.12, x, 0.02, w, H - 0.2);
+    c.shade(0.45, x, H - 0.85, w, 0.67);
+    c.dark(0.18, x, 0.02, 0.12, H - 0.2);
     c.box(o.front || '#efece4', o.paint || 0, 200, x, 0, w, 1.02);
     if (o.rails) {
       c.box('#77736b', 0, 90, x, 0.1, w, 0.82);
@@ -172,12 +183,71 @@ const archway = (x, w, h) => (q, y) => {
   q.lineTo(x + w, y(0));
 };
 
+/* the way through a house to its yard, seen from the front: side walls, vault, ground, a gate and daylight at the end */
+function passage(c, x, w, top) {
+  const m = x + w / 2,
+    spring = top - w / 2,
+    k = 0.52, // how much smaller the far end looks
+    eye = 1.5,
+    far = (y) => eye + (y - eye) * k,
+    fw = w * k,
+    fx = m - fw / 2,
+    ring = (q, y, a, b) => {
+      // the shell of the vault between two depths, 0 near and 1 far
+      const e = (t) => [1 + (k - 1) * t, eye + (0 - eye) * (1 + (k - 1) * t), eye + (spring - eye) * (1 + (k - 1) * t)];
+      const [s, y0, y1] = e(a),
+        [s2, , y2] = e(b);
+      q.moveTo(m - (w / 2) * s, y(y0));
+      q.lineTo(m - (w / 2) * s, y(y1));
+      q.arc(m, y(y1), (w / 2) * s, Math.PI, 0);
+      q.lineTo(m + (w / 2) * s, y(y0));
+      q.lineTo(m + (w / 2) * s2, y(eye - eye * s2));
+      q.lineTo(m + (w / 2) * s2, y(y2));
+      q.arc(m, y(y2), (w / 2) * s2, 0, Math.PI, true);
+      q.lineTo(m - (w / 2) * s2, y(eye - eye * s2));
+      q.closePath();
+    };
+  // paving, then plaster that darkens towards the middle of the passage and catches light again at its end
+  c.shape('#8b857b', 0, 60, archway(x, w, top));
+  ['#b9b1a1', '#a39b8c', '#8f887b', '#857e72', '#8d8678', '#9f9787'].forEach((s, i) =>
+    c.shape(s, 70, 60, (q, y) => ring(q, y, i / 6, (i + 1) / 6)),
+  );
+  // one side turns away from the light
+  c.g.fillStyle = 'rgba(30,24,20,.2)';
+  c.g.beginPath();
+  c.g.moveTo(x, c.H);
+  c.g.lineTo(x, c.H - spring);
+  c.g.lineTo(fx, c.H - far(spring));
+  c.g.lineTo(fx, c.H - far(0));
+  c.g.fill();
+  // the vault is darkest at the crown
+  const q = c.g.createLinearGradient(0, c.H - top, 0, c.H - spring);
+  q.addColorStop(0, 'rgba(30,24,20,.3)');
+  q.addColorStop(1, 'rgba(30,24,20,0)');
+  c.g.fillStyle = q;
+  c.g.beginPath();
+  archway(x, w, top)(c.g, (y) => c.H - y);
+  c.g.fill();
+  // the yard: sky, trees, ground; a little of it glows at night like a lamp at the far door
+  const base = far(0),
+    head = far(spring);
+  c.shape('#c3cdcb', 0, 60, (q, y) => {
+    q.moveTo(fx, y(base));
+    q.lineTo(fx, y(head));
+    q.arc(m, y(head), fw / 2, Math.PI, 0);
+    q.lineTo(fx + fw, y(base));
+  }, 60); // prettier-ignore
+  c.box('#8d9c7c', 0, 60, fx, base + 0.3, fw, 0.5, 60);
+  c.box('#a8a294', 0, 60, fx, base, fw, 0.32, 60);
+  for (let i = 0; i <= 8; i++) c.box('#4c5250', 0, 66, fx + (i * (fw - 0.03)) / 8, base, 0.03, 1.15);
+  for (const y of [base + 0.12, base + 1.08]) c.box('#4c5250', 0, 66, fx, y, fw, 0.04);
+}
+
 /* ---------- the types ---------- */
 const PAINT = {
   house(c, i, j) {
     const { W, H } = c;
     c.wall();
-    if (j === 3) c.plinth(0.45);
     if (i === 3) return;
     if (i === 2 && j === 3) return door(c, W / 2 - 0.5, 1, 2.1, WOOD, 0.45);
     const w = i === 1 ? 0.8 : 1.15,
@@ -197,7 +267,6 @@ const PAINT = {
         c.box('#e2dfd8', 200, 88, 0, y, W, 0.035);
         for (let x = k % 2 ? 0 : 0.5; x < W; x += 1) c.box('#e2dfd8', 200, 92, x, y, 0.03, 0.42);
       }
-      c.plinth(0.6, '#cfc8bc');
       c.trim(0, H - 0.3, W, 0.3, 215);
       if (i === 3) return;
       const w = i === 2 ? 2.2 : 1.35,
@@ -211,9 +280,7 @@ const PAINT = {
         q.lineTo(x + w + 0.2, Y(y));
       });
       if (i === 2) {
-        c.shape('#2b2825', 0, 40, archway(x, w, top));
-        c.dark(0.5, x, 0, w, 1);
-        return;
+        return passage(c, x, w, top);
       }
       c.shape('#dedbd3', 0, 105, (q, Y) => {
         q.moveTo(x, Y(y));
@@ -222,7 +289,25 @@ const PAINT = {
         q.lineTo(x + w, Y(y));
       });
       c.glass(x, y, w, top - w / 2 - y + 0.05, PVC, 2);
-      c.shape('#2a353c', 0, 70, (q, Y) => q.arc(x + w / 2, Y(top - w / 2 + 0.06), w / 2 - 0.1, Math.PI, 0));
+      // the round top is glass as well, with bars like a fan
+      const cx = x + w / 2,
+        cy = top - w / 2 + 0.05,
+        R = w / 2 - 0.08;
+      c.shape('#2b3a44', 0, 70, (q, Y) => q.arc(cx, Y(cy), R, Math.PI, 0), 255);
+      c.shape('#dedbd3', 0, 105, (q, Y) => {
+        for (const a of [0.25, 0.5, 0.75]) {
+          const s = Math.sin(a * Math.PI),
+            k = Math.cos(a * Math.PI),
+            t = 0.025;
+          q.moveTo(cx - s * t, Y(cy - k * t));
+          q.lineTo(cx + k * R - s * t, Y(cy + s * R + k * t));
+          q.lineTo(cx + k * R + s * t, Y(cy + s * R - k * t));
+          q.lineTo(cx + s * t, Y(cy + k * t));
+          q.closePath();
+        }
+        q.moveTo(cx + R * 0.4, Y(cy));
+        q.arc(cx, Y(cy), R * 0.4, 0, Math.PI, true);
+      });
       return;
     }
     // pilasters on the bay lines
@@ -267,7 +352,6 @@ const PAINT = {
     const { W, H } = c;
     c.wall();
     if (j === 3) {
-      c.plinth(0.5, '#cac4b8');
       c.trim(0, H - 0.14, W, 0.14, 180);
     }
     if (j === 0) c.trim(0, H - 0.4, W, 0.4, 195);
@@ -283,40 +367,43 @@ const PAINT = {
     c.trim(x - 0.16, y - 0.12, w + 0.32, 2, 165);
     c.win(x, y, w, 1.75, PVC, i === 1 ? 1 : 2, { bar: 0.27, sill: TRIM });
   },
-  /* carved brown frames and thin white strips (Tulebaev 25) */
+  /* carved brown frames in pairs between thin white strips, plain wide windows below (Tulebaev 25) */
   merchant(c, i, j) {
     const { W, H } = c,
-      BR = '#6b4637';
+      BR = '#6f4c38';
     c.wall();
-    c.box(TRIM, 0, 160, 0, 0, 0.12, H);
+    for (const x of [0, W - 0.09]) c.box(TRIM, 0, 160, x, 0, 0.09, H);
     if (j === 0) {
-      c.box(BR, 0, 190, 0, H - 0.34, W, 0.34);
-      for (let x = 0; x < W; x += 0.2) c.dark(0.35, x, H - 0.34, 0.09, 0.14);
+      c.box(BR, 0, 190, 0, H - 0.3, W, 0.3);
+      for (let x = 0; x < W; x += 0.2) c.dark(0.35, x, H - 0.3, 0.09, 0.13);
     }
     if (j === 3) {
-      c.plinth(0.5, '#a8685a');
-      c.trim(0, H - 0.5, W, 0.5, 175);
-      for (let x = 0; x < W; x += 0.24) c.dark(0.2, x, H - 0.42, 0.12, 0.16);
+      c.trim(0, H - 0.42, W, 0.42, 175);
+      for (let x = 0; x < W; x += 0.2) c.dark(0.2, x, H - 0.36, 0.1, 0.13);
+      if (i === 3) return;
+      if (i === 2) return door(c, W / 2 - 0.55, 1.1, 2.3, '#3f6b45', 0.1);
+      c.trim(W / 2 - 0.82, 0.98, 1.64, 1.72, 160);
+      return c.win(W / 2 - 0.7, 1.08, 1.4, 1.5, PVC, 3, { bar: 0.3 });
     }
     if (i === 3) return;
-    if (i === 2 && j === 3) return door(c, W / 2 - 0.55, 1.1, 2.3, '#3f6b45', 0.2);
-    const w = 0.92,
-      x = (W - w) / 2 + 0.05,
-      y = j === 3 ? 1 : 0.95,
+    const w = 0.86,
+      y = 0.95,
       h = 1.7;
-    if (j === 3) {
-      c.trim(x - 0.12, y - 0.1, w + 0.24, h + 0.1, 160);
-      return c.win(x, y, w, h - 0.15, PVC, 2, { bar: 0.3 });
+    for (const m of [W * 0.28, W * 0.72]) {
+      const x = m - w / 2;
+      c.dark(0.18, x - 0.12, y - 0.5, w + 0.3, 0.1);
+      // a wavy head, toothed sides and a panel below
+      c.shape(BR, 0, 185, (q, Y) => {
+        q.moveTo(x - 0.17, Y(y - 0.42));
+        q.lineTo(x - 0.17, Y(y + h + 0.05));
+        q.quadraticCurveTo(x + w / 2, Y(y + h + 0.5), x + w + 0.17, Y(y + h + 0.05));
+        q.lineTo(x + w + 0.17, Y(y - 0.42));
+      });
+      for (let k = 0; k < 8; k++)
+        for (const s of [x - 0.17, x + w + 0.09]) c.dark(0.35, s, y + 0.1 + k * 0.21, 0.08, 0.09);
+      c.dark(0.3, x - 0.17, y - 0.1, w + 0.34, 0.05);
+      c.glass(x, y, w, h, PVC, 2, { bar: 0.3 });
     }
-    c.shape(BR, 0, 185, (q, Y) => {
-      q.moveTo(x - 0.17, Y(y - 0.42));
-      q.lineTo(x - 0.17, Y(y + h + 0.05));
-      q.quadraticCurveTo(x + w / 2, Y(y + h + 0.5), x + w + 0.17, Y(y + h + 0.05));
-      q.lineTo(x + w + 0.17, Y(y - 0.42));
-    });
-    for (let k = 0; k < 8; k++)
-      for (const s of [x - 0.17, x + w + 0.09]) c.dark(0.35, s, y + 0.1 + k * 0.21, 0.08, 0.09);
-    c.glass(x, y, w, h, PVC, 2, { bar: 0.3 });
   },
   panel(c, i, j) {
     const { W, H } = c;
@@ -324,7 +411,6 @@ const PAINT = {
     c.pebbles();
     c.dark(r() * 0.05, 0, 0, W, H);
     c.joints();
-    if (j === 3) c.plinth(0.5);
     if (j === 0) c.box('#c9c6be', 120, 175, 0, H - 0.22, W, 0.22);
     if (i === 3 && j !== 1) return;
     if (i === 2 && j === 3) return door(c, W / 2 - 0.6, 1.2, 2.1, '#59616a');
@@ -336,7 +422,6 @@ const PAINT = {
     const { W, H } = c;
     c.wall();
     c.bricks(0.13);
-    if (j === 3) c.plinth(0.55);
     if (j === 0)
       for (const k of [0.1, 0.25])
         (c.box('#ece8e0', 230, 185, 0, H - k, W, 0.08), c.dark(0.2, 0, H - k - 0.05, W, 0.05));
@@ -353,7 +438,6 @@ const PAINT = {
     c.wall();
     c.pebbles(160);
     c.joints();
-    if (j === 3) c.plinth(0.6);
     if (j === 0) c.box('#d5d2ca', 0, 180, 0, H - 0.35, W, 0.35);
     if (i === 3 && j !== 1) return;
     if (i === 2 && j === 3) return door(c, W / 2 - 0.7, 1.4, 2.2, '#59616a');
@@ -369,7 +453,6 @@ const PAINT = {
   lattice(c, i, j) {
     const { W, H } = c;
     c.wall();
-    if (j === 3) c.plinth(0.5, '#b3afa7');
     if (j === 0) c.box('#efece4', 120, 205, 0, H - 0.5, W, 0.5);
     if (i === 3 && j !== 1) return c.joints();
     if (i === 2 && j === 3) return door(c, W / 2 - 0.8, 1.6, 2.3, '#4b5054');
@@ -426,7 +509,6 @@ const PAINT = {
     c.joints(true, false);
     if (j === 0) c.box('#6b645c', 0, 60, 0, H - 0.4, W, 0.4);
     if (j === 3) {
-      c.plinth(0.6, '#7f8388');
       if (i === 3) return;
       if (i === 2) return door(c, W / 2 - 0.9, 1.8, 2.4, '#3a4046');
       return c.glass(0.1, 0.75, W - 0.2, 2.1, '#8d8f90', 2, { low: '#5a6468' });
@@ -440,7 +522,6 @@ const PAINT = {
   infill(c, i, j) {
     const { W, H } = c;
     c.wall();
-    if (j === 3) c.plinth(0.6, '#b9a895');
     if (j === 0) c.box('#ede6d6', 0, 200, 0, H - 0.45, W, 0.45);
     if (i === 3 && j !== 1) return c.box('#efe8da', 0, 160, 0, 0, 0.3, H);
     if (i === 2 && j === 3) return door(c, W / 2 - 0.7, 1.4, 2.3, '#4a4038');
@@ -479,7 +560,6 @@ const PAINT = {
     c.wall();
     for (let y = 0; y < H; y += 0.55) c.box('#cbc7bf', 200, 108, 0, y, W, 0.018);
     for (let x = 0; x < W; x += 0.825) c.box('#cbc7bf', 200, 108, x, 0, 0.018, H);
-    if (j === 3) c.plinth(0.6, '#8d8780');
     if (j === 0) c.box('#a9a6a0', 0, 190, 0, H - 0.3, W, 0.3);
     if (i === 3 && j !== 1) return;
     if (i === 2 && j === 3) return door(c, W / 2 - 0.9, 1.8, 2.4, '#33383b');
@@ -497,7 +577,7 @@ const PAINT = {
   public(c, i, j) {
     const { W, H } = c;
     c.wall();
-    if (j === 3) (c.plinth(0.6, '#c6c0b5'), c.trim(0, H - 0.18, W, 0.18, 190));
+    if (j === 3) c.trim(0, H - 0.18, W, 0.18, 190);
     if (j === 0) c.trim(0, H - 0.5, W, 0.5, 200);
     if (j !== 3) for (const x of [0, W - 0.2]) (c.box(TRIM, 60, 180, x, 0, 0.2, H), c.dark(0.12, x + 0.2, 0, 0.05, H));
     if (i === 3) return;
@@ -519,7 +599,6 @@ const PAINT = {
     else c.bricks(0.1);
     if (j === 0) c.box('#9b978e', 0, 180, 0, H - 0.14, W, 0.14);
     if (j === 3) {
-      c.plinth(0.3);
       if (i === 0 || i === 2) {
         c.box(i ? '#7d8a86' : '#8a7f74', 0, 100, 0.6, 0, 2.8, 2.5);
         for (let y = 0.1; y < 2.5; y += 0.25) c.dark(0.14, 0.6, y, 2.8, 0.04);
@@ -533,7 +612,6 @@ const PAINT = {
     for (const y of [0, 1.33, 2.66]) c.box('#c2c0ba', 200, 105, 0, y, W, 0.025);
     for (const x of [0, W / 2]) c.box('#c2c0ba', 200, 105, x, 0, 0.025, H);
     if (j === 0) c.box('#8f9294', 0, 185, 0, H - 0.3, W, 0.3);
-    if (j === 3) c.plinth(0.3, '#a5a29b');
     if (i === 3 && j !== 1) return;
     if (j === 3) {
       if (i === 1) return c.win(0.9, 1.1, 1.8, 1.5, '#5d6265', 2);

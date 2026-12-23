@@ -131,13 +131,15 @@ bool gBal=gk==0,gShop=false;gLayer=vS.x;
 if((gF&64)!=0)gCell=vec2(3.,gJ==0?3.:gJ==gN-1?0.:2.);
 else if(gJ==0){
   if((gF&128)!=0){gShop=true;gLayer=${SHOPS}.;gCell=floor(gR.rg*3.999);}
-  else{int gd=(gF>>8)&3;gCell=vec2(gd==1&&gI%6==3||gd==2&&gI%9==4?2.:gk==1?1.:0.,3.);}
+  else{int gd=(gF>>8)&3;gCell=vec2(gd==1&&gI%6==3||gd==2&&gI%9==4||gd==3&&gI==0?2.:gk==1?1.:0.,3.);}
 }else if(gJ==gN-1)gCell=vec2(gBal?2.:gk==1?1.:0.,0.);
 else if(gBal&&vS.x==${LATTICE}.)gCell=vec2(2.+float(gS&1),1.);
 else if(gBal)gCell=gR.r<.34?vec2(2.,1.):gR.r<.68?vec2(3.,1.):vec2(2.,2.);
 else if(gk==1)gCell=vec2(1.,1.);
 else if((gF&1024)!=0)gCell=vec2(0.,gJ==1&&gN>2?2.:1.);
 else gCell=vec2(0.,gR.r<.7?1.:2.);
+// below the ground floor, where the street falls away, the bare wall goes on
+if(vQ.y<0.&&!gShop){gCell=vec2(3.);gBal=false;gk=9;gf.y=clamp(fract(vQ.y-.1875),.012,.995);}
 vec3 gTex=look(uA,gf).rgb;vec4 gAux=look(uB,gf);
 bool gHome=(gF&2048)!=0;
 if(gHome&&!gBal&&gJ+((gF&128)!=0?0:1)>0){float gc=abs(gf.x-.5);float gb=step(gR.g*.3+.02,gc)*step(gR.b,.6)+step(.62,gf.y)*step(.8,gR.b);
@@ -279,7 +281,7 @@ export function house(q, ox, oz, near, out, solids, fine, hash) {
     sum += h;
   }
   // the ground floor starts near the upper side of a slope, so that its windows are not buried
-  const mid = q.b ? sum / rings[0].length : lo + (hi - lo) * 0.7,
+  const mid = q.b ? sum / rings[0].length : lo + (hi - lo) * 0.85,
     base = q.b ? mid + q.b : lo - 0.4,
     foot = q.b ? base : mid,
     top = mid + q.h,
@@ -329,13 +331,19 @@ export function house(q, ox, oz, near, out, solids, fine, hash) {
         doors =
           q.b || bays < 4 || shop
             ? 0
-            : street || q.s === STALIN
-              ? q.s === STALIN || q.s === PUBLIC || q.s === GLASS || q.s === RIBBON
-                ? 2
-                : q.f.length > 3
-                  ? 1
-                  : 0
-              : 1,
+            : q.s === MERCHANT
+              ? street
+                ? 3
+                : q.f?.length
+                  ? 0
+                  : 1
+              : street || q.s === STALIN
+                ? q.s === STALIN || q.s === PUBLIC || q.s === GLASS || q.s === RIBBON
+                  ? 2
+                  : q.f.length > 3
+                    ? 1
+                    : 0
+                : 1,
         sty = [
           q.s,
           n,
@@ -349,27 +357,50 @@ export function house(q, ox, oz, near, out, solids, fine, hash) {
             (HOMES.has(q.s) ? 2048 : 0),
         ];
       const b = out.buf('walls'),
-        band = (y0, y1, v0, v1) => {
-          const o = out.v(b, P[0], y0, P[1], nx, 0, nz, 0.001, v0, paint, mid, sty);
-          out.v(b, Q[0], y0, Q[1], nx, 0, nz, bays - 0.001, v0, paint, mid, sty);
-          out.v(b, Q[0], y1, Q[1], nx, 0, nz, bays - 0.001, v1, paint, mid, sty);
-          out.v(b, P[0], y1, P[1], nx, 0, nz, 0.001, v1, paint, mid, sty);
+        gP = Math.min(H(P[0], P[1]), top - 2), // dirt starts at the ground, which may slope along the wall
+        gQ = Math.min(H(Q[0], Q[1]), top - 2),
+        // a strip of the wall between two bays
+        band = (y0, y1, v0, v1, i0 = 0, i1 = bays) => {
+          const p = (i) => [
+              P[0] + ((Q[0] - P[0]) * i) / bays,
+              P[1] + ((Q[1] - P[1]) * i) / bays,
+              gP + ((gQ - gP) * i) / bays,
+            ],
+            A = p(i0),
+            B = p(i1),
+            u0 = i0 + 0.001,
+            u1 = i1 - 0.001;
+          const o = out.v(b, A[0], y0, A[1], nx, 0, nz, u0, v0, paint, A[2], sty);
+          out.v(b, B[0], y0, B[1], nx, 0, nz, u1, v0, paint, B[2], sty);
+          out.v(b, B[0], y1, B[1], nx, 0, nz, u1, v1, paint, B[2], sty);
+          out.v(b, A[0], y1, A[1], nx, 0, nz, u0, v1, paint, A[2], sty);
           b.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
+        },
+        // shops open at the level of their own pavement, every two bays: on a slope the ground floor gets taller downhill
+        level = (i0, i1) => {
+          const t = (i0 + i1) / 2 / bays,
+            g = H(P[0] + (Q[0] - P[0]) * t + nx, P[1] + (Q[1] - P[1]) * t + nz);
+          return Math.max(foot - 2.4, Math.min(foot + 0.5, g + 0.1));
         };
       if (shop) {
-        // shops open at the level of their own pavement, so on a slope the ground floor is taller
         const y = foot + fh,
-          g = Math.max(foot - 1.8, Math.min(foot, H((P[0] + Q[0]) / 2 + nx, (P[1] + Q[1]) / 2 + nz)));
-        band(base, y, (base - g) / (y - g), 0.999);
+          step = near ? 2 : bays;
+        for (let k = 0; k < bays; k += step) {
+          const e = Math.min(bays, k + step),
+            g = level(k, e);
+          band(base, y, (base - g) / (y - g), 0.999, k, e);
+        }
         band(y, top, 1.0001, n);
       } else band(base, top, (base - foot) / fh, n);
       if (solids && !(q.b > 2.2))
         solids.push([r[i][0], r[i][1], r[(i + 1) % r.length][0], r[(i + 1) % r.length][1], nx, nz]);
-      if (!near || blank) continue;
+      if (!near) continue;
       const w = { P, ux, uz, nx, nz, l, bays, bw: l / bays, foot, fh, n, sty, paint, mid, seed: seed + i * 37, s: q.s };
+      if (!q.b) plinth(fine, w, blank ? 0 : doors, shop && level, beats, phase);
+      if (blank) continue;
       if (beat && bays > 2) balconies(fine, w, beats, phase);
-      if (YEAR >= 2000 && HOMES.has(q.s) && q.s !== HOUSE) coolers(fine, w, beats, phase, shop);
-      if (doors === 1 && n > 1) canopies(fine, w);
+      if (YEAR >= 2000 && HOMES.has(q.s) && q.s !== HOUSE && q.s !== MERCHANT) coolers(fine, w, beats, phase, shop);
+      if ((doors === 1 || doors === 3) && n > 1) canopies(fine, w, doors);
       if (shop || ((trade.has(i) || street) && q.s === RETAIL && !q.b)) signs(fine, w, trade.get(i) || [], shop);
     }
   });
@@ -379,7 +410,7 @@ export function house(q, ox, oz, near, out, solids, fine, hash) {
 const FLUSH = new Set([LOGGIA, LATTICE, GLASS]); // recessed: nothing stands out from the wall
 const at = (w, s, d, y) => [w.P[0] + w.ux * s + w.nx * d, y, w.P[1] + w.uz * s + w.nz * d];
 /* a box on the wall: s0 to s1 along it, d0 to d1 out of it, y0 to y1; the front may show the painted cell */
-function shelf(out, w, s0, s1, d0, d1, y0, y1, c, cell, open) {
+function shelf(out, w, s0, s1, d0, d1, y0, y1, c, cell, open, low) {
   const N = [w.nx, 0, w.nz],
     U0 = [-w.ux, 0, -w.uz],
     U1 = [w.ux, 0, w.uz],
@@ -396,7 +427,7 @@ function shelf(out, w, s0, s1, d0, d1, y0, y1, c, cell, open) {
   );
   quad(out, 'plain', [p(s0, d0, y0), p(s0, d1, y0), p(s0, d1, y1), p(s0, d0, y1)], U0, c, w.mid);
   quad(out, 'plain', [p(s1, d0, y0), p(s1, d1, y0), p(s1, d1, y1), p(s1, d0, y1)], U1, c, w.mid);
-  quad(out, 'plain', [p(s0, d0, y0), p(s1, d0, y0), p(s1, d1, y0), p(s0, d1, y0)], [0, -1, 0], c, w.mid);
+  if (!low) quad(out, 'plain', [p(s0, d0, y0), p(s1, d0, y0), p(s1, d1, y0), p(s0, d1, y0)], [0, -1, 0], c, w.mid);
   if (!open) quad(out, 'plain', [p(s0, d0, y1), p(s1, d0, y1), p(s1, d1, y1), p(s0, d1, y1)], [0, 1, 0], c, w.mid);
 }
 function balconies(out, w, beats, phase) {
@@ -429,10 +460,95 @@ function balconies(out, w, beats, phase) {
     }
   }
 }
+const SLAB = col('#b9b6ae'),
+  STONE = [
+    '#c2bcb0', '#c6bfb3', '#bdb7ab', '#6c4840', '#b3afa6', '#b0a99e', '#b0aca4', '#a7a39b', '#7f8388', '#ab9b88',
+    '#8a8d8e', '#8d8780', '#bab4a9', '#a5a199', '#a09d96',
+  ].map((c) => col(c)), // prettier-ignore
+  /* how high above the ground floor's level a plinth may reach before it meets the windows; 0: none */
+  SILL = [0.8, 0.8, 0.85, 0.8, 0.7, 0.7, 0.7, 0.7, 0.6, 0.65, 0.2, 0.38, 0.65, 0, 0.25];
+/* the foot of a wall. Each stretch of about 8 m stands on its own piece of plinth, 0.6 to 0.9 m high, so it steps down with
+   the street. Where the street falls further there is a basement: windows if they fit, otherwise vents. */
+function plinth(out, w, doors, level, beats, phase) {
+  const g = (s) => H(w.P[0] + w.ux * s + w.nx * 0.3, w.P[1] + w.uz * s + w.nz * 0.3),
+    door = (i) => (doors === 1 ? i % 6 === 3 : doors === 2 ? i % 9 === 4 : doors === 3 && i === 0),
+    c = STONE[w.s],
+    run = level ? 2 : Math.max(1, Math.round(8 / w.bw)),
+    arch = w.s === STALIN;
+  if (!SILL[w.s] && !level) return;
+  for (let i = 0; i < w.bays;) {
+    const s0 = i * w.bw;
+    if (door(i)) {
+      const y = Math.min(g(s0), g(s0 + w.bw)),
+        m = s0 + w.bw / 2,
+        up = w.foot - y;
+      if (up > 0.12 && arch) {
+        // the way to the yard goes down to the pavement: the painted arch again, drawn taller
+        const [a, b, h] = [0.08, 0.92, 0.86],
+          p = (u, q) => at(w, s0 + u * w.bw, 0.05, q),
+          y1 = w.foot + h * w.fh,
+          uv = [i + a, 0.001, i + b, 0.001, i + b, h, i + a, h];
+        quad(out, 'walls', [p(a, y), p(b, y), p(b, y1), p(a, y1)], [w.nx, 0, w.nz], w.paint, y, uv, w.sty);
+      } else if (up > 0.12) {
+        // steps up to a door
+        const half = Math.min(1.1, w.bw / 2),
+          n = Math.min(4, Math.floor(up / 0.17));
+        for (let k = 0; k <= n; k++)
+          shelf(
+            out,
+            w,
+            m - half,
+            m + half,
+            k && 0.72 + k * 0.28,
+            1 + k * 0.28,
+            y - 0.2,
+            w.foot + (k ? (-k * up) / (n + 1) : 0.02),
+            SLAB,
+          );
+      }
+      i++;
+      continue;
+    }
+    let e = i;
+    while (e < w.bays && !door(e) && Math.floor(e / run) === Math.floor(i / run)) e++;
+    const s1 = e * w.bw,
+      A = g(s0),
+      B = g(s1),
+      M = g((s0 + s1) / 2),
+      lo = Math.min(A, B, M),
+      hi = Math.max(A, B, M),
+      solid = w.s === GLASS || w.s === RETAIL || level, // nothing to show under the floor of a shop
+      cap = level ? level(i, e) + 0.03 : w.foot + SILL[w.s],
+      y = solid ? cap : Math.min(cap, hi + 0.62);
+    if (y > lo + 0.06) {
+      const d = 0.06;
+      shelf(out, w, s0 - (i ? 0 : d), s1 + (e === w.bays ? d : 0), 0, d, lo - 0.3, y, c, null, false, true);
+      const gap = w.foot - y;
+      if (!solid && w.n > 1)
+        for (let k = i; k < e; k++) {
+          const m = (k + 0.5) * w.bw;
+          if (gap > 0.72 && !(w.sty[3] & 64)) {
+            if (beats && (k + phase) % beats < 2) continue;
+            // a low window: the middle of the one two floors above
+            shelf(out, w, m - 0.52, m + 0.52, 0, 0.03, w.foot - 0.7, w.foot - 0.1, SLAB);
+            const at_ = (s, q) => at(w, s, 0.035, q),
+              u = [k + 0.36, 1.42, k + 0.64, 1.42, k + 0.64, 1.7, k + 0.36, 1.7];
+            quad(out, 'walls',
+              [at_(m - 0.45, w.foot - 0.63), at_(m + 0.45, w.foot - 0.63), at_(m + 0.45, w.foot - 0.17), at_(m - 0.45, w.foot - 0.17)],
+              [w.nx, 0, w.nz], w.paint, w.mid, u, w.sty); // prettier-ignore
+          } else if (gap > 0.15 && (k + w.seed) % 2 === 0)
+            quad(out, 'plain',
+              [at(w, m - 0.2, d + 0.01, y - 0.32), at(w, m + 0.2, d + 0.01, y - 0.32), at(w, m + 0.2, d + 0.01, y - 0.14), at(w, m - 0.2, d + 0.01, y - 0.14)],
+              [w.nx, 0, w.nz], GRILL, w.mid); // prettier-ignore
+        }
+    }
+    i = e;
+  }
+}
 const BOXC = col('#e4e3dd'),
   GRILL = col('#6f7274');
 function coolers(out, w, beats, phase, shop) {
-  const few = w.s === STALIN || w.s === MERCHANT || w.s === PLAIN ? 0.1 : 0.2;
+  const few = w.s === STALIN || w.s === PLAIN ? 0.1 : 0.2;
   for (let j = shop ? 1 : 0; j < w.n; j++)
     for (let i = 0; i < w.bays; i++) {
       if (roll(w.sty[2], i + 11, j + 3, 3) > few || (beats && (i + phase) % beats === 0)) continue;
@@ -454,9 +570,8 @@ function coolers(out, w, beats, phase, shop) {
       );
     }
 }
-const SLAB = col('#b9b6ae');
-function canopies(out, w) {
-  for (let i = 3; i < w.bays; i += 6)
+function canopies(out, w, doors) {
+  for (let i = doors === 3 ? 0 : 3; i < (doors === 3 ? 1 : w.bays); i += 6)
     shelf(out, w, (i + 0.5) * w.bw - 1.2, (i + 0.5) * w.bw + 1.2, 0, 1.4, w.foot + 2.45, w.foot + 2.6, SLAB);
 }
 /* mapped businesses where they are; on shopping streets the walls between them get everyday ones, seeded */
@@ -501,10 +616,13 @@ const EAVES = col('#f1ede2'),
 function roof(q, rings, near, out, fine, k) {
   const { top, mid, id, ox, oz } = k,
     flatC = col(FLAT[((id * 4001) % FLAT.length) | 0]);
+  if (!q.r || q.r.k) flat(q, rings, near, out, flatC, k);
   if (q.r) {
     const p = q.r.p,
       list = q.s === HOUSE || q.s === MERCHANT ? HOUSETOP : METAL,
-      c = col(q.d || list[((id * 6007) % list.length) | 0]).map((v, i) => v * [0.88, 1, 1.06][i]), // the sheet's rust is warm
+      raw = col(q.d || list[((id * 6007) % list.length) | 0]),
+      tone = raw[0] > raw[2] * 1.3 ? [0.86, 1, 0.92] : [0.88, 1, 1.06], // the sheet's rust is warm; red paint fades to brown
+      c = raw.map((v, i) => v * tone[i]),
       v = (i) => [ox + p[i * 3] / 10, top + p[i * 3 + 2] / 10, oz + p[i * 3 + 1] / 10],
       mat = near ? 'roof' : 'far';
     for (let i = 0; i < q.r.t.length; i += 3) tri(out, mat, v(q.r.t[i]), v(q.r.t[i + 1]), v(q.r.t[i + 2]), c, mid);
@@ -533,37 +651,50 @@ function roof(q, rings, near, out, fine, k) {
       e = q.s === MERCHANT ? WOODEN : grand || q.s === HOUSE ? EAVES : SLAB,
       drop = grand ? 0.42 : 0.2;
     let o = 0;
-    for (const r of rings) {
-      for (let i = 0; i < r.length; i++) {
-        const j = (i + 1) % r.length;
-        if (o + Math.max(i, j) >= p.length / 3) break;
-        const A = v(o + i),
-          B = v(o + j),
-          l = Math.hypot(B[0] - A[0], B[2] - A[2]) || 1,
-          s = o ? -1 : 1,
-          N = [((B[2] - A[2]) / l) * s, 0, ((A[0] - B[0]) / l) * s];
-        if (q.r.g === undefined || i % 2 !== q.r.g % 2) {
-          quad(out, 'plain', [[A[0], top - drop, A[2]], [B[0], top - drop, B[2]], B, A], N, e, mid);
-          quad(
-            out,
-            'plain',
-            [
-              [A[0], top - drop, A[2]],
-              [B[0], top - drop, B[2]],
-              [r[j][0], top - drop, r[j][1]],
-              [r[i][0], top - drop, r[i][1]],
-            ],
-            [0, -1, 0],
-            mix(e, 0.8),
-            mid,
-          );
-        }
+    for (; o < (q.r.k || 0) * 4; o += 4) {
+      // wings: a board round each, and one underside; what lies inside the house is hidden
+      const m = [0, 1, 2, 3].map((i) => v(o + i)),
+        low = m.map((a) => [a[0], top - drop, a[2]]);
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4,
+          a = m[(i + 3) % 4],
+          l = Math.hypot(m[i][0] - a[0], m[i][2] - a[2]) || 1;
+        quad(out, 'plain', [low[i], low[j], m[j], m[i]], [(m[i][0] - a[0]) / l, 0, (m[i][2] - a[2]) / l], e, mid);
       }
-      o += r.length;
-      if (q.r.g !== undefined) break;
+      quad(out, 'plain', low, [0, -1, 0], mix(e, 0.8), mid);
     }
+    if (!q.r.k)
+      for (const r of rings) {
+        for (let i = 0; i < r.length; i++) {
+          const j = (i + 1) % r.length;
+          if (o + Math.max(i, j) >= p.length / 3) break;
+          const A = v(o + i),
+            B = v(o + j),
+            l = Math.hypot(B[0] - A[0], B[2] - A[2]) || 1,
+            s = o ? -1 : 1,
+            N = [((B[2] - A[2]) / l) * s, 0, ((A[0] - B[0]) / l) * s];
+          if (q.r.g === undefined || i % 2 !== q.r.g % 2) {
+            quad(out, 'plain', [[A[0], top - drop, A[2]], [B[0], top - drop, B[2]], B, A], N, e, mid);
+            quad(
+              out,
+              'plain',
+              [
+                [A[0], top - drop, A[2]],
+                [B[0], top - drop, B[2]],
+                [r[j][0], top - drop, r[j][1]],
+                [r[i][0], top - drop, r[i][1]],
+              ],
+              [0, -1, 0],
+              mix(e, 0.8),
+              mid,
+            );
+          }
+        }
+        o += r.length;
+        if (q.r.g !== undefined) break;
+      }
     // a chimney or a vent near the ridge
-    if (p.length / 3 > 4 && q.s <= BRICK) {
+    if (p.length / 3 > 4 && q.s <= BRICK && !(q.r.k > 1)) {
       const w = v(p.length / 3 - 1),
         a = v(p.length / 3 - 2),
         t = q.r.g === undefined ? 0.85 : 0.7;
@@ -579,8 +710,9 @@ function roof(q, rings, near, out, fine, k) {
         mid,
       );
     }
-    return;
   }
+}
+function flat(q, rings, near, out, flatC, { top, mid, n }) {
   const V = rings.map((r) => r.map((p) => new THREE.Vector2(p[0], p[1]))),
     P = rings.flat(),
     b = out.buf(near ? 'plain' : 'far'),
@@ -591,7 +723,7 @@ function roof(q, rings, near, out, fine, k) {
     w < 0 ? b.i.push(o + i, o + j, o + l) : b.i.push(o + i, o + l, o + j);
   }
   // lift and stair heads on tall flat roofs
-  if (k.n > 5 && !q.b && rings.length === 1 && q.s !== GLASS) {
+  if (n > 5 && !q.b && !q.r && rings.length === 1 && q.s !== GLASS) {
     let x = 0,
       z = 0;
     for (const p of rings[0]) ((x += p[0]), (z += p[1]));

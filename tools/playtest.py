@@ -119,6 +119,10 @@ def facades(page):
     check(r['kinds'] >= 12 and r['most'] < .4, 'the centre mixes many types of building', f"{r['kinds']} types, commonest {r['most'] * 100:.0f}%")
     check(.25 < r['pitched'] < .85, 'many roofs are pitched, not all', f"{r['pitched'] * 100:.0f}%")
     check(r['trade'] > 50, 'cafes, banks and pharmacies from the map are on their buildings', r['trade'])
+    r = page.evaluate("""async () => { const of = async (f, id) => (await (await fetch(`data/c/${f}.json`)).json()).buildings.find(q => q.id == id);
+      return {odd: [!!(await of('2_1', 'w50898920')).r, !!(await of('1_-1', 'w50568033')).r, !!(await of('1_2', 'w50898905')).r], radchenko: (await of('1_-5', 'w27482800')).c}; }""")
+    check(all(r['odd']), 'houses with odd corners that are hipped on the map have a pitched roof', r['odd'])
+    check(r['radchenko'] == '#c5d8c8', 'a fact in data/facts/buildings.json beats the map', r['radchenko'])
     r = page.evaluate("""() => { const C = city(), c = C.at(180, 300), sum = () => { let h = 0; c.nearG.traverse(m => { const p = m.geometry?.attributes.position; if (p && !m.isInstancedMesh) for (let i = 0; i < p.array.length; i++) h = (h * 31 + p.array[i] * 100) % 1e9; }); return h; };
       const a = sum(); C.drop(c, 'nearG'); const t = performance.now(); C.make(c, true); return [a === sum(), performance.now() - t]; }""")
     check(r[0], 'a block looks the same every time it is built', f'{r[1]:.0f} ms to build')

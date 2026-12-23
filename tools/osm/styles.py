@@ -24,16 +24,20 @@ def number(v, d=None):
 
 
 # ---------------------------------------------------------------- colours
-def soften(v, lo, hi, most):
-    """A mapper's colour as weathered paint: lightness kept between lo and hi, strength at most `most` (OKLab)."""
+def soften(v, lo, hi, most, cool=None):
+    """A mapper's colour as weathered paint: lightness kept between lo and hi, strength at most `most` (OKLab), or `cool`
+    for greens, blues and violets, which plaster never holds as strongly as yellow and ochre."""
     v = NAMED.get((v or '').lower(), v)
     if not re.fullmatch(r'#[0-9a-fA-F]{6}', v or ''): return None
     c = [int(v[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     r, g, b = (x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c)
-    l, m, s = (q ** (1 / 3) for q in (.4122 * r + .5363 * g + .0815 * b, .2119 * r + .6807 * g + .1074 * b, .0883 * r + .2817 * g + .63 * b))
+    l, m, s = (q ** (1 / 3) for q in (.4122 * r + .5363 * g + .0514 * b, .2119 * r + .6807 * g + .1074 * b, .0883 * r + .2817 * g + .63 * b))
     L, A, B = .2105 * l + .7936 * m - .0041 * s, 1.978 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s
     if L < lo: L = lo + (L - lo) * .15
     if L > hi: L = hi
+    if cool:
+        warm = math.cos(math.atan2(B, A) - math.radians(70))      # 1 at ochre, .5 at pink and at yellow-green
+        most = cool + (most - cool) * min(1, max(0, (warm - .1) / .5))
     k = math.hypot(A, B); f = 1 if k < most else (most + (k - most) * .15) / k
     A, B = A * f, B * f
     l, m, s = (q ** 3 for q in (L + .3963 * A + .2158 * B, L - .1056 * A - .0639 * B, L - .0895 * A - 1.2915 * B))
@@ -42,8 +46,11 @@ def soften(v, lo, hi, most):
     return '#' + ''.join(f'{round(x * 255):02x}' for x in out)
 def wall_colour(r):
     c = r['t'].get('building:colour')
-    return soften(c, .6, .84, .08) if r['s'] == GLASS else soften(c, .8, .95, .08)
-def roof_colour(r): return soften(r['t'].get('roof:colour'), .5, .8, .1)
+    if 'building:colour' in r.get('facts', ()): return c
+    return soften(c, .6, .84, .08) if r['s'] == GLASS else soften(c, .8, .95, .08, .018)
+def roof_colour(r):
+    c = r['t'].get('roof:colour')
+    return c if 'roof:colour' in r.get('facts', ()) else soften(c, .5, .8, .055, .05)
 
 
 # ---------------------------------------------------------------- type
@@ -101,7 +108,7 @@ def kind(r, main):
 def roof_kind(r):
     """'hipped', 'gabled' or None, and the pitch."""
     shape, s = r['t'].get('roof:shape'), r['s']
-    if r['base'] and not shape or r['g'].area > 3500 or r['t'].get('building') == 'roof': return None, 0
+    if not shape and (r['base'] or r['g'].area > 3500) or r['t'].get('building') == 'roof': return None, 0
     q = seeded(r['id'], 'roof')
     if shape in ('hipped', 'pyramidal', 'half-hipped', 'mansard', 'quadruple_saltbox'): kind = 'hipped'
     elif shape in ('gabled', 'gambrel', 'saltbox', 'double_saltbox'): kind = 'gabled'

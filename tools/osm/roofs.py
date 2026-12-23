@@ -2,12 +2,14 @@
 
 Every wall gets one roof plane that rises inwards at the same slope; a point of the roof belongs to the lowest plane above
 it. For rectangles, L, T and U shapes that is exactly the hipped roof a builder would make. Where the shape is too odd for
-the rule the planes do not add up to the footprint, and the building keeps a flat roof."""
+the rule the planes do not add up to the footprint. Then wings() lays a plain hipped roof over each of the few rectangles
+that make up the building; they run into each other as real wings do, and what they leave uncovered stays flat."""
 import math
 import numpy as np
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 import shapely
+import shapely.affinity
 
 BIG = 400.0
 
@@ -107,3 +109,63 @@ def roof(outer, holes, slope, cap, eaves, gabled):
             c = [corner(x, z, max(0, ((x - a[0]) * m[0] + (z - a[1]) * m[1]) * s)) for x, z in t.exterior.coords[:3]]
             if len(set(c)) == 3: tri += c
     return dict(p=pts, t=tri, n=n, rise=top * s) if len(tri) >= 9 else None
+
+
+def merged(v, gap):
+    out = []
+    for x in sorted(v):
+        if out and x - out[-1][-1] < gap: out[-1].append(x)
+        else: out.append([x])
+    return [(q[0] + q[-1]) / 2 for q in out]
+
+
+def rectangles(shape, share):
+    """The rectangles, along the main walls, that cover most of a footprint: [(x0, z0, x1, z1)] in a turned frame, its angle."""
+    p = list(shape.exterior.coords); s = c = 0
+    for a, b in zip(p, p[1:]):      # the walls vote for a direction; a right angle counts as the same one
+        l, w = math.dist(a, b), 4 * math.atan2(b[1] - a[1], b[0] - a[0]); s += l * math.sin(w); c += l * math.cos(w)
+    turn = math.atan2(s, c) / 4
+    g = shapely.affinity.rotate(shape, -turn, origin=(0, 0), use_radians=True)
+    q = [v for r in [g.exterior, *g.interiors] for v in r.coords]
+    for gap in (.6, 1, 1.6, 2.5, 4, 6):
+        X, Z = (merged([v[k] for v in q], gap) for k in (0, 1))
+        if len(X) < 24 and len(Z) < 24: break
+    X, Z = np.array(X[:40]), np.array(Z[:40]); nx, nz = len(X), len(Z)
+    if nx < 2 or nz < 2: return [], turn
+    cells = shapely.box(X[:-1, None], Z[None, :-1], X[1:, None], Z[None, 1:])
+    inside = shapely.area(shapely.intersection(cells, g)); size = shapely.area(cells); left = inside.copy(); out = []
+    total = lambda m: np.pad(m, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+    i0, j0, i1, j1 = (v.ravel() for v in np.meshgrid(np.arange(nx), np.arange(nz), np.arange(nx), np.arange(nz), indexing='ij'))
+    ok = (i1 > i0) & (j1 > j0); i0, j0, i1, j1 = i0[ok], j0[ok], i1[ok], j1[ok]
+    over = lambda T: T[i1, j1] - T[i0, j1] - T[i1, j0] + T[i0, j0]
+    full, all_ = over(total(size)), over(total(inside))
+    fit = (all_ > share * full) & (np.minimum(X[i1] - X[i0], Z[j1] - Z[j0]) > 3.4)
+    while fit.any() and len(out) < 7:
+        new = np.where(fit, over(total(left)) + all_ * .02, -1); k = int(new.argmax())
+        if out and new[k] - all_[k] * .02 < max(14, .035 * g.area): break
+        out.append((X[i0[k]], Z[j0[k]], X[i1[k]], Z[j1[k]])); left[i0[k]:i1[k], j0[k]:j1[k]] = 0
+    return out, turn
+
+
+def wings(outer, holes, slope, cap, eaves, least):
+    """dict(p, t, k=how many rectangles, rise): the first 4 k points are their corners. None if they cover less than `least`."""
+    X, Z = outer[0]
+    g = Polygon([(x - X, z - Z) for x, z in outer], [[(x - X, z - Z) for x, z in h] for h in holes])
+    if not g.is_valid: return None
+    R, turn = rectangles(g, .95)
+    if not R: R, turn = rectangles(g, .7)      # nothing square about it: the best single fit
+    if not R or unary_union([box(*r) for r in R]).area < least * g.area: return None
+    R = [(a - eaves, b - eaves, c + eaves, d + eaves) for a, b, c, d in R]
+    s = min(slope, cap / max(min(c - a, d - b) / 2 for a, b, c, d in R)); corners, ridge, t = [], [], []
+    for i, (a, b, c, d) in enumerate(R):
+        o, w, n = 4 * i, min(c - a, d - b) / 2, 4 * len(R) + 2 * i
+        corners += [(a, b, 0), (c, b, 0), (c, d, 0), (a, d, 0)]
+        if c - a >= d - b:
+            ridge += [(a + w, b + w, w * s), (c - w, b + w, w * s)]
+            t += [o, o + 1, n + 1, o, n + 1, n, o + 1, o + 2, n + 1, o + 2, o + 3, n, o + 2, n, n + 1, o + 3, o, n]
+        else:
+            ridge += [(a + w, b + w, w * s), (a + w, d - w, w * s)]
+            t += [o, o + 1, n, o + 1, o + 2, n + 1, o + 1, n + 1, n, o + 2, o + 3, n + 1, o + 3, o, n, o + 3, n, n + 1]
+    cs, sn = math.cos(turn), math.sin(turn)
+    p = [(x * cs - z * sn + X, x * sn + z * cs + Z, h) for x, z, h in corners + ridge]
+    return dict(p=p, t=t, k=len(R), rise=max(q[2] for q in p))

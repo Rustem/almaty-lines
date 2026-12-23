@@ -53,6 +53,14 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - **All walls are one material and one mesh per chunk, near and far.** A wall is a quad whose `uv` counts bays and floors;
   attribute `sty` says type, floors, seed and switches. The shader looks up the cell of the painted sheet for each bay and
   floor, rolls curtains, balcony glazing and night lights, and applies the wall colour only where the sheet says "paint".
+- Below the ground floor the bare wall goes on, and `plinth()` puts a stone foot in front, stepping down with the street every
+  8 m or so, with vents, low windows or door steps where the street falls away. Shops step every two bays and archways reach
+  down to the pavement. All of it is ESTIMATED.
+- `roofs.py` first computes the exact hipped roof. Where the outline is too odd it lays a hipped roof on each of the few
+  rectangles that make up the building (`k` in the data); gaps stay flat. `bake.py` stops if a mapped hipped or gabled roof is
+  missing, and lists the domes, vaults and single slopes that are still drawn flat.
+- Mapped colours are softened to weathered plaster, greens and blues much more than ochres. A colour in
+  `data/facts/buildings.json` is used exactly as written.
 - The dice are a small table of bytes that `roll()` reads in JavaScript too: that is how a real balcony stands exactly where
   the shader paints one. **Change the rule in both places.**
 - Balconies, signs, awnings, canopies and air conditioners are separate meshes, shown within `fine` metres.
