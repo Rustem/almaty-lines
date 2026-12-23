@@ -80,7 +80,7 @@ export function nearestRoad(x, z, max = 60, want = () => true) {
 const named = (s) => s.s >= 0;
 /* { kk, ru, en, old } of the street you are on or beside */
 export function streetName(x, z) {
-  const q = nearestRoad(x, z, 90, named);
+  const q = nearestRoad(x, z, 90, named) || nearestRoad(x, z, 300, named); // far only on squares and in parks
   if (!q) return null;
   const [kk, ru, en, old, now] = map.names[q.road.s]; // now: today's name, when an earlier year is shown
   // tags list every former name; numbered ones ("16th Kalinina") mean nothing to a walker today
