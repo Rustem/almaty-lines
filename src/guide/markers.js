@@ -73,7 +73,9 @@ export function choose(cam, at, chosen, top, floor) {
   const seen = new Set();
   for (const p of places) {
     p.d = Math.hypot(p.x - at.x, p.z - at.z);
-    if (p.d < p.far && p.d > 10) near.push(p);
+    if (p.d < 14 && p.one)
+      seen.add(p.one); // standing at it: no sign over the station's other entrance
+    else if (p.d < p.far && p.d > 10) near.push(p);
   }
   near.sort((a, b) => (a.low ? 1e3 : 0) + a.d - (b.low ? 1e3 : 0) - b.d);
   let n = 0;
@@ -133,11 +135,13 @@ export function move(cam, at) {
     if (!p) continue;
     const d = Math.hypot(p.x - at.x, p.z - at.z),
       ahead = project(p, d, cam),
-      x = ((_v.x + 1) / 2) * innerWidth,
       over = ((1 - _v.y) / 2) * innerHeight,
       y = Math.min(low, Math.max(high + 46, over));
-    let dim = Math.min(1, Math.max(0, (d - 12) / 14), Math.max(0, (p.far - d) / 30));
+    let x = ((_v.x + 1) / 2) * innerWidth,
+      dim = Math.min(1, Math.max(0, (d - 12) / 14), Math.max(0, (p.far - d) / 30));
     if (!ahead || over > low + 40) dim = 0; // behind, or down where the buttons are
+    const half = 18 + m.badges.length * 16;
+    if (x > -half && x < innerWidth + half) x = Math.min(innerWidth - half - 4, Math.max(half + 4, x)); // whole at the edge
     if (Math.abs(x - m.x) > 0.2 || Math.abs(y - m.y) > 0.2 || m.dim < 0) {
       m.x = x;
       m.y = y;

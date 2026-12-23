@@ -553,7 +553,7 @@ function platform(dir, goal) {
   banner(
     true,
     `${down ? 'Train' : 'Go down: train'} to ${metroEnd(dir)}`,
-    `${aim ? 'Follow the arrow' : 'Wait here'} · in ${mins(trains(b.st.k, dir, 0))}`,
+    `${aim ? 'Follow the arrow' : 'Wait here'} · in ${mins(trains(b.st.k, dir, down ? 0 : DOWN / 2))}`,
   );
 }
 function toPlace() {

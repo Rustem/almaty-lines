@@ -24,6 +24,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/vehicles.js` | What trams, trolleybuses and buses look like, outside and inside, by type and year. |
 | `src/metro/` | The metro. `index.js`: the `METRO` controller, the only part `game.js` calls. `line.js`: line, trains as a function of the clock. `station.js`: the shared platform, stair, escalator and ticket hall; `looks.js`: what makes each station itself. `train.js`, `people.js`, `kit.js` (materials, vaults, arcades), `street.js` (entrances). |
 | `src/bikes.js` | Bicycles and scooters: where they stand, the player's ride (`G.bike`), other riders. |
+| `src/guide/` | Finding one's way: signs over the stops, "Nearest stop", the trail on the pavement, "Take me there", the strip on board. `G.guide`; see The guide. |
 | `src/bikeforms.js` | Their shapes: bicycles, scooter, dock, riders, the player's hands, and the one material for all. |
 | `src/koktobe.js` | Gondola on its real line, its two stations. |
 | `src/koktobe-park.js`, `src/koktobe-tower.js` | The hilltop park of today; the TV tower and its light at night. |
@@ -39,6 +40,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `tools/osm/eras.py` | eras.json; run it after `bake.py` or after editing `data/facts/eras.json`. |
 | `tools/osm/walk.py` | walk.json, the footpaths people use; run it after `net.py`. |
 | `tools/osm/bikes.py` | bikes.json; run it after `bake.py`. |
+| `tools/osm/guide.py` | guide.json, the network for walking directions, and the ends of the lines (`data/facts/line-ends.json`). Run it last, after `net.py` and `walk.py`. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
 
@@ -239,6 +241,24 @@ is right without knowing about years.
   Raiymbek batyr and Auezov Theatre, because the map ends there.
 - For tools: `METRO.visit(k, x, z, yaw, pitch, y)` stands in station `k` (0 to 5), `METRO.WAYS[i].out(a, b)` is a point
   `a` to the side and `b` metres into entrance `i`.
+
+### The guide
+
+- **For everybody else:** `G.guide.to({ x, z, name })` shows the steps and then leads there, `.nearest()` opens the list,
+  `.end()` stops, `.path` holds the points of the way on foot. `game.js` calls `guide.hud()`, `.frame()` and `.draw()`.
+- **guide.json** is a network of pavements on both sides, corners, crossings and footpaths. `guide.py` leads each piece
+  round houses, fences and water. `graph.js` searches it, `trail.js` tries the next 100 m against what really stands
+  there (walls, blocks, pools, the year's landmarks), leads the line round it and closes a piece that cannot be walked.
+- **Times** are asked in `times.js` and nowhere else: `departures()` of `transport.js` if it is there, else `arrivals()`.
+  Places within 25 m on the same side of a street count as one stop.
+- **plan.js** goes in up to three rides. A further ride must save 45 s, a change is at most 420 m on foot.
+- **Nearest stop** sorts by when the player will sit in something. It learns whether they run or walk.
+- **Underground** (`under.js`) the arrow follows the station's own floors, past the gates to the right side of the platform.
+- **It thinks again** when a vehicle or stop is missed, the player strays or boards something else.
+- **The colours** of signs, lists and strip are `LOOK` in `times.js`.
+- ESTIMATED: 48 s from the street to a metro platform, 6 s for each crossing, the wait for a cabin, the names of line
+  ends marked so in `line-ends.json`.
+- It costs one draw call (the arrows, one instanced mesh) and up to six page elements that are moved, not made again.
 
 ## Known weak spots
 

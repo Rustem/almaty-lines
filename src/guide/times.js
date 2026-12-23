@@ -66,15 +66,12 @@ export const rideTime = (path, a, b) => (((b.T - a.T) % path.round) + path.round
 export const lineName = (path) => `${path.S.kind.toLowerCase()} ${path.S.no}`;
 
 /* ---------- when does it leave? ---------- */
-/* Seconds until each vehicle stops here, soonest first. departures() of transport.js, once it is there, knows best;
-   until then arrivals() is asked. */
+/* Seconds until each vehicle stops here, soonest first: from departures(x, z) of transport.js, which the stop card shows
+   too, so that both say the same; from arrivals() as long as there is none. */
 const later = { ...T }.departures;
 function waits(stop) {
-  if (later) {
-    const d = later(stop.sx, stop.sz)?.find?.((d) => d.stop === stop || d.path === stop.path);
-    const w = d && (d.waits || d.times);
-    if (w) return w;
-  }
+  const w = later?.(stop.sx, stop.sz, 3)?.lines.find((l) => l.stop === stop)?.waits;
+  if (w) return w;
   return T.arrivals(stop);
 }
 /* seconds until the first vehicle that can still be caught by somebody who is here in `ready` seconds */
