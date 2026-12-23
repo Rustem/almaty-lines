@@ -134,6 +134,30 @@ function gondolaS(time) {
   return (a + (time - GT.t[a]) / (GT.t[b] - GT.t[a])) * GT.ds;
 }
 const cabins = [];
+let farCabins; // every cabin farther than CLOSE, in one draw call
+const CLOSE = 120;
+/* a cabin from afar: the same outline with dark windows and no inside. White parts take the cabin's own colour. */
+function farCabin(mat) {
+  const B = new Batch(false),
+    f = -KT.HANG,
+    y = [f, f + 0.75, f + 1.1, f + 2.2],
+    X = [0.78, 1.02, 1.05, 0.8],
+    Z = [0.85, 1.06, 1.08, 0.88],
+    at = (i, sx, sz) => [sx * X[i], y[i], sz * Z[i]];
+  for (let i = 0; i < 3; i++)
+    for (const s of [-1, 1]) {
+      const c = i ? '#39424a' : '#fff';
+      B.quad('m', at(i, -1, s), at(i, 1, s), at(i + 1, 1, s), at(i + 1, -1, s), [0, 0, s], c);
+      B.quad('m', at(i, s, -1), at(i, s, 1), at(i + 1, s, 1), at(i + 1, s, -1), [s, 0, 0], c);
+    }
+  B.box('m', 0, y[3], 0, 1.7, 0.12, 1.86, '#fff');
+  B.box('m', 0, f - 0.06, 0, 1.6, 0.07, 1.74, '#777');
+  B.box('m', 0, y[3] + 0.1, -0.25, 0.13, -y[3] - 0.1, 0.13, '#9aa2a4', 'b');
+  const m = new THREE.InstancedMesh(B.build({ m: mat }, new THREE.Group())[0].geometry, mat, KT.N);
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  m.frustumCulled = false;
+  return m;
+}
 const TV = [2690, 3010]; // the television tower, from OpenStreetMap
 
 function buildKokTobe(C) {
@@ -434,19 +458,16 @@ function buildKokTobe(C) {
         12,
         '#9aa5a8',
       );
-      const N = new Batch(false),
-        S = new THREE.Group();
-      N.box('plain', 0, 0.75, 0, KT.R * 2 + 2.6, 0.5, 0.6, '#8b9598');
+      // the head turns with the line; all pylons and ropes are one mesh, plus one for the lamps
+      B.at(x, z, KT.yaw);
+      B.box('plain', 0, y + 0.75, 0, KT.R * 2 + 2.6, 0.5, 0.6, '#8b9598');
       for (const s of [-1, 1]) {
-        N.box('plain', s * KT.R, 0.08, 0, 0.22, 0.2, 4.4, '#6d777a');
-        N.box('plain', s * (KT.R + 0.8), 0.85, 0, 0.8, 0.06, 5, '#a7afb1');
-        for (let i = -2; i <= 2; i += 0.8) N.box('plain', s * KT.R, -0.02, i, 0.14, 0.3, 0.3, '#2e3335');
+        B.box('plain', s * KT.R, y + 0.08, 0, 0.22, 0.2, 4.4, '#6d777a');
+        B.box('plain', s * (KT.R + 0.8), y + 0.85, 0, 0.8, 0.06, 5, '#a7afb1');
+        for (let i = -2; i <= 2; i += 0.8) B.box('plain', s * KT.R, y - 0.02, i, 0.14, 0.3, 0.3, '#2e3335');
       }
-      N.box('bulb', 0, 1.5, 0, 0.4, 0.4, 0.4, '#fff');
-      put(N, S);
-      S.position.set(x, y, z);
-      S.rotation.y = KT.yaw;
-      g.add(S);
+      B.box('bulb', 0, y + 1.5, 0, 0.4, 0.4, 0.4, '#fff');
+      B.at();
     }
     const pts = [];
     for (const s of [-1, 1])
@@ -614,8 +635,12 @@ function buildKokTobe(C) {
       D = d.clone();
     G.add(D);
     g.add(G);
-    cabins.push({ g: G, door: D, i, o: {} });
+    cabins.push({ g: G, door: D, i, o: {}, tint: new THREE.Color(cols[i % 5]) });
   }
+  farCabins = farCabin(H.white);
+  for (const c of cabins) farCabins.setColorAt(c.i, c.tint); // makes room for the colours
+  farCabins.count = 0;
+  g.add(farCabins);
 
   /* ---- the park on top, in its own frame ---- */
   const park = new THREE.Group(),
@@ -1053,17 +1078,34 @@ function buildKokTobe(C) {
 }
 /* where the park's own walkers stroll: [x0, z0, x1, z1, height] */
 const TOPWALK = [KT.cx - KT.hx + 48, KT.cz - KT.hz + 14, KT.cx + KT.hx - 4, KT.cz + KT.hz - 14, KT.TOP];
+const _at = new THREE.Matrix4(),
+  _p = new THREE.Vector3(),
+  _s = new THREE.Vector3(),
+  _q = new THREE.Quaternion(),
+  _up = new THREE.Vector3(0, 1, 0);
 function moveKokTobe(time, C) {
+  const eye = C.cam.position;
+  let n = 0;
   for (const c of cabins) {
     const o = gondolaAt(gondolaS(time + (c.i * GT.T) / KT.N), c.o),
-      f = G.gon || G.p.top ? 1 : clamp(Math.hypot(o.x - G.p.x, o.z - G.p.z) / 130, 1, 2.3);
-    c.g.scale.setScalar(f);
-    /* a little larger from far away, so they read against the hill */ c.g.position.set(o.x, o.y, o.z);
-    c.g.rotation.y = o.yaw;
-    const open = o.end ? 1 : 0;
+      // a little larger from far away, so they read against the hill
+      f = G.gon || G.p.top ? 1 : clamp(Math.hypot(o.x - G.p.x, o.z - G.p.z) / 130, 1, 2.3),
+      open = o.end ? 1 : 0;
     c.open = lerp(c.open ?? open, open, 0.06);
-    c.door.position.set(-0.07 * Math.min(1, c.open * 6), 0, c.open * 0.92);
+    c.g.visible = Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z) < CLOSE || G.gon?.c === c;
+    _p.set(o.x, o.y, o.z);
+    if (c.g.visible) {
+      c.g.scale.setScalar(f);
+      c.g.position.copy(_p);
+      c.g.rotation.y = o.yaw;
+      c.door.position.set(-0.07 * Math.min(1, c.open * 6), 0, c.open * 0.92);
+    } else {
+      farCabins.setColorAt(n, c.tint);
+      farCabins.setMatrixAt(n++, _at.compose(_p, _q.setFromAxisAngle(_up, o.yaw), _s.setScalar(f)));
+    }
   }
+  farCabins.count = n;
+  farCabins.instanceMatrix.needsUpdate = farCabins.instanceColor.needsUpdate = true;
   const w = C.wheel;
   if (w) {
     const a = time * 0.055;

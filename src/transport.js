@@ -1,7 +1,7 @@
 /* Almaty Lines - rails, wires, stops, vehicles, cars and walkers */
 import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
-import { H, map, nearestRoad, net } from './map.js';
+import { H, KERB, map, nearestRoad, net } from './map.js';
 import { groundAt, hold, on, pushOut } from './world.js';
 import { buildCars as carsOn, carMesh, cars, updateCars as moveCars, walkOn } from './streets.js';
 import { rnd, rr, pick, Batch, canvasTex, solid } from './city.js';
@@ -1165,7 +1165,8 @@ function updatePeds(dt, G) {
       bob = Math.abs(Math.cos(p.ph)) * 0.03;
     _q.setFromAxisAngle(_up, p.y);
     _s.set(p.k, p.k, p.k);
-    const gy = p.line || p.top ? H(p.x, p.z) + groundAt(p.x, p.z) : -99;
+    const up = groundAt(p.x, p.z), // people step over an aryk, not into it
+      gy = p.line || p.top ? H(p.x, p.z) + (up < 0 ? KERB : up) : -99;
     _m.compose(_v.set(p.x, gy + bob, p.z), _q, _s);
     for (let j = 0; j < 3; j++) pedM[j].setMatrixAt(i, _m);
     for (const s of [-1, 1]) {

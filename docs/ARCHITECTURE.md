@@ -9,6 +9,8 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/main.js` | Loads the map and the network, then the game. Everything else may assume they are there. |
 | `src/map.js` | `H(x, z)` ground height, streets and their names, the network (`net`). |
 | `src/chunks.js` | `City`: streams 256 m squares; near ones get facades, kerbs and collision, far ones one coloured mesh. |
+| `src/streetscape.js` | What makes a street: aryks and their slabs, river channels, road paint, railings, fences (into the chunk meshes); shapes of lamps, signals, benches, bins. |
+| `src/pool.js` | `Pools`: trees, lamps, parked cars, signals, benches. One draw call per kind for all chunks together. |
 | `src/world.js` | What you stand on and walk into: `groundAt`, `on('road' / 'water' / 'grass')`, `pushOut`, `solid`. |
 | `src/streets.js` | Cars and walkers on the network; lamps, parked cars and signals per chunk (`furnish`). |
 | `src/places.js` | The sights: position, where you arrive, text. |
@@ -18,7 +20,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
-| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json). |
+| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks) with `streetscape.py` (rules for pavements, aryks, crossings, paint), then `net.py` (net.json; reads the chunks, so run it after every bake). |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -30,14 +32,25 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
   `H(x, z)` only where something is drawn or a camera is placed. The gondola is the exception: `cableY` and a cabin's
   `o.y` are absolute.
 - The ground is flat inside each 64 m terrain triangle, and `bake.py` cuts every surface along those triangles. That is
-  why there are no cracks, and why `H` must stay exactly this simple.
+  why there are no cracks (it also checks that every chunk is covered exactly once), and why `H` must stay exactly this simple.
 - `Batch.lift = H` raises a finished mesh onto the ground; `Batch.at(x, z, yaw)` draws in a turned local frame.
+- An aryk or a river is a hole in the baked ground; `streetscape.js` builds the channel in it from a centre line or
+  cross-sections, and its rim overlaps the edge of the hole. `groundAt` is negative inside. Long flat things (paint,
+  slabs) bend at the terrain folds with `folds()`.
+- Lamplight on the ground (`lightPools`) is cut along the terrain folds too; a flat square would be swallowed by a slope.
+- Nothing may stand in the carriageway: `bake.py` keeps trees, benches and bins behind the kerb, `offRoad()` in
+  `streets.js` moves or drops lamps and signals when a chunk is planted, and the `streets` playtest checks the whole map.
 - `level()` flattens the grid under Kok-Tobe's park before anything is built.
 
 ## What is real, estimated or placeholder
 
 - **From OpenStreetMap:** streets, names, footprints, trees, signals, metro and gondola line, trolleybus 19, 5 and 1.
 - **From open elevation data:** ground heights, smoothed.
+- **Mapped street details:** 1,502 crossings, benches, bins, fences and their position, 21 km of ditches, river lines and
+  the widths of the Esentai and Kishi Almaty (from the weirs across them), lane counts where tagged.
+- **Rules, not survey** (`tools/osm/streetscape.py`): pavements where none is mapped, 487 km of aryk, which aryks carry
+  water, slab bridges, tree rows, lane lines on untagged main streets, channel depth and steps, weir height, looks of all
+  fences, lamps, signals and benches. No bus bays are mapped, so there are none.
 - **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, trolleybus 1's way back along Tole Bi.
 - **Placeholder:** the tram's route and stops (waits for `docs/research/tram-history.md`), bus 2, building facades,
   every landmark's appearance, the hilltop park's layout, the mountain skyline.
@@ -69,7 +82,8 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - A near chunk is built on the main thread in one go; a slower phone may hitch. Moving it to a worker is the next step.
 - Start-up spends most of its time painting facade textures, not loading the map.
 - Cars at junctions without signals give way only roughly. Walkers cross without waiting for the light.
-- There are no lane markings, crossings or bridges yet, and pavements beside streets appear only where mapped.
+- Walkers cross at corners, not on the painted crossings. Kerbs are not lowered at crossings and driveways.
+- Lane paint follows the map's lane tags; cars use their own lanes, so on odd lane counts they may straddle a line.
 - People are box figures.
 
 ## Performance, as measured
@@ -78,11 +92,16 @@ Headless Chromium, software rendering, 1000 by 600. These are counts, not frame 
 
 | View | Draw calls | Triangles |
 |---|---|---|
-| Streets and squares | 140 to 760 | 160k to 330k |
-| Riding the gondola | about 330 | about 230k |
-| Kok-Tobe park | 180 to 540 | 200k to 230k |
+| Ordinary streets, day (Panfilov, Abay, Kurmangazy, Karasay Batyr, Konaev) | 155 to 250 | 230k to 280k |
+| Tole Bi with trams and trolleybuses passing | 170 to 280 | 215k to 270k |
+| The same kind of streets at night, from the ground | 160 to 285 | 225k to 255k |
+| At the lower gondola station | 250 | 215k |
 
-Triangles are near the target; draw calls are still too many on busy streets. Starting targets, to be validated on a real
+The city itself takes most of this. On Tole Bi the passing trams and buses added 0 to about 110 calls; each is still
+some 30 separate meshes. Earlier views of 380 to 520 calls were not caused by vehicles but by the gondola: its 34 cabins
+(8 calls each) and 17 pylons (2 each) were drawn from anywhere in the city. Now cabins farther than 120 m from the camera
+are one instanced mesh with a simple shape (`farCabin`), and pylons and ropes are two meshes in all. Kok-Tobe's hilltop
+was not measured again. Starting targets, to be validated on a real
 mid-range phone: at most about 250 draw calls and 300k triangles in view, 30 fps sustained, first
 playable screen within 5 seconds on 4G. The game already lowers its render resolution when the
 frame rate drops (`ratio`, `G.low` in `game.js`); keep that safety net.
