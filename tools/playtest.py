@@ -335,8 +335,8 @@ def eras(page):
         cars: cars.length, kiosks: kiosks().length, plates: plates().length, places: LANDMARKS.map(l => l.id), cabins: cabins.length, year: document.getElementById('era').textContent })"""
     # is there a wall within 15 m, going east or south
     hit = """async ([x, z]) => { G.go({sx: x, sz: z, yaw: 0}); await G.settle();
-      for (let d = -15; d < 15; d += .5) for (const p of [{x: x + d, z}, {x, z: z + d}]) if (W.city.pushOut(p, .5)) return true; return false; }"""
-    tower, mosque = [-2215, 2086], [801, -1396]
+      for (let d = -15; d < 15; d += .5) for (const p of [{x: x + d, z}, {x, z: z + d}]) if (pushOut(p, .5)) return true; return false; }"""
+    tower, mosque = [-2215, 2086], [788, -1381]
     # a point at a wall, or the middle of a narrow building
     old = {'TsUM': [-189, -722], 'GUM': [367, -1258], 'Universam': [314, -759], 'the oil institute': [-868, 2499], 'Panfilov 98': [169, -142]}
     missing = lambda p: [n for n, at in old.items() if not p.evaluate(hit, at)]

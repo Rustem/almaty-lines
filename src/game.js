@@ -3047,6 +3047,7 @@ const LANDMARKS = placesThen(PLACES);
   // tools/ drives the game through these names. Open the page with ?test to get them.
   if (new URLSearchParams(location.search).has('test'))
     Object.assign(window, {
+      pushOut,
       LANDMARKS,
       KT,
       KCX: KC,
