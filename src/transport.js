@@ -6,6 +6,7 @@ import { groundAt, hold, on, pushOut } from './world.js';
 import { buildCars as carsOn, carMesh, cars, crossing, updateCars as moveCars } from './streets.js';
 import { rnd, rr, pick, Batch, canvasTex, solid } from './city.js';
 import { stands } from './era.js';
+import { KINDS, inkOf } from './kinds.js';
 import { CLOTH, HAIR, MAXPAX, SKIN, showCrowd, slideDoors, vehicleMesh, VMat } from './vehicles.js';
 import { YEAR } from './era.js';
 import { carNow } from './cars-now.js';
@@ -13,9 +14,9 @@ import { carThen, paintWhite } from './cars-then.js';
 
 // colours are for the map, signs and shelters; the vehicles themselves are in vehicles.js
 const LINES = {
-  tram: { kind: 'Tram', color: '#b98a00', vmax: 11.5, acc: 1.0 },
-  trolley: { kind: 'Trolleybus', color: '#2b6fb0', vmax: 11.5, acc: 1.3 },
-  bus: { kind: 'Bus', color: '#1d8a35', vmax: 12, acc: 1.15 },
+  tram: { kind: 'Tram', color: KINDS.tram.color, vmax: 11.5, acc: 1.0 },
+  trolley: { kind: 'Trolleybus', color: KINDS.trolley.color, vmax: 11.5, acc: 1.3 },
+  bus: { kind: 'Bus', color: KINDS.bus.color, vmax: 12, acc: 1.15 },
 };
 
 /* Places for a stop's sign, in metres along the kerb. Where the usual spot hits a car park, a side road or an aryk,
@@ -498,7 +499,7 @@ function buildLineside(world, M) {
             g.fillRect(0, 0, W, H);
             g.fillStyle = c;
             g.fillRect(0, 0, W, 92);
-            g.fillStyle = '#fff';
+            g.fillStyle = inkOf(s.path.line);
             g.font = '800 80px Unbounded,Arial';
             g.textAlign = 'center';
             g.fillText({ tram: 'T', trolley: 'Ш', bus: 'A' }[s.path.line] + s.path.S.no, W / 2, 76);
@@ -620,7 +621,7 @@ function comingIn(v, s, time) {
 const waitText = (t) =>
   t < 1 ? 'here now' : t < 55 ? `${Math.max(5, Math.round(t / 5) * 5)} s` : `${Math.round(t / 60) || 1} min`;
 /* The stop within `r` metres of x, z with every line that calls there, the soonest first; null if there is none.
-   { name, x, z, yaw, stops, lines: [{ mode, no, name, color, to, waits: [seconds, 0 for open doors], stop }] }
+   { name, x, z, yaw, stops, lines: [{ mode, no, name, to, waits: [seconds, 0 for open doors], stop }] }
    Signs that share a shelter are one stop, for the card, the lit board, the guide and the map alike. */
 function departures(x, z, r = 18) {
   let q = null,
@@ -647,7 +648,6 @@ function callsAt(q) {
         mode: s.path.line,
         no: s.path.S.no,
         name: s.path.name,
-        color: s.path.S.color,
         to: s.to,
         waits: arrivals(s),
         stop: s,
@@ -824,6 +824,16 @@ class Vehicle {
       c = Math.cos(y),
       s = Math.sin(y);
     return [dx * c - dz * s, dx * s + dz * c];
+  }
+  /* the door nearest to x, z: { v, d metres, x, z just outside it } */
+  doorTo(x, z) {
+    let best = null;
+    for (const s of this.g.userData.doorZ) {
+      const q = this.local(-this.S.hw - 0.4, s),
+        d = Math.hypot(q.x - x, q.z - z);
+      if (!best || d < best.d) best = { v: this, d, x: q.x, z: q.z };
+    }
+    return best;
   }
   /* open the doors here, between stops */
   letIn(G) {

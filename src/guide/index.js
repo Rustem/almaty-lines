@@ -6,26 +6,13 @@
      G.guide.end()        stops guiding
      G.guide.path         [x, z] points of the way on foot that is being led, empty if there is none */
 import { onPad } from '../world.js';
-import { streetName } from '../map.js';
+import { bare, streetName } from '../map.js';
+import { $, metres } from '../ui.js';
 import { fleet } from '../transport.js';
 import { KT, cabins } from '../koktobe.js';
 import { METRO } from '../metro/index.js';
 import { field, graph, loadGraph, reach, snap, spread, wayTo } from './graph.js';
-import {
-  DOWN,
-  LOOK,
-  bare,
-  gather,
-  groupOf,
-  groups,
-  headed,
-  lineName,
-  metroEnd,
-  next,
-  stations,
-  trains,
-  waits,
-} from './times.js';
+import { DOWN, gather, groupOf, groups, lineName, metroEnd, next, stations, trains, waits } from './times.js';
 import { WALK, around, between, plan, prepare, warm } from './plan.js';
 import * as T from './trail.js';
 import { buildMarkers, choose, hide, move, placeMarkers } from './markers.js';
@@ -51,13 +38,6 @@ let G,
   f; // a search of our own
 const cap = (s) => s[0].toUpperCase() + s.slice(1),
   mins = (s) => (s < 50 ? `${Math.max(5, Math.round(s / 5) * 5)} s` : `${Math.max(1, Math.round(s / 60))} min`),
-  metres = (d) =>
-    d < 100
-      ? `${Math.max(5, Math.round(d / 5) * 5)} m`
-      : d < 950
-        ? `${Math.round(d / 10) * 10} m`
-        : `${(d / 1000).toFixed(1)} km`,
-  $ = (id) => document.getElementById(id),
   clear = (x, z) => (u, v) => T.free(x, z, u, v, 0.45);
 
 export function buildGuide(o) {
@@ -140,7 +120,7 @@ function time(o) {
 }
 const what = (o) => (o.stop ? lineName(o.stop.path) : 'metro'),
   title = (o) => (o.stop ? o.place.name : `Metro ${o.place.n.en}`),
-  toward = (o) => (o.stop ? headed(o.stop.path, o.stop.s) : metroEnd(o.dir)),
+  toward = (o) => (o.stop ? o.stop.path.bound(o.stop.s) : metroEnd(o.dir)),
   hurry = (o) => o.slow - o.fast > 40; // only somebody who runs catches the next one
 function line(o) {
   const run = hurry(o);
@@ -205,7 +185,17 @@ function goalOf(q) {
 }
 
 /* ---------- take me there ---------- */
-const whole = (p) => ({ x: p.x, z: p.z, name: (p.name || p.n || 'the place').split(',')[0], top: onPad(p.x, p.z) });
+/* a place of places.js, a point of the city map, or just { x, z, name }: where one walks to, and what to call it */
+function whole(p) {
+  const [x, z] = p.way ? p.way.out(0, p.way.pav ? -4.5 : -1.5) : p.sx === undefined ? [p.x, p.z] : [p.sx, p.sz],
+    name = p.name || p.n || 'the place';
+  return {
+    x,
+    z,
+    name: p.row ? name.replace(', ', ' on ') : p.stop ? `the stop ${name}` : name.split(',')[0],
+    top: onPad(x, z),
+  };
+}
 /* where is the player, as plan() wants to know it */
 function from() {
   const p = G.p,
@@ -302,7 +292,7 @@ function steps(legs) {
     const o = l.options[0];
     return {
       badges: l.options.map((o) => [o.path.line, o.path.S.no]),
-      title: l.on ? `Stay on ${lineName(o.path)}` : `${cap(lines(l))} towards ${headed(o.path, l.a.s)}`,
+      title: l.on ? `Stay on ${lineName(o.path)}` : `${cap(lines(l))} towards ${o.path.bound(l.a.s)}`,
       sub: `${l.on ? '' : count(between(o.path, l.a, l.b)) + ', '}get off at ${bare(l.b.name)}`,
       right: mins(l.secs),
     };
@@ -502,7 +492,7 @@ function toStop() {
   }
   pick.due ||= G.time + w;
   if (there)
-    return banner(true, `${cap(lineName(o.path))} in ${mins(w)}`, `Wait here. It goes to ${headed(o.path, o.a.s)}.`);
+    return banner(true, `${cap(lineName(o.path))} in ${mins(w)}`, `Wait here. It goes to ${o.path.bound(o.a.s)}.`);
   onTheWay(opts, left);
 }
 /* the banner on the way to a stop: what leaves there, and whether it takes running to catch it */
@@ -516,10 +506,7 @@ function onTheWay(opts, left) {
 /* the arrow points at the nearest open door */
 const door = [0, 0];
 function doorOf(v) {
-  const p = G.p,
-    [, b] = v.toLocal(p.x, p.z),
-    z = v.g.userData.doorZ.reduce((a, q) => (Math.abs(q - b) < Math.abs(a - b) ? q : a), 99),
-    o = v.local(-v.S.hw - 0.3, z);
+  const o = v.doorTo(G.p.x, G.p.z);
   door[0] = o.x;
   door[1] = o.z;
   aim = door;
@@ -646,7 +633,7 @@ function toPlace() {
       if (w > 60) return again('That one has left');
     }
     trip.due ||= G.time + w;
-    return banner(true, `${cap(lineName(o.path))} in ${mins(w)}`, `Wait here. It goes to ${headed(o.path, o.a.s)}.`);
+    return banner(true, `${cap(lineName(o.path))} in ${mins(w)}`, `Wait here. It goes to ${o.path.bound(o.a.s)}.`);
   }
   const o = l.options.find((o) => o.path === v.path);
   if (!o || v.free) return v.free ? banner(true, `To ${trip.to.name}`, 'You are driving.') : again('A different ride');
@@ -698,7 +685,7 @@ function strips() {
     Object.assign(o5, {
       kind: v.path.line,
       no: v.path.S.no,
-      end: headed(v.path, v.s),
+      end: v.path.bound(v.s),
       now: 1,
       at: v.dwell > 0 && !v.extra,
     });
@@ -736,6 +723,8 @@ let hx = 0,
   ht = 0,
   top = 0,
   floor = 0;
+const corners = [],
+  NOWHERE = { left: 0, right: 0, bottom: 0 };
 function hud() {
   const p = G.p,
     foot = !G.ride && !G.gon && !METRO.inside;
@@ -769,8 +758,11 @@ function hud() {
       c = $('board').hidden && $('tt').hidden ? b : $('br').getBoundingClientRect();
     top = $('gtop').getBoundingClientRect().bottom;
     floor = Math.min(innerHeight * 0.62, (c.height ? c.top : innerHeight) - 6);
+    corners[0] = $('tl').getBoundingClientRect();
+    corners[1] = $('tr').getBoundingClientRect();
+    corners[2] = $('toast').classList.contains('on') ? $('toast').getBoundingClientRect() : NOWHERE;
   }
-  if (foot && !p.top && !open) choose(cam, p, mode === 'trip' ? trip?.goal?.group : pick?.place, top, floor);
+  if (foot && !p.top && !open) choose(cam, p, mode === 'trip' ? trip?.goal?.group : pick?.place, top, floor, corners);
   else hide();
 }
 /* every frame, after the camera has moved */
@@ -797,7 +789,7 @@ function draw(g, mx, mz, ox, oz, k) {
   g.lineCap = g.lineJoin = 'round';
   for (const [w, c] of [
     [11, '#1d262b'],
-    [6, '#ffc21a'],
+    [6, '#ffc34a'],
   ]) {
     g.lineWidth = w / k;
     g.strokeStyle = c;
@@ -807,6 +799,21 @@ function draw(g, mx, mz, ox, oz, k) {
 export const guide = {
   ready: false,
   path: [],
+  /* is there a way there? A few places at the edge of the map have no path to them */
+  knows(p) {
+    const q = whole(p);
+    return ready && (q.top || !!snap(q.x, q.z, 250));
+  },
+  /* does the banner say what to do just now? */
+  get leads() {
+    return !!mode;
+  },
+  /* may this vehicle be waved down? On a trip only one that goes where the player is going */
+  wants(v) {
+    if (mode !== 'trip') return true;
+    const l = trip.legs.slice(trip.i).find((l) => l.k !== 'walk');
+    return !!l?.options?.some((o) => o.path === v.path);
+  },
   to,
   nearest,
   end,
@@ -819,7 +826,6 @@ export const guide = {
   state: () => ({ mode, open, haste, list, pick, trip, aim, trail: T.trail }),
   plan: (a, b) => plan(a, whole(b)),
   steps: () => trip && steps(trip.legs),
-  LOOK,
   T,
   under: below,
 };

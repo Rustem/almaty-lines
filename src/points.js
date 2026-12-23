@@ -1,25 +1,13 @@
 /* Almaty Lines - every place on the city map that one can go to, as one list for the map, the search and the tests.
    A point: { kind, id, name, x, z, yaw?, lines?, kinds, text?, aka } where kind is one of KINDS and lines are
-   [{ kind, no, color }]. For arrive.js it also carries what it is made of: way (metro entrance), row (bicycles or
+   [{ kind, no }]. For arrive.js it also carries what it is made of: way (metro entrance), row (bicycles or
    scooters), stop, or sx, sz (the view chosen for a sight). */
-import { map, nameOf, streetName } from './map.js';
-import { stops, towards } from './transport.js';
+import { KINDS } from './kinds.js';
+import { bare, map, nameOf, streetName } from './map.js';
+import { stops } from './transport.js';
 import { rows, waiting } from './bikes.js';
 import { METRO } from './metro/index.js';
 import { KT } from './koktobe.js';
-
-/* label: the filter button; one: what its card says */
-export const KINDS = {
-  sight: { label: 'Sights', one: 'Sight', color: '#1f2a30' },
-  metro: { label: 'Metro', one: 'Metro entrance', color: '#c8232c' },
-  tram: { label: 'Tram', one: 'Tram stop', color: '#a87d00' },
-  trolley: { label: 'Trolleybus', one: 'Trolleybus stop', color: '#2b6fb0' },
-  bus: { label: 'Bus', one: 'Bus stop', color: '#1d8a35' },
-  bike: { label: 'Bicycles', one: 'Bicycles', color: '#0b7a86' },
-  scooter: { label: 'Scooters', one: 'Scooters', color: '#cf4f0a' },
-  gondola: { label: 'Gondola', one: 'Gondola station', color: '#6b3fa0' },
-};
-const bare = (t) => (t || '').replace(/улица|проспект|бульвар| (Street|Avenue|Boulevard)$/gi, '').trim();
 
 let list = null;
 export function points(sights) {
@@ -61,28 +49,20 @@ export function points(sights) {
       aka: [n.ru, n.kk, `Metro ${n.en}`],
     });
   });
-  /* stops: those that share a shelter are one point. They take the spelling of the street sign where one is named
-     after a street, and are found by its former and present names too */
-  const streets = new Map(map.names.map((n, i) => [bare(n[1]).toLowerCase(), nameOf(i)])),
-    shelters = [];
+  /* stops: signs that share a shelter are one point, as on the stop card. They take the spelling of the street sign where
+     one is named after a street, and are found by its former and present names too */
+  const streets = new Map(map.names.map((n, i) => [bare(n[1]).toLowerCase(), nameOf(i)]));
   stops.forEach((s, i) => {
-    const line = { kind: s.path.line, no: s.path.S.no, color: s.path.S.color },
-      shared =
-        s.quiet &&
-        shelters.find((q) => Math.cos(q.stop.yaw - s.yaw) > 0.5 && Math.hypot(q.stop.cx - s.cx, q.stop.cz - s.cz) < 20);
-    if (shared) {
-      if (!shared.lines.some((l) => l.no === line.no && l.kind === line.kind)) shared.lines.push(line);
-      if (!shared.kinds.includes(line.kind)) shared.kinds.push(line.kind);
-      return;
-    }
-    const n = streets.get(bare(s.ru).toLowerCase());
-    add(line.kind, 'stop-' + i, n ? bare(n.en) : s.name, s.signX, s.signZ, {
+    if (s.group[0] !== s) return;
+    const n = streets.get(bare(s.ru).toLowerCase()),
+      lines = [...new Map(s.group.map(({ path: p }) => [p.name, { kind: p.line, no: p.S.no }])).values()];
+    add(s.path.line, 'stop-' + i, n ? bare(n.en) : s.name, s.signX, s.signZ, {
       stop: s,
       ru: n?.ru,
-      lines: [line],
+      lines,
+      kinds: [...new Set(lines.map((l) => l.kind))],
       aka: [s.name, s.ru, s.kk, n?.old, n?.now].filter(Boolean),
     });
-    shelters.push(list.at(-1));
   });
   rows.forEach((r, i) => {
     let name;
@@ -111,5 +91,5 @@ export function what(p, G) {
     return `${KINDS[k].one}, line${n.length > 1 ? 's' : ''} ${n.join(' and ')}`;
   });
   // the side of the street matters: the stops across from each other have the same name
-  return `${on.join(' · ')} · towards ${towards(p.stop)}`;
+  return `${on.join(' · ')} · to ${[...new Set(p.stop.group.map((s) => s.to))].join(', ')}`;
 }

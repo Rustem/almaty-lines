@@ -3,6 +3,10 @@
   --ink: #1d262b;
   --paper: #fffaf0;
   --sun: #f2b632;
+  --tan: #efe5d0; /* rows and second buttons on paper */
+  --dark: #1d262bf0; /* what changes while one looks: cards, banner, messages in short */
+  --lit: #ffc34a; /* figures and arrows on it */
+  --shade: 0 3px 12px #0005;
 }
 * {
   box-sizing: border-box;
@@ -210,6 +214,7 @@ h1 {
 }
 
 #hud {
+  --stick: 122px;
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -309,7 +314,6 @@ h1 {
 #toast {
   position: absolute;
   left: 50%;
-  top: calc(196px + env(safe-area-inset-top));
   transform: translate(-50%, -10px);
   width: min(420px, calc(100% - 32px));
   background: var(--paper);
@@ -344,6 +348,16 @@ h1 {
   flex-direction: column;
   align-items: flex-end;
   gap: 9px;
+  --room: calc(100vw - 28px);
+}
+@media (pointer: coarse) {
+  /* on a phone nothing here reaches over the walking stick */
+  #br {
+    --room: calc(100vw - var(--stick) - 34px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+}
+#br:has(#jump:not([hidden])) #row {
+  max-width: var(--room);
 }
 #br button {
   box-shadow: 0 2px 9px #0004;
@@ -374,22 +388,23 @@ h1 {
   justify-content: flex-end;
 }
 #board {
-  background: #1d262be8;
-  color: #ffe7a6;
-  border-radius: 10px;
+  box-shadow: var(--shade);
+  background: var(--dark);
+  color: #fff6e4;
+  border-radius: 14px;
   padding: 7px 13px;
   font-weight: 600;
   font-size: 15px;
-  max-width: min(330px, calc(100vw - 178px));
+  max-width: min(330px, var(--room));
   text-align: right;
 }
 #tt {
-  background: #1d262bf0;
+  box-shadow: var(--shade);
+  background: var(--dark);
   color: #fff6e4;
   border-radius: 14px;
   padding: 11px 14px 10px;
-  width: min(270px, calc(100vw - 164px));
-  border-bottom: 4px solid var(--sun);
+  width: min(270px, var(--room));
 }
 #tts {
   font-weight: 700;
@@ -422,24 +437,26 @@ h1 {
 }
 #tt small {
   display: block;
+  white-space: nowrap;
   font-size: 13px;
-  color: #d5cfc0;
+  color: #ddd5c4;
 }
 #tt strong {
   flex: none;
   font-size: 17px;
-  color: #ffc34a;
+  color: var(--lit);
   font-variant-numeric: tabular-nums;
 }
 /* what is coming, and where the open doors are */
 #tip {
+  box-shadow: var(--shade);
   display: flex;
   gap: 11px;
   align-items: center;
-  max-width: min(300px, calc(100vw - 28px));
+  max-width: min(300px, var(--room));
   padding: 8px 14px 9px;
-  border-radius: 12px;
-  background: #1d262bf0;
+  border-radius: 14px;
+  background: var(--dark);
   color: #fff6e4;
   line-height: 1.25;
 }
@@ -450,13 +467,13 @@ h1 {
 }
 #tip span {
   font-size: 14px;
-  color: #ffd98a;
+  color: #ddd5c4;
 }
 #tipi {
   flex: none;
   width: 24px;
   height: 26px;
-  background: var(--sun);
+  background: var(--lit);
   clip-path: polygon(50% 0, 100% 48%, 66% 48%, 66% 100%, 34% 100%, 34% 48%, 0 48%);
 }
 #cab {
@@ -500,14 +517,14 @@ h1 {
 }
 #stick {
   position: absolute;
-  width: 122px;
-  height: 122px;
-  margin: -61px 0 0 -61px;
+  width: var(--stick);
+  height: var(--stick);
+  margin: calc(var(--stick) / -2) 0 0 calc(var(--stick) / -2);
   border-radius: 50%;
   border: 3px solid #fffaf0b0;
   background: #1d262b30;
   opacity: 0;
-  left: 86px;
+  left: calc(12px + var(--stick) / 2);
   top: calc(100% - 156px - env(safe-area-inset-bottom));
   transition: opacity 0.2s;
 }
@@ -516,7 +533,7 @@ h1 {
 }
 #knob {
   position: absolute;
-  inset: 32px;
+  inset: 26%;
   border-radius: 50%;
   background: #fffaf0d9;
 }
@@ -525,21 +542,38 @@ h1 {
     opacity: 0.45;
   }
 }
+@media (max-width: 380px) {
+  /* a small phone: the same things, a little closer */
+  #hud {
+    --stick: 100px;
+  }
+  #br,
+  #row {
+    gap: 7px;
+  }
+  #row button {
+    padding: 10px 12px;
+  }
+  #a0 {
+    font-size: 16px;
+  }
+  #tt {
+    padding: 10px 11px;
+  }
+  #tt p {
+    gap: 7px;
+  }
+}
 /* while the period is being chosen, messages wait out of sight */
 #hud.choosing #toast {
   opacity: 0;
-}
-@media (min-width: 1140px) {
-  #toast {
-    top: 12px;
-  }
 }
 @media (max-height: 480px) {
   /* under the street sign and buttons, between the walking stick and the buttons on the right */
   #toast {
     left: calc(158px + env(safe-area-inset-left));
     top: calc(124px + env(safe-area-inset-top));
-    width: clamp(200px, calc(100% - 436px - env(safe-area-inset-left) - env(safe-area-inset-right)), 420px);
+    width: clamp(200px, calc(100% - 450px - env(safe-area-inset-left) - env(safe-area-inset-right)), 420px);
     padding: 8px 12px 9px;
     transform: translateY(-10px);
   }
@@ -703,7 +737,7 @@ h1 {
   min-height: 54px;
   padding: 4px 10px 4px 4px;
   text-align: left;
-  background: #f1e7d2;
+  background: var(--tan);
 }
 #map .pt canvas,
 #map .pt i {
@@ -783,15 +817,15 @@ h1 {
   gap: 8px;
   padding: 14px var(--r) calc(var(--b) + 26px) var(--l);
   background: var(--paper);
-  border-radius: 18px 18px 0 0;
-  box-shadow: 0 -4px 18px #0004;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -4px 22px #0005;
 }
 #map.carded #mapn {
   z-index: 1;
   background: none;
 }
 #map.carded #mapb {
-  bottom: 240px;
+  bottom: calc(var(--card) + 12px);
 }
 #mapcard .head {
   display: flex;
@@ -821,7 +855,7 @@ h1 {
   flex: 1;
   min-height: 52px;
   font-size: 16px;
-  background: #e9dfc9;
+  background: var(--tan);
 }
 #mapcard .two .pri {
   background: var(--sun);

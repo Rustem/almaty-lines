@@ -4,12 +4,14 @@ import * as THREE from 'three';
 import { H } from '../map.js';
 import { METRO } from '../metro/index.js';
 import { KT } from '../koktobe.js';
-import { LOOK, cyclePoints, groups } from './times.js';
+import { badge, metres } from '../ui.js';
+import { cyclePoints, groups } from './times.js';
 
 const FAR = 300,
   MOST = 6,
   W = 62, // the room a sign takes on the screen
-  T = 50;
+  T = 50,
+  TALL = 52; // its height
 const places = [], // { x, z, y, badges: [[kind, text]], far }
   marks = [],
   _v = new THREE.Vector3();
@@ -62,11 +64,13 @@ function project(p, d, cam) {
 }
 const near = [];
 let low = 0, // screen metres that belong to other things
-  high = 0;
+  high = 0,
+  taken = []; // and what stands at the top corners, as rectangles
 /* which places are shown, and as how many signs. chosen: the place the player is led to; floor, top: pixels where the
-   buttons begin and the strip at the top ends */
-export function choose(cam, at, chosen, top, floor) {
+   buttons begin and the strip at the top ends; corners: rectangles to keep off */
+export function choose(cam, at, chosen, top, floor, corners) {
   cam.updateMatrixWorld();
+  taken = corners;
   high = top;
   low = Math.max(floor, top + 90);
   near.length = 0;
@@ -112,17 +116,9 @@ export function choose(cam, at, chosen, top, floor) {
     const key = m.badges.join();
     if (key !== m.key) {
       m.key = key;
-      m.b.replaceChildren(
-        ...m.badges.map(([k, t]) => {
-          const e = document.createElement('i');
-          e.textContent = t;
-          e.style.background = LOOK[k].c;
-          e.style.color = LOOK[k].ink || '#fff';
-          return e;
-        }),
-      );
+      m.b.replaceChildren(...m.badges.map(badge));
     }
-    const t = `${m.at.d < 100 ? Math.round(m.at.d / 5) * 5 : Math.round(m.at.d / 10) * 10} m`;
+    const t = metres(m.at.d);
     if (m.m.textContent !== t) m.m.textContent = t;
     m.e.classList.toggle('go', !!chosen && chosen === (m.at.g || m.at.one));
   });
@@ -136,12 +132,15 @@ export function move(cam, at) {
     const d = Math.hypot(p.x - at.x, p.z - at.z),
       ahead = project(p, d, cam),
       over = ((1 - _v.y) / 2) * innerHeight,
-      y = Math.min(low, Math.max(high + 46, over));
-    let x = ((_v.x + 1) / 2) * innerWidth,
+      half = 18 + m.badges.length * 16;
+    let y = Math.min(low, Math.max(high + TALL, over)),
+      x = ((_v.x + 1) / 2) * innerWidth,
       dim = Math.min(1, Math.max(0, (d - 12) / 14), Math.max(0, (p.far - d) / 30));
     if (!ahead || over > low + 40) dim = 0; // behind, or down where the buttons are
-    const half = 18 + m.badges.length * 16;
     if (x > -half && x < innerWidth + half) x = Math.min(innerWidth - half - 4, Math.max(half + 4, x)); // whole at the edge
+    // below the street sign and the small map, not over them
+    for (const r of taken) if (x + half > r.left && x - half < r.right && y - TALL < r.bottom) y = r.bottom + TALL + 4;
+    if (y > low) dim = 0;
     if (Math.abs(x - m.x) > 0.2 || Math.abs(y - m.y) > 0.2 || m.dim < 0) {
       m.x = x;
       m.y = y;

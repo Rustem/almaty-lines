@@ -6,7 +6,7 @@
 It drives the real game through its own controls (walk key, HUD buttons) wherever it can, so a
 passing run means a player can do these things, not only that the functions exist.
 """
-import json, subprocess, sys
+import json, os, subprocess, sys
 import harness
 from harness import HELPERS, ROOT, game, open_game
 import subprocess, sys
@@ -881,7 +881,7 @@ def guide_years(page):
         page.goto(page.url.split('?')[0] + f'?test&year={year}'); page.wait_for_function('window.G && G.ready', timeout=180000)
         page.evaluate(harness.HELPERS + ';0'); page.evaluate("G.start(); document.getElementById('title').hidden = true; adv(4)"); guided(page)
         r = page.evaluate("""async () => { await at('kbtu'); tap('near'); const rows = words('shr'); document.querySelector('#shr button').click(); const o = await follow(() => !!G.ride, 400); const strip = (adv(8), words('strip'));
-          G.ride = null; await at('opera'); G.guide.to(LANDMARKS.find(l => l.id == 'koktobe')); const legs = G.guide.state().trip.legs.map(l => l.k); return {rows, secs: o.secs, ok: o.done, strip, legs, ends: paths.map(p => (p.ends || []).map(e => e[0]).join(' - '))}; }""")
+          G.ride = null; await at('opera'); G.guide.to(LANDMARKS.find(l => l.id == 'koktobe')); const legs = G.guide.state().trip.legs.map(l => l.k); return {rows, secs: o.secs, ok: o.done, strip, legs, ends: paths.map(p => p.heads.map(e => e[0]).join(' - '))}; }""")
         check(r['ok'] and 'Metro' not in r['rows'] and '→' in r['strip'], f'{year}: Nearest stop leads on board', f"{r['secs']} s; {r['strip']}")
         check('gondola' in r['legs'] and 'metro' not in r['legs'] and all(' - ' in e for e in r['ends']), f'{year}: a way up Kok-Tobe, and every line knows its ends', r['legs'])
 
@@ -897,8 +897,7 @@ def two_minutes(page):
         print(f"       {id:10} {r['secs']:4} s  {r['by']}, {r['far']} m on foot, {r['wait']:.0f} s waiting, stuck {r['stuck']} times   ({r['said']})", flush=True)
         if not r['by'] or r['secs'] > 120: slow.append((id, r['secs']))
         check(r['by'] and r['stuck'] < 3 and r['wet'] < .5, f'{id}: the arrows lead on board, dry and without a wall in the way')
-    check(len(slow) <= TWO_MINUTES_MISSED, 'on board within two minutes', slow or 'from every place')
-TWO_MINUTES_MISSED = 2      # of ten, with today's number of vehicles; 0 once there are twice as many
+    check(not slow, 'on board within two minutes', slow or 'from every place')
 
 
 def travel_map(page):
@@ -1001,7 +1000,92 @@ def arrive(part, parts):
     return run
 
 
-SECTIONS = {'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'map': travel_map, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-years': guide_years, 'two-minutes': two_minutes}
+def joined(page):
+    """Map and guide as one: "Take me there" on the card of every kind of point, the way drawn on the map, one list of stops for card, signs and map."""
+    page = guided(open_game(page.context.browser, page.url, width=390, height=844, mobile=True))
+    r = page.evaluate("""() => { const bad = [], n = {}; for (const p of points()) { if (!G.guide.knows(p)) { n.none = (n.none || 0) + 1; continue; } n[p.kind] = (n[p.kind] || 0) + 1; const w = G.guide.plan({x: -7, z: 101}, p); if (!w || !w.legs.length || !isFinite(w.secs)) bad.push(p.id + ' ' + p.name); } return [n, bad]; }""")
+    check(not r[1] and r[0].get('none', 0) < 3, 'the guide knows a way to the points of the map, or does not offer one', r[1] or r[0])
+    r = page.evaluate("""async () => { const out = []; for (const kind of ['sight', 'metro', 'tram', 'trolley', 'bus', 'bike', 'scooter', 'gondola']) { const p = points().find(p => p.kind == kind && Math.hypot(p.x - G.p.x, p.z - G.p.z) > 600); if (!p) continue;
+        G.travel.open(p); const b = document.getElementById('mapway'), shown = !!b && !b.hidden && b.getClientRects().length > 0; b?.click(); const steps = words('shr'); const title = document.querySelector('#sheet h2').textContent; tap('shgo'); adv(8);
+        out.push([kind, shown, !G.travel.isOpen, title, steps.length > 5, G.guide.state().mode == 'trip', G.guide.path.length > 1]); G.guide.end(); } return out; }""")
+    check(len(r) == 8 and all(all(q[1:]) for q in r), 'the card of every kind of point offers "Take me there", which shows the steps and leads', [q[3] for q in r] if all(all(q[1:]) for q in r) else r)
+    page.evaluate("() => { const p = points().find(p => p.id == 'opera'); G.travel.open(p); }"); page.wait_for_timeout(300); out = harness.OUT / 'layout'; out.mkdir(parents=True, exist_ok=True); page.screenshot(path=str(out / '390x844-map-card.png'))
+    r = page.evaluate("""() => { document.getElementById('mapway').click(); tap('shgo'); adv(4); G.travel.open(); const c = document.getElementById('mapc'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 250 && Math.abs(d[i + 1] - 195) < 6 && Math.abs(d[i + 2] - 74) < 12) n++; return n; }""")
+    page.screenshot(path=str(out / '390x844-map-led.png'))
+    check(r > 60, 'the way is drawn on the city map too', f'{r} yellow points')
+    r = page.evaluate("""async () => { G.travel.key({code: 'Escape'}); const p = points().find(p => p.id == 'circus'); G.travel.open(p); document.getElementById('mapgo').click(); await new Promise(r => setTimeout(r, 50)); for (let i = 0; i < 400 && G.arriving; i++) await new Promise(r => setTimeout(r, 50)); adv(4); return [G.guide.state().mode, document.getElementById('guide').hidden]; }""")
+    check(r == ['', True], '"Go here" ends the guiding', r)
+    r = page.evaluate("""() => { const bad = []; for (const g of G.guide.groups()) { const d = departures(g.x, g.z), p = points().filter(p => p.stop && d.stops.includes(p.stop)); if (d.stops.length != g.stops.length || p.length != 1 || p[0].lines.length != new Set(d.lines.map(l => l.name)).size) bad.push(g.name); } return [G.guide.groups().length, bad]; }""")
+    check(r[0] > 90 and not r[1], 'stop card, signs and map agree which stops are one', r[1] or f'{r[0]} stops')
+    page.context.close()
+
+
+# every situation with something of its own on the screen; each leaves the game standing in it
+SCENES = """
+window.fresh = async (l, at = {}) => { G.guide.end(); if (METRO.inside) METRO.quit(); if (G.gon) G.gon = null; if (G.ride) G.ride = null; if (G.bike) tap('a0'); G.go({...l, ...at}); await G.settle(); adv(8); };
+window.LM = (id) => LANDMARKS.find(l => l.id == id);
+window.atStop = async (line = 'tram', n = 2) => { const s = stops.filter(s => s.path.line == line)[n]; await fresh({sx: s.sx, sz: s.sz, yaw: s.yaw + Math.PI - .5}); return s; };
+window.roll = (f, n = 6000) => { for (let i = 0; i < n; i++) { G.step(.05); if (i % 3 == 0) G.hud(); if (f()) return true; } return false; };
+window.offered = (t) => document.getElementById('a0').textContent.startsWith(t) && !document.getElementById('a0').hidden;
+window.aboard = (line) => { let v; roll(() => v = fleet.find(v => v.path.line == line && !v.driver && v.dwell > 3 && v.door > .9 && !v.extra)); G.p.x = v.x; G.p.z = v.z; G.boardV(v); return v; };
+window.SCENE = {
+  foot: async () => { await fresh(LM('kbtu')); },
+  options: async () => { await fresh(LM('kbtu')); if (document.getElementById('more').getClientRects().length) tap('more'); },
+  list: async () => { await fresh(LM('kbtu')); tap('near'); },
+  led: async () => { await fresh(LM('kbtu')); tap('near'); document.querySelector('#shr button').click(); adv(20); },
+  waiting: async () => { const s = stops.find(s => s.group.length > 1 && s.group[0] == s); await fresh({sx: s.sx, sz: s.sz, yaw: s.yaw + 2.6}); adv(20); return !document.getElementById('tt').hidden; },
+  coming: async () => { await atStop('tram'); return roll(() => !document.getElementById('tip').hidden && !offered('Board')); },
+  wave: async () => { const L = paths.find(p => p.line == 'trolley'), s = L.stops[3].s + 90, a = L.at(s), d = L.dir(s), k = L.kerb(s) + 1; await fresh({sx: a.x - Math.cos(d) * k, sz: a.z + Math.sin(d) * k, yaw: d + Math.PI - .4}); return roll(() => offered('Wave')); },
+  called: async () => { const ok = await SCENE.wave(); tap('a0'); adv(20); G.hud(); return ok; },
+  doors: async () => { await atStop('trolley', 4); return roll(() => offered('Board')); },
+  steps: async () => { await fresh(LM('spire')); G.guide.to(LM('koktobe')); },
+  'led, waiting': async () => { await fresh(LM('kbtu')); tap('near'); document.querySelector('#shr button').click(); const g = G.guide.state().pick.at; G.p.x = g.x; G.p.z = g.z; adv(20); return true; },
+  tram: async () => { await fresh(LM('kbtu')); const v = aboard('tram'); return roll(() => v.dwell <= 0 && v.v > 5); },
+  'tram at a stop': async () => { await fresh(LM('kbtu')); aboard('tram'); adv(6); G.hud(); },
+  'tram, led': async () => { await fresh(LM('kbtu')); const v = aboard('tram'); G.guide.to(LM('spire'), true); return roll(() => v.dwell <= 0 && v.v > 5); },
+  seated: async () => { await fresh(LM('kbtu')); const v = aboard('trolley'); G.hud(); const r = G.ride; for (const z of [0, -1.5, -3, 1.5, 3]) { Object.assign(r, {lx: -.15, lz: z, mx: 0, mz: 0}); adv(3, .04); G.hud(); if (!document.getElementById('a3').hidden) break; } tap('a3'); adv(20); return r.mode == 'seat'; },
+  driving: async () => { await fresh(LM('kbtu')); let v; roll(() => v = fleet.find(v => v.path.line == 'trolley' && !v.driver && v.dwell > 3 && v.door > .9)); G.boardV(v, true); adv(20); G.hud(); },
+  bicycle: async () => { const p = points().find(p => p.kind == 'bike'); await fresh({sx: 0, sz: 100, yaw: 0}); G.stop = true; await G.arriveAt(p); await G.settle(); adv(4); G.hud(); tap(/^(Ride|Take)/.test(document.getElementById('a0').textContent) ? 'a0' : 'a1'); adv(10); return !!G.bike; },
+  platform: async () => { await fresh(LM('opera')); METRO.visit(2, 2, 10, 0); adv(10); G.hud(); return METRO.inside; },
+  'platform, led': async () => { await fresh(LM('opera')); METRO.visit(2, 2, 10, 0); adv(10); G.guide.to(LM('circus'), true); adv(10); G.hud(); return METRO.inside; },
+  train: async () => { await fresh(LM('opera')); const b = METRO.visit(2, 0, 10, 0); METRO.q.x = 1 - b.L.hw; G.guide.to(LM('circus'), true); return roll(() => { if (!METRO.ride) METRO.q.x = 1 - b.L.hw; if (offered('Board the')) tap('a0'); return METRO.ride && !METRO.states[METRO.ride.i].stop && G.time > (window.T0 ||= G.time) + 6; }); },
+  gondola: async () => { await fresh({sx: KT.A[0] - KT.d[0] * 9, sz: KT.A[1] - KT.d[1] * 9, yaw: 0}); return roll(() => { if (G.gon) return !G.gon.c.o.end; const c = cabins.find(c => c.o.end == 'A' && c.open > .8); if (c) { G.p.x = c.o.x + .4; G.p.z = c.o.z; } }); },
+  hilltop: async () => { await fresh(LM('koktobe')); },
+  'hilltop, led': async () => { await fresh(LM('koktobe')); G.guide.to(LM('opera'), true); adv(10); },
+  arrived: async () => { await fresh(LM('kbtu')); await G.arriveAt(points().find(p => p.kind == 'tram')); await G.settle(); adv(4); },
+};
+/* everything on the screen as [name, left, top, right, bottom], and which of it lies on something else or runs off the edge */
+window.clashes = () => { G.hud(); G.step(.001);
+  const ids = ['guide', 'strip', 'sheet', 'tt', 'tip', 'board', 'cab', 'a0', 'a1', 'a2', 'a3', 'jump', 'stick', 'plate', 'more', 'opts', 'mini', 'mapo', 'near', 'score', 'toast'], out = [];
+  const add = (n, e) => { const b = e.getBoundingClientRect(), o = getComputedStyle(e); if (b.width && b.height && o.visibility != 'hidden' && +o.opacity > .05) out.push([n, b.left, b.top, b.right, b.bottom]); };
+  for (const id of ids) { const e = document.getElementById(id); if (id != 'toast' || e.classList.contains('on')) add(id, e); }
+  [...document.querySelectorAll('#marks .mk')].filter(e => +e.style.opacity > .05).forEach(e => add('sign ' + e.innerText.replace(/\\s+/g, ' '), e));
+  const bad = []; for (const [i, a] of out.entries()) { if (!a[0].startsWith('sign') && (a[1] < -1 || a[2] < -1 || a[3] > innerWidth + 1 || a[4] > innerHeight + 1)) bad.push(a[0] + ' off the screen');
+    for (const b of out.slice(i + 1)) if (a[1] < b[3] - 1 && a[3] > b[1] + 1 && a[2] < b[4] - 1 && a[4] > b[2] + 1 && !(a[0].startsWith('sign') && b[0].startsWith('sign')) && !(a[0] == 'mini' && b[0] == 'mapo')) bad.push(a[0] + ' on ' + b[0]); }
+  return [bad, out.map(a => a[0])]; }; 0"""
+
+
+def layout(sizes, mobile):
+    """Nothing on the screen lies on anything else, in every situation; pictures in tools/out/layout"""
+    def run(page):
+        if mobile: page = open_game(page.context.browser, page.url, *sizes[0], mobile=True)
+        page.wait_for_function('G.guide.ready', timeout=60000); page.evaluate(SCENES)
+        out = harness.OUT / 'layout'; out.mkdir(parents=True, exist_ok=True)
+        only = os.environ.get('SCENE', '').split('/') if os.environ.get('SCENE') else None
+        for name in only or page.evaluate('Object.keys(SCENE)'):
+            page.set_viewport_size(dict(width=sizes[0][0], height=sizes[0][1]))
+            ok = page.evaluate('n => SCENE[n]()', name)
+            for w, h in sizes:
+                page.set_viewport_size(dict(width=w, height=h)); page.wait_for_timeout(120)
+                page.evaluate('() => adv(16)'); toast, shown = page.evaluate('clashes()'); quiet = page.evaluate('() => { draw(); return clashes(); }')
+                page.screenshot(path=str(out / f"{w}x{h}-{name.replace(', ', '-').replace(' ', '-')}.png"))
+                bad = sorted(set(toast + quiet[0])); check(ok is not False and not bad, f'{w} x {h}, {name}', '; '.join(bad) if bad else 'not reached' if ok is False else ' '.join(shown))
+            page.evaluate("document.getElementById('tl').classList.contains('open') && tap('more')")
+        if mobile: page.context.close()
+    return run
+
+
+SECTIONS = {'layout-phone': layout([(390, 844), (360, 640)], True), 'layout-desktop': layout([(1280, 800), (1000, 600)], False), 'layout-sideways': layout([(844, 390)], True), 'joined': joined, 'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'map': travel_map, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-years': guide_years, 'two-minutes': two_minutes}
 YEARS = {'metro-before': 2000}      # sections that need another year
 for year, parts in ((2026, 6), (2000, 2), (1992, 2)):      # about a minute each
     for i in range(parts):
@@ -1014,7 +1098,7 @@ if len(sys.argv) != 2:      # several sections: one process each, side by side
         r = subprocess.run([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         print(r.stdout, flush=True)
         return r.returncode
-    with ThreadPoolExecutor(3) as pool:      # three games at a time: more than that and a busy computer is too slow to load them
+    with ThreadPoolExecutor(2) as pool:      # two games at a time: more than that and a busy computer is too slow to load them
         bad = [n for n, c in zip(names, pool.map(one, names)) if c]
     print('SECTIONS FAILED: ' + ', '.join(bad) if bad else 'ALL SECTIONS PASSED')
     sys.exit(1 if bad else 0)

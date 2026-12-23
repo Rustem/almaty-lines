@@ -1,4 +1,4 @@
-"""Builds public/data/guide.json: the walking network that src/guide/ leads the player along, and the ends of the lines.
+"""Builds public/data/guide.json: the walking network that src/guide/ leads the player along.
 
     .venv/bin/python tools/osm/guide.py       # after net.py and walk.py; takes about two minutes
 
@@ -9,7 +9,6 @@ is no way round within a few metres, it is left out.
 
 nodes   [x, z, x, z, ...] in decimetres, each as a step from the one before
 edges   [a, b, streets crossed, points...]: node numbers; the points between a and b as steps in decimetres
-ends    one entry per line of net.json: [[name, metre of the line], [name, metre]], where the line turns round at either end
 Invented: which way round a corner is shorter to walk, and that every street can be crossed at its corners. ESTIMATED.
 Data (c) OpenStreetMap contributors, ODbL 1.0.
 """
@@ -24,7 +23,6 @@ FAST = 4            # as in src/streets.js: from the kerb to the walking line wh
 JOIN = 12           # a footpath this near to a pavement is joined to it
 data = ROOT / 'public/data'
 net, walk, city = (json.loads((data / f'{n}.json').read_text()) for n in ('net', 'walk', 'city'))
-facts = json.loads((ROOT / 'data/facts/line-ends.json').read_text())
 doors = json.loads((ROOT / 'data/facts/metro-entrances.json').read_text())['entrances']
 S = city['chunk']
 
@@ -205,18 +203,7 @@ for a, b, c, p, kind in edges:
 flat, last = [], (0, 0)
 for n in nodes: flat += [n[0] - last[0], n[1] - last[1]]; last = n
 
-# ---------- where each line turns round, and what its ends are called ----------
-turn = []
-for l in net['lines']:
-    p = np.array(l['p'], float).reshape(-1, 2) / 10; p = np.vstack([p, p[:1]]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
-    row = []
-    for e in l['ends']:
-        f = facts['ends'][e]; i = int(np.argmin(np.linalg.norm(p - f['toward'], axis=1))); row.append([f['en'], round(float(s[i]))])
-    turn.append(row)
-    g = abs(row[0][1] - row[1][1]); assert min(g, s[-1] - g) > .2 * s[-1], f"{l['mode']} {l['no']}: both ends at the same place"
-
 f = data / 'guide.json'
-f.write_text(json.dumps(dict(credit='(c) OpenStreetMap contributors, ODbL 1.0', nodes=flat, edges=out, ends=turn), separators=(',', ':')))
+f.write_text(json.dumps(dict(credit='(c) OpenStreetMap contributors, ODbL 1.0', nodes=flat, edges=out), separators=(',', ':')))
 km = lambda k: sum(LineString(e[3]).length for e in edges if e[4] == k) / 1000
 print(f'{len(nodes)} nodes, {len(out)} edges, {sum(LineString(e[3]).length for e in edges) / 1000:.0f} km: ' + ', '.join(f'{k} {km(k):.0f}' for k in ('pave', 'foot', 'cross', 'corner', 'join')), f'; {size[main] / whole:.0%} hangs together; {dict(stat)}; {f.stat().st_size // 1024} kB')
-for l, r in zip(net['lines'], turn): print(' ', l['mode'], l['no'], r)

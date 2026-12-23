@@ -3,7 +3,7 @@
    the wait at the kerb. */
 const CELL = 32,
   CROSS = 21.6; // six seconds at walking pace, estimated
-export const graph = { ready: false, ends: [] };
+export const graph = { ready: false };
 
 let X, // nodes
   Z,
@@ -69,7 +69,6 @@ export async function loadGraph() {
     to[fill[e.b]] = e.a;
     by[fill[e.b]++] = k;
   });
-  graph.ends = d.ends;
   graph.ready = true;
 }
 const cellOf = (a, b, hi) => Math.floor((hi ? Math.max(a, b) : Math.min(a, b)) / CELL);

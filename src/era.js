@@ -1,6 +1,6 @@
 /* Almaty Lines - the year the city is shown in. Chosen on the title screen or with ?year=1992, fixed until reload.
    What belongs to a year comes from data/facts/eras.json through tools/osm/eras.py (public/data/eras.json). */
-import { map, net } from './map.js';
+import { bare, map, net } from './map.js';
 
 export const ERAS = [
   { year: 2026, label: 'Now', t: 'The city of today.' },
@@ -40,12 +40,11 @@ export async function loadEra() {
     return s && s[0] > YEAR ? [s[1], s[1], s[2], '', n[2]] : n;
   });
   // stops are named after the street they stand at, mostly without the word for street
-  const bare = (t) => t.replace(/улица|проспект|бульвар| (Street|Avenue|Boulevard)$/gi, '').trim(),
-    then = new Map(
-      Object.entries(era.s)
-        .filter(([, s]) => s[0] > YEAR)
-        .map(([k, s]) => [bare(k), [bare(s[1]), bare(s[1]), bare(s[2])]]),
-    );
+  const then = new Map(
+    Object.entries(era.s)
+      .filter(([, s]) => s[0] > YEAR)
+      .map(([k, s]) => [bare(k), [bare(s[1]), bare(s[1]), bare(s[2])]]),
+  );
   for (const l of net.lines) for (const s of l.stops) s[0] = then.get(bare(s[0][1]).toLowerCase()) || s[0];
 }
 /* is this footprint (OpenStreetMap id) not built yet? */

@@ -28,6 +28,8 @@ import {
 } from './light.js';
 import { facades, pavedOver, placeLandmarks, settleLandmarks } from './landmarks/index.js';
 import { PLACES } from './places.js';
+import { KINDS } from './kinds.js';
+import { $, dye, say, seen } from './ui.js';
 import { ERA, ERAS, THEN, YEAR, arrive, eraButtons, placesThen } from './era.js';
 import {
   linePoles,
@@ -80,8 +82,7 @@ import { buildGuide, guide } from './guide/index.js';
 
 const LANDMARKS = placesThen(PLACES);
 {
-  const $ = (id) => document.getElementById(id),
-    touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   const FAR = touch ? 620 : 820;
   const G = (window.G = {
     time: 0,
@@ -945,7 +946,7 @@ const LANDMARKS = placesThen(PLACES);
       if (e.code === 'Enter') start();
       return;
     }
-    if (TRAVEL.isOpen) return TRAVEL.key(e); // nothing in the city hears a key while the map covers it
+    if (TRAVEL.isOpen) return (e.stopImmediatePropagation(), TRAVEL.key(e)); // nothing in the city hears it behind the map
     if (e.repeat || G.arriving) return;
     keys[e.code] = 1;
     if (e.code === 'KeyE') act(0);
@@ -1250,7 +1251,7 @@ const LANDMARKS = placesThen(PLACES);
       `Kok-Tobe ${KT.name}`,
       c.o.end === 'A'
         ? 'Up to the hill. Turn round to see the city open up.'
-        : 'Down to Lenina and the Palace of the Republic.',
+        : 'Down to the city and the Palace of the Republic.',
     );
     G.sound('ding');
   }
@@ -1792,19 +1793,16 @@ const LANDMARKS = placesThen(PLACES);
       m = DOORS;
     for (const v of fleet) {
       if (!v.doorT || v.door < 0.3 || v.driver || Math.hypot(v.x - G.p.x, v.z - G.p.z) > DOORS + 16) continue;
-      for (const z of v.g.userData.doorZ) {
-        const q = v.local(-v.S.hw - 0.5, z),
-          d = Math.hypot(q.x - G.p.x, q.z - G.p.z);
-        if (d < m) {
-          m = d;
-          best = { v, d, x: q.x, z: q.z };
-        }
+      const q = v.doorTo(G.p.x, G.p.z);
+      if (q.d < m) {
+        m = q.d;
+        best = q;
       }
     }
     return best;
   }
-  /* The dark card above the buttons: what is coming, what it does, where the doors are. Returns whether it shows. */
-  function guideOn(c) {
+  /* the dark card above the buttons: what is coming, what it does, where the doors are */
+  function tip(c) {
     let a = '',
       b = '',
       turned = null;
@@ -1817,8 +1815,8 @@ const LANDMARKS = placesThen(PLACES);
       a = `You stand in the way of ${stuck.S ? low(stuck) : 'the cars'}`;
       b = 'Step onto the pavement';
     } else if (nearV) {
-      a = 'Doors open';
-      b = 'Walk in at the yellow arrows';
+      // at a stop the card says "here now" already, and the button what to do
+      if (!departures(G.p.x, G.p.z)) [a, b] = ['Doors open', 'Walk in at the yellow arrows'];
     } else if (open) {
       const [off] = open.v.toLocal(G.p.x, G.p.z),
         [way, turn] = side(open.x, open.z);
@@ -1833,7 +1831,8 @@ const LANDMARKS = placesThen(PLACES);
       a = `${c.v.S.kind} ${c.v.S.no} · ${secs(c.t)}`;
       b = c.how === 'stop' ? 'It stops here, no need to wave' : 'It runs on the other side of the street';
     }
-    show('tip', !!a);
+    // while the guide leads, its banner says where to go and when to get in; only what it cannot know is added
+    show('tip', !!a && (!guide.leads || !!stuck || !!called));
     if (!a) return;
     txt('tipa', a);
     txt('tipb', b);
@@ -1858,7 +1857,8 @@ const LANDMARKS = placesThen(PLACES);
       street = streetName(q.x, q.z)?.en;
     toast(
       `Stop ${Math.round(m)} m ${side(q.sx, q.sz)[0]}`,
-      `${names.join(' and ')} ${names.length > 1 ? 'stop' : 'stops'} there${street ? `, on ${street}` : ''}.`,
+      `${names.join(' and ')} ${names.length > 1 ? 'stop' : 'stops'} there${street ? `, on ${street}` : ''}. ` +
+        `${touch ? 'Tap' : 'Press N for'} “Nearest stop” to be led there.`,
       9000,
     );
   }
@@ -1971,7 +1971,7 @@ const LANDMARKS = placesThen(PLACES);
     }
     METRO.drawMap(g, mx, mz);
     mapBikes(g, mx, mz);
-    g.strokeStyle = '#6b7f86';
+    g.strokeStyle = KINDS.gondola.color;
     g.setLineDash([8, 6]);
     trace([...KT.A, ...KT.B]);
     g.stroke();
@@ -2095,14 +2095,8 @@ const LANDMARKS = placesThen(PLACES);
   G.arriveAt = arriveAt;
 
   /* ---------- HUD ---------- */
-  const show = (id, on) => {
-      const e = $(id);
-      if (e.hidden === on) e.hidden = !on;
-    },
-    txt = (id, t) => {
-      const e = $(id);
-      if (e.textContent !== t) e.textContent = t;
-    };
+  const show = (id, on) => seen($(id), on),
+    txt = (id, t) => say($(id), t);
   const twoLines = (id, a, b) => {
     const e = $(id),
       t = a + (b ? '\n' + b : '');
@@ -2148,9 +2142,9 @@ const LANDMARKS = placesThen(PLACES);
     nearB = r || G.gon || G.bike || nearC ? null : reachBike(G);
     const walks = !r && !G.gon && !G.bike && !p.top && !nearC,
       next = walks && !nearV && !fleet.some((v) => v.req === 'wave' || (v.waved && v.door > 0.6)) ? nextBy() : null;
-    waveV = next?.how === 'wave' ? next.v : null;
+    waveV = next?.how === 'wave' && guide.wants(next.v) ? next.v : null;
     waveS = next?.s;
-    if (walks) guideOn(next);
+    if (walks) tip(next);
     else {
       show('tip', false);
       layMats(null);
@@ -2211,8 +2205,7 @@ const LANDMARKS = placesThen(PLACES);
             }
           }
         board = `Nearest stop: ${q.name} · ${Math.round(m)} m`;
-      } else
-        board = v.dwell > 0 ? (v.extra ? 'Stopped for you' : `At ${v.next.name}`) : `Next: ${v.next.name} · ${d} m`;
+      } else if (v.dwell > 0 && v.extra) board = 'Stopped for you'; // the rest is on the strip
       txt('spd', Math.round(Math.abs(v.v) * 3.6) + ' km/h');
       if (r.drive && !v.free && v.served === v.next && v.doorT === 0 && v.v > 1) v.pickNext(14);
     } else if (G.gon) {
@@ -2223,7 +2216,7 @@ const LANDMARKS = placesThen(PLACES);
         ? o.end === 'B'
           ? 'Kok-Tobe station'
           : 'Lower station'
-        : `${up ? 'Kok-Tobe' : 'Lenina'} in ${Math.round((left / KT.speed + 12) / 5) * 5} s · ${Math.round(cam.position.y - H(...KT.A))} m up`;
+        : `${up ? 'Kok-Tobe' : 'Lower station'} in ${Math.round((left / KT.speed + 12) / 5) * 5} s · ${Math.round(cam.position.y - H(...KT.A))} m up`;
     } else if (G.bike) board = Math.round(Math.abs(G.bike.v) * 3.6) + ' km/h';
     else {
       timetable(p.top ? null : departures(p.x, p.z));
@@ -2524,7 +2517,7 @@ const LANDMARKS = placesThen(PLACES);
         r.p.hidden = !l;
         if (!l) return;
         r.no.textContent = l.no;
-        r.no.style.background = l.color;
+        dye(r.no, l.mode);
         r.to.textContent = `to ${l.to}`;
       });
     }

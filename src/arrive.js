@@ -259,6 +259,7 @@ export async function arriveAt(point) {
       K.toast('Nowhere to stand there', 'Choose another point close by.');
       return false;
     }
+    if (point.name) G.guide?.end(); // whoever jumps is no longer led
     const top = !!point.top;
     K.go({ ...spot, top });
     if (!top) {

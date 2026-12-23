@@ -7,6 +7,7 @@ import { H, KERB, map, net } from './map.js';
 import { hash } from './chunks.js';
 import { canvasTex } from './city.js';
 import { YEAR } from './era.js';
+import { KINDS } from './kinds.js';
 import { W, groundAt, hold, on, pushOut, solid } from './world.js';
 import { grade, point, shift } from './streets.js';
 import { VMat, cars, fleet, signalGreen } from './transport.js';
@@ -942,7 +943,7 @@ export function stepBikes(dt, G, cam) {
 }
 /* docking stations on the small map */
 export function mapBikes(g, mx, mz) {
-  g.fillStyle = '#5f9e2f';
+  g.fillStyle = KINDS.bike.color;
   each(grid, 0, 0, 5000, (o) => {
     if (o.k === 'terminal') g.fillRect(mx(o.x) - 2.5, mz(o.z) - 2.5, 5, 5);
   });

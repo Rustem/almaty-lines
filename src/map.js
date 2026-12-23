@@ -84,6 +84,8 @@ export function streetName(x, z) {
   if (!q) return null;
   return nameOf(q.road.s);
 }
+/* "Kaldayakov Street" and "Kaldayakov" are the same place to people */
+export const bare = (t) => (t || '').replace(/улица|проспект|бульвар| (Street|Avenue|Boulevard)$/gi, '').trim();
 /* the same for a street by its number, `s` of a road: the sign and the city map both read this */
 export function nameOf(s) {
   const [kk, ru, en, old, now] = map.names[s]; // now: today's name, when an earlier year is shown

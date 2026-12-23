@@ -1,22 +1,10 @@
 /* Almaty Lines - what the guide shows on the screen: the "Nearest stop" button, the sheet with stops or steps, the
    banner at the top edge while guiding, and the strip with the line on board. Everything is made once; afterwards only
    words change. What is in it is decided in index.js. */
-import { LOOK } from './times.js';
+import { KINDS } from '../kinds.js';
+import { $, badge, dye, el, say, seen } from '../ui.js';
 import './guide.css';
 
-const $ = (id) => document.getElementById(id);
-export function el(tag, id, ...inside) {
-  const e = document.createElement(tag);
-  if (id) id[0] === '.' ? (e.className = id.slice(1)) : (e.id = id);
-  e.append(...inside);
-  return e;
-}
-export const say = (e, t) => {
-  if (e.textContent !== t) e.textContent = t;
-};
-const seen = (e, on) => {
-  if (e.hidden === !!on) e.hidden = !on;
-};
 export const ui = {};
 
 export function buildScreen({ nearest, end, start, close }) {
@@ -24,7 +12,7 @@ export function buildScreen({ nearest, end, start, close }) {
   ui.hud = hud;
   ui.near = el('button', 'near', 'Nearest stop');
   ui.near.onclick = nearest;
-  $('mini').after(ui.near);
+  $('mapo').after(ui.near);
 
   // the banner
   ui.arrow = el('div', 'gway');
@@ -73,13 +61,6 @@ export function buildScreen({ nearest, end, start, close }) {
   ui.sheet = el('section', 'sheet', el('header', '', ui.title, x), ui.sub, ui.rows, el('div', 'shb', ui.walk, ui.go));
   ui.sheet.hidden = true;
   hud.append(ui.sheet);
-}
-/* a line's number in its colour, as [kind, text] */
-export function badge([k, t]) {
-  const e = el('i', '.bdg', t);
-  e.style.background = LOOK[k].c;
-  e.style.color = LOOK[k].ink || '#fff';
-  return e;
 }
 /* rows of the sheet: { badges, title, sub, right, pick } */
 export function rows(l) {
@@ -139,9 +120,8 @@ export function strip(o) {
   if (key === was) return;
   was = key;
   say(ui.no, o.no);
-  ui.no.style.background = ui.strip.style.borderColor = LOOK[o.kind].c;
-  ui.no.style.color = LOOK[o.kind].ink || '#fff';
-  ui.strip.style.setProperty('--line', LOOK[o.kind].c);
+  dye(ui.no, o.kind);
+  ui.strip.style.setProperty('--line', KINDS[o.kind].color);
   say(ui.end, '→ ' + o.end);
   say(ui.nl, o.at ? 'Now at' : 'Next');
   say(ui.nx, o.stops[o.now]?.name || '');

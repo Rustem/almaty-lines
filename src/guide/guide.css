@@ -1,23 +1,27 @@
 /* The guide: signs over the stops, "Nearest stop", the sheet, the banner and the strip on board. --down is how far
    everything at the top makes way for them. */
 #hud {
-  --down: 0px;
+  --bar: 0px; /* how high banner and strip are */
+  --down: var(--bar);
 }
 #hud.guiding {
-  --down: 66px;
+  --bar: 66px;
 }
 #hud.lined {
-  --down: 104px;
+  --bar: 104px;
 }
 #hud.guiding.lined {
-  --down: 170px;
+  --bar: 170px;
 }
 #tl,
 #tr {
   top: calc(12px + var(--down) + env(safe-area-inset-top));
 }
 #hud.guiding #tt,
-#hud.sheeted #tt {
+#hud.sheeted #br,
+#hud.sheeted #stick,
+#hud.sheeted #near,
+#hud.sheeted #score {
   display: none;
 }
 #marks {
@@ -68,7 +72,7 @@
   white-space: nowrap;
 }
 .mk.go span {
-  background: #ffc21a;
+  background: var(--lit);
   padding: 4px;
 }
 #hud #near {
@@ -107,9 +111,9 @@
   min-height: 60px;
   padding: 6px 4px 6px 12px;
   border-radius: 14px;
-  background: #1d262bf2;
+  background: var(--dark);
   color: #fff6e4;
-  box-shadow: 0 3px 12px #0005;
+  box-shadow: var(--shade);
 }
 #gway {
   flex: none;
@@ -117,7 +121,7 @@
   height: 34px;
   display: grid;
   place-items: center;
-  color: #ffc21a;
+  color: var(--lit);
 }
 #gway.here svg {
   display: none;
@@ -127,13 +131,13 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  border: 5px solid #ffc21a;
+  border: 5px solid var(--lit);
 }
 #gnum {
   flex: none;
   min-width: 34px;
   text-align: center;
-  color: #ffc21a;
+  color: var(--lit);
   font:
     800 26px/1 Unbounded,
     Arial,
@@ -169,7 +173,7 @@
   overflow: hidden;
   border-radius: 14px;
   background: #fffaf0f2;
-  box-shadow: 0 3px 12px #0005;
+  box-shadow: var(--shade);
 }
 #shead {
   display: flex;
@@ -254,16 +258,16 @@
 }
 #sdots .now::after {
   background: var(--line);
-  box-shadow: 0 0 0 2px #ffc21a;
+  box-shadow: 0 0 0 2px var(--lit);
 }
 #sdots .now {
   font-weight: 700;
 }
 #sdots .off::after {
-  background: #ffc21a;
+  background: var(--lit);
 }
 #sdots .off span {
-  background: #ffc21a;
+  background: var(--lit);
   border-radius: 4px;
   font-weight: 700;
 }
@@ -290,7 +294,7 @@
   right: 0;
   bottom: 0;
   max-width: 460px;
-  max-height: calc(100% - 20px);
+  max-height: calc(100% - 158px - var(--down)); /* the small map stays in view */
   overflow-y: auto;
   touch-action: pan-y;
   margin: auto;
@@ -308,8 +312,8 @@
 #sheet h2 {
   margin: 0;
   font:
-    700 20px/1.2 'Golos Text',
-    system-ui,
+    600 18px/1.2 Unbounded,
+    Arial,
     sans-serif;
 }
 #sheet p {
@@ -330,7 +334,7 @@
 }
 #hud button.row {
   margin-top: 6px;
-  background: #f1e8d4;
+  background: var(--tan);
 }
 .rb {
   flex: none;
@@ -382,7 +386,7 @@ button.row .rt b {
 }
 #hud #shwalk {
   flex: 1;
-  background: #e6dcc6;
+  background: var(--tan);
 }
 
 /* ---------- small buttons behind one on phones ---------- */
@@ -406,26 +410,18 @@ button.row .rt b {
 #toast {
   top: calc(222px + var(--down) + env(safe-area-inset-top));
 }
-@media (min-width: 1140px) {
-  #toast {
-    top: calc(12px + var(--down));
-  }
-}
-@media (min-width: 900px) {
-  /* room for everything side by side */
-  #hud.lined,
-  #hud.guiding,
-  #hud.guiding.lined {
+@media (min-width: 1260px) {
+  /* room for the options on the left, banner and strip in the middle and the small map, side by side */
+  #hud {
     --down: 0px;
+  }
+  #toast {
+    top: calc(12px + var(--bar));
   }
 }
 @media (max-height: 480px) {
   /* a phone held sideways: the strip becomes one line, the small map and its button stand side by side */
-  #hud.lined {
-    --down: 0px;
-  }
-  #hud.guiding,
-  #hud.guiding.lined {
+  #hud {
     --down: 0px;
   }
   #gtop {
@@ -438,6 +434,11 @@ button.row .rt b {
   }
   #sdots,
   #score {
+    display: none;
+  }
+  /* and what is least needed makes room: who stands at a stop needs no way to one, and the map opens by itself too */
+  #hud:has(#tt:not([hidden])) #near,
+  #hud:has(#cab:not([hidden])) #mapo {
     display: none;
   }
   #guide {

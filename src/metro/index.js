@@ -7,6 +7,7 @@ import { canvasTex } from '../city.js';
 import { clamp, lerp } from '../math.js';
 import { KERB } from '../map.js';
 import { YEAR } from '../era.js';
+import { KINDS } from '../kinds.js';
 import {
   ALL,
   HALF,
@@ -667,12 +668,7 @@ export const METRO = (window.METRO = {
       txt('st2', t.stop ? st.n.kk : 'above you');
       if (t.stop && t.door > 0.6) a0 = 'Step off';
       a3 = r.seat ? 'Stand up' : freeSeat(r.lx, r.lz) ? 'Sit' : '';
-      const d = Math.abs(st.s - t.z);
-      board = t.stop
-        ? `At ${st.n.en}`
-        : t.out || t.turn
-          ? 'Turning back'
-          : `Next: ${st.n.en} · ${Math.round(d)} m · ${Math.round(t.v * 3.6)} km/h`;
+      if (t.out || t.turn) board = 'Turning back'; // the rest is on the strip
     } else {
       txt('st', st.n.en);
       txt('st2', `${st.n.kk} · metro`);
@@ -734,7 +730,7 @@ export const METRO = (window.METRO = {
     g.lineWidth = 7;
     for (const [c, w, dash] of [
       ['#fff', 7, []],
-      ['#c8232c', 4, [14, 6]],
+      [KINDS.metro.color, 4, [14, 6]],
     ]) {
       g.strokeStyle = c;
       g.lineWidth = w;
@@ -759,13 +755,13 @@ export const METRO = (window.METRO = {
       g.translate(x, z);
       g.rotate(turn);
       g.fillStyle = '#fff';
-      g.strokeStyle = '#c8232c';
+      g.strokeStyle = KINDS.metro.color;
       g.lineWidth = r / 3.4;
       g.beginPath();
       g.arc(0, 0, r, 0, 7);
       g.fill();
       g.stroke();
-      g.fillStyle = '#c8232c';
+      g.fillStyle = KINDS.metro.color;
       g.font = `800 ${r * 1.25}px Unbounded,Arial`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';

@@ -3,21 +3,22 @@
    Two layers: the city (streets, lines, names) is painted into `base`, a little larger than the screen, and only again
    when the view leaves it or has come to rest at another zoom; the points and the player are drawn over it each time.
    Sizes are CSS pixels, places metres; v.k is pixels per metre. */
-import { map, nameOf } from './map.js';
+import { KINDS, inkOf } from './kinds.js';
+import { bare, map, nameOf } from './map.js';
 import { clamp } from './math.js';
 import { fleet, paths } from './transport.js';
 import { METRO } from './metro/index.js';
 import { KT } from './koktobe.js';
 import { arriveAt } from './arrive.js';
-import { KINDS, points as allPoints, shown, what } from './points.js';
+import { points as allPoints, shown, what } from './points.js';
+import { $, el, metres } from './ui.js';
 
 const SAVE = 'almaty-lines-map',
   TOUCH = 44, // a finger; closer points are one until the map is zoomed in
   KMAX = 5,
   EDGE = 110, // how much larger than the screen the painted city is, on each side
   OPENING = 0.36; // about 1.1 km across a phone
-const $ = (id) => document.getElementById(id),
-  v = { x: 0, z: 0, k: OPENING }, // the middle of the view and its scale
+const v = { x: 0, z: 0, k: OPENING }, // the middle of the view and its scale
   base = document.createElement('canvas'),
   bv = { x: 0, z: 0, k: 0, w: 0, h: 0 }, // the view the city was painted for
   on = new Set(['sight', 'metro', 'tram', 'gondola']);
@@ -170,7 +171,7 @@ function sprite(kind, text = '', got = false) {
     g.arc(0, 0, 12.4, 0, 7, true);
   } else stop ? g.roundRect(-wide / 2 + 2, -13, wide - 4, 26, 6.5) : g.arc(0, 0, 14, 0, 7);
   g.fill();
-  g.fillStyle = g.strokeStyle = kind === 'metro' ? c : '#fff';
+  g.fillStyle = g.strokeStyle = kind === 'metro' ? c : kind === 'group' ? '#fff' : inkOf(kind);
   if (kind === 'group') {
     g.font = '700 14px "Golos Text",Arial';
     g.fillText(text, 0, 1);
@@ -275,7 +276,7 @@ function prepare() {
   }
   names = [...by.values()].sort((a, b) => b.len - a.len);
   for (const q of names) {
-    q.t = nameOf(q.s).en.replace(/ (Street|street|Avenue|avenue|boulevard|Boulevard)$/, '');
+    q.t = bare(nameOf(q.s).en);
     q.wide /= q.len || 1;
     const l = Math.hypot(q.ux, q.uz) || 1;
     q.ux /= l;
@@ -459,15 +460,15 @@ function draw() {
   const s = v.k / bv.k,
     left = (bv.x - v.x) * v.k + W / 2 - (bv.w / 2) * s,
     top = (bv.z - v.z) * v.k + H / 2 - (bv.h / 2) * s,
-    bare = left > 0 || top > 0 || left + bv.w * s < W || top + bv.h * s < H;
+    gap = left > 0 || top > 0 || left + bv.w * s < W || top + bv.h * s < H;
   regroup();
-  if (!bv.k || (bare && !(s < 1 && fingers.size > 1)) || s > 2.6 || s < 0.45) {
+  if (!bv.k || (gap && !(s < 1 && fingers.size > 1)) || s > 2.6 || s < 0.45) {
     paint();
     return draw();
   }
   const g = $('mapc').getContext('2d', { alpha: false });
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (bare) {
+  if (gap) {
     g.fillStyle = '#e6dcc6';
     g.fillRect(0, 0, W, H);
   }
@@ -485,6 +486,7 @@ function draw() {
       g.fill();
       g.stroke();
     }
+  K.G.guide?.draw(g, px, pz, 0, 0, 1); // the way the player is being led
   for (const q of groups) if (q !== chosen?.g) mark(g, q);
   me(g);
   if (chosen?.p) {
@@ -673,18 +675,7 @@ function look(x, z, k) {
 }
 
 /* ---------- the card ---------- */
-const far = (p) => {
-  const d = Math.hypot(p.x - K.G.p.x, p.z - K.G.p.z);
-  return d < 950
-    ? `${Math.max(10, Math.round(d / 10) * 10)}\u00a0m\u00a0away`
-    : `${(d / 1000).toFixed(1)}\u00a0km\u00a0away`;
-};
-const el = (tag, text, cls) => {
-  const e = document.createElement(tag);
-  if (text) e.textContent = text;
-  if (cls) e.className = cls;
-  return e;
-};
+const far = (p) => `${metres(Math.hypot(p.x - K.G.p.x, p.z - K.G.p.z))} away`.replaceAll(' ', '\u00a0');
 function icon(p) {
   const s = face(p),
     c = el('canvas');
@@ -697,9 +688,9 @@ function icon(p) {
 }
 /* one point as a line to press: in the search, the list beside the map, and for points on one spot */
 function entry(p) {
-  const b = el('button', '', 'pt'),
+  const b = el('button', '.pt'),
     t = el('span');
-  t.append(el('b', p.name), el('small', `${what(p, K.G)} · ${far(p)}`));
+  t.append(el('b', '', p.name), el('small', '', `${what(p, K.G)} · ${far(p)}`));
   b.append(icon(p), t);
   b.onclick = () => {
     find('');
@@ -717,24 +708,23 @@ function pick(p, several) {
   if (several) {
     const [a, ...more] = several,
       same = a.st ? `${a.st.n.en} metro` : more.every((p) => p.name === a.name) ? a.name : '';
-    c.replaceChildren(el('h3', same || `${several.length} places here`), ...several.map(entry));
+    c.replaceChildren(el('h3', '', same || `${several.length} places here`), ...several.map(entry));
   }
   if (p) {
-    const go = el('button', 'Go here', 'pri'),
-      way = el('button', 'Take me there'),
-      two = el('div', '', 'two'),
-      head = el('div', '', 'head'),
+    const go = el('button', '.pri', 'Go here'),
+      way = el('button', '', 'Take me there'),
+      two = el('div', '.two', go, way),
+      head = el('div', '.head'),
       t = el('div');
-    t.append(el('h3', p.name), el('p', `${what(p, G)} · ${far(p)}`));
+    t.append(el('h3', '', p.name), el('p', '', `${what(p, G)} · ${far(p)}`));
     head.append(icon(p), t);
     go.id = 'mapgo';
     way.id = 'mapway';
-    way.hidden = !G.guide?.to;
-    two.append(go, way);
+    way.hidden = !G.guide?.knows(p);
     c.replaceChildren(head);
-    if (p.text) c.append(el('p', p.text, 'about'));
+    if (p.text) c.append(el('p', '.about', p.text));
     const riding = G.ride ? LEAVING[G.ride.v.kind] : G.gon ? 'gondola' : METRO.ride ? 'train' : G.bike ? 'bicycle' : '';
-    if (riding) c.append(el('p', G.bike ? 'What you ride stays here.' : `You will leave the ${riding}.`, 'about'));
+    if (riding) c.append(el('p', '.about', G.bike ? 'What you ride stays here.' : `You will leave the ${riding}.`));
     c.append(two);
     go.onclick = () => {
       close();
@@ -746,6 +736,7 @@ function pick(p, several) {
     };
   }
   $('map').classList.toggle('carded', !c.hidden);
+  $('map').style.setProperty('--card', c.offsetHeight + 'px'); // the Me button stands above it
   if (open) draw();
 }
 /* bring a point into view, switch its kind on, and open its card */
@@ -864,17 +855,18 @@ function find(text) {
   box.replaceChildren(
     ...l.map((o) => {
       if (o.p) return entry(o.p);
-      const b = el('button', '', 'pt'),
+      const b = el('button', '.pt'),
         t = el('span'),
         n = o.n;
       t.append(
-        el('b', n.en),
+        el('b', '', n.en),
         el(
           'small',
+          '',
           `Street${n.now ? ` · today ${n.now}` : o.old || n.old ? ` · once ${o.old || n.old}` : ''} · ${far(o.at)}`,
         ),
       );
-      b.append(el('i', '', 'st'), t);
+      b.append(el('i', '.st'), t);
       b.onclick = () => {
         find('');
         pick(null);
@@ -886,7 +878,7 @@ function find(text) {
     }),
   );
   if (!l.length)
-    box.replaceChildren(el('p', 'Nothing by that name. Try a street, a sight or a line, such as “tram 4”.'));
+    box.replaceChildren(el('p', '', 'Nothing by that name. Try a street, a sight or a line, such as “tram 4”.'));
 }
 /* on a wide screen the panel lists what is on the map just now, nearest to the middle first */
 function nearby() {

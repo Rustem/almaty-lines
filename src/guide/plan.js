@@ -94,13 +94,16 @@ export function plan(from, to, free) {
       now = p.T(v.s);
     nodes.forEach((q, i) => {
       if (q.stop?.path !== p) return;
-      const here = q.stop === v.next && v.dwell > 2;
+      const here = q.stop === v.next && v.dwell > 2,
+        n = (p.row.indexOf(q.stop) - p.row.indexOf(v.next) + p.row.length) % p.row.length;
       cur[i] = here ? 0 : (((q.stop.T - now) % p.round) + p.round) % p.round;
+      // a vehicle that has just shut its doors stands a little before the stop still: that one comes a whole round later
+      if (n > p.row.length / 2 && cur[i] < p.round / 4) cur[i] += p.round;
       seed[i] = {
         k: 'ride',
         on: v,
         b: q.stop,
-        n: (p.row.indexOf(q.stop) - p.row.indexOf(v.next) + p.row.length) % p.row.length,
+        n,
         secs: cur[i],
         options: [{ path: p, b: q.stop }],
       };
