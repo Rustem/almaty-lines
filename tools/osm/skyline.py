@@ -183,7 +183,7 @@ for n, col in SURF.items():
         q = d['ground'].get(n, [])
         for k in range(0, len(q), 6): D.polygon(spot(ox, oz, q[k:k + 6]), fill=col)
 for ox, oz, d in chunks:
-    for q in d['buildings']: D.polygon(spot(ox, oz, q['p']), fill=ROOF[q['s']])
+    for q in d['buildings']: D.polygon(spot(ox, oz, q['p']), fill=ROOF[q['s'] % len(ROOF)])
     for t in d['trees']:
         x, y = spot(ox, oz, t[:2])[0]; D.ellipse((x - .8, y - .8, x + .8, y + .8), fill='#4a6a33')
 im.resize((im.width // SS, im.height // SS), Image.LANCZOS).save(OUT / 'range-city.webp', quality=62, method=6)

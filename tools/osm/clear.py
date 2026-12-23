@@ -9,6 +9,7 @@ from shapely.affinity import translate
 from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 from geo import ROOT
+from styles import CANOPY
 
 # length, half width with door leaves, jointed: the longest and widest type that runs on such a line (MODELS in src/vehicles.js)
 CARS = dict(tram=[(18.1, 1.14, True), (14.1, 1.32, False)], trolley=[(12, 1.32, False), (11.8, 1.3, False)], bus=[(12, 1.32, False), (10.5, 1.3, False)])
@@ -19,7 +20,7 @@ def footprints():
         i, j = map(int, f.stem.split('_'))
         for b in json.loads(f.read_text())['buildings']:
             p = np.array(b['p']).reshape(-1, 2) / 10 + (i * size, j * size); g = Polygon(p).buffer(0)
-            if b.get('b', 0) < 4.6 and g.area > 0: out.append((b['id'], g))     # raised parts leave room below
+            if b.get('b', 0) < 4.6 and g.area > 0 and b['s'] != CANOPY: out.append((b['id'], g))     # raised parts leave room below
     return out
 
 def bodies(P, s, L, w, joint):

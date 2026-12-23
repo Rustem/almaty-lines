@@ -196,7 +196,8 @@ for r in rows:
     r['l'] = max(1, round(r['l'] or (r['h'] / 3.1 if r['h'] else guess(r))))
     made += r['est']
 say(len(rows), 'buildings,', f'{100 * made / len(rows):.0f}% with estimated floors')
-solid = STRtree([r['g'] for r in rows]); shapes_ = [r['g'] for r in rows]
+for r in rows: r['open'] = r['t'].get('building') == 'roof'       # a roof on posts: no wall to anyone
+shapes_ = [Polygon() if r['open'] else r['g'] for r in rows]; solid = STRtree(shapes_)
 say(styles.businesses(places, rows, solid, xz), 'businesses placed in buildings')
 streets_ = styles.Streets(roads)
 def dress(r):
@@ -206,6 +207,9 @@ def dress(r):
     kind, pitch = styles.roof_kind(r)
     known = r['h']
     r['h'] = known or r['l'] * styles.FLOOR[r['s']] + .7
+    if r['s'] == styles.CANOPY:          # how high it stands, where the map does not say (estimated): larger roofs stand higher
+        a = r['g'].area; r['h'] = known or max(r['base'] + .25, 3.4 if a < 60 else 4 if a < 300 else 4.6)
+        r['fronts'] = []
     r['roof'] = None
     if kind:
         ring = lambda q: list(shapely.geometry.polygon.orient(Polygon(q), 1).exterior.coords)[:-1]
@@ -224,7 +228,7 @@ def height(x, z):
     i, j = int(u), int(v); a, c = u - i, v - j
     return H[j, i] + (H[j, i + 1] - H[j, i]) * a + (H[j + 1, i] - H[j, i]) * c if a + c <= 1 else H[j + 1, i + 1] + (H[j + 1, i] - H[j + 1, i + 1]) * (1 - a) + (H[j, i + 1] - H[j + 1, i + 1]) * (1 - c)
 
-houses = [r['g'] for r in rows if not r['base']]
+houses = [r['g'] for r in rows if not r['base'] and not r['open']]
 degree = collections.Counter(n for r in roads if r['k'] != 'pedestrian' for i, n in enumerate(r['n']) for _ in range(1 if i in (0, len(r['n']) - 1) else 2))
 junction = [Point(q) for r in roads if r['k'] != 'pedestrian' for q, n in zip(r['p'], r['n']) if degree[n] > 2]
 side, lengths = st.sides(roads, feet, None, houses)
@@ -260,6 +264,13 @@ for c in zebras:                # from the crossing to the pavement, over grass 
 layers['walk'], layers['worn'] = fuse(side['walk']), fuse(side['worn'])
 layers['grass'] = fuse([layers['grass'], *side['verge']])
 
+# a paved apron round every metro entrance, so that the footpaths meeting there leave no pointed scraps of bare ground
+aprons = []
+for d in json.loads((ROOT / 'data/facts/metro-entrances.json').read_text())['entrances']:
+    if d['kind'] == 'pavilion': continue
+    a, b = np.array(d['mouth']), np.array(d['back']); u = (b - a) / np.linalg.norm(b - a); n = np.array([-u[1], u[0]]); h = d['roof_w'] / 2 + 1.5
+    aprons.append(Polygon([a - u * 11 + n * h, a - u * 11 - n * h, b + u * 1.5 - n * h, b + u * 1.5 + n * h]))
+layers['plaza'] = fuse([layers['plaza'], *aprons])
 wall = fuse([g.buffer(.5, quad_segs=1) for g in houses])
 stop_aryk = unary_union([layers['road'].buffer(.5, quad_segs=2), wall, channel.buffer(1.2), layers['water'].buffer(.5),
                          *[layers[n].buffer(.12, quad_segs=1) for n in ('service', 'plaza', 'path', 'walk', 'worn')]])
@@ -276,7 +287,7 @@ for (w, wet, real), lines in dig.items():
     g = unary_union(lines).difference(stop_aryk)
     g = linemerge(g if real else g.difference(mapped))
     trough += [(q.simplify(.08), w, wet) for q in st.lines_of(g) if q.length > (3 if real else 6)]
-layers['aryk'] = fuse([q.buffer(w / 2 + .05, cap_style='flat', join_style='mitre') for q, w, _ in trough])
+layers['aryk'] = fuse([q.buffer(w / 2 + .14, cap_style='flat', join_style='mitre') for q, w, _ in trough])
 say(f"{sum(q.length for q, *_ in trough) / 1000:.0f} km of aryk, {sum(l.length for l, _ in drains) / 1000:.1f} km of it mapped; {len(rivers)} river pieces")
 
 lane_paint = [(3, LineString(q)) for c in zebras for q in c['stop']] + st.paint(roads, zebras, junction)
@@ -287,7 +298,7 @@ for e in load('streets') + places:
     if k_ is not None and e['type'] == 'way' and len(e.get('geometry', [])) > 1:
         fences += [(k_, q.simplify(.1)) for q in st.lines_of(LineString(pts(e['geometry'])).difference(open_way)) if q.length > 1]
 walks_ = [LineString(q) for q in feet]; walk_tree = STRtree(walks_)
-solid = STRtree([r['g'] for r in rows])
+solid = STRtree(shapes_)
 free = lambda p, d: EXTENT.contains(p) and not len(solid.query(p, predicate='dwithin', distance=d))
 wet_ = unary_union([layers['road'].buffer(.3, quad_segs=1), layers['river'], layers['aryk'], layers['water']]); shapely.prepare(wet_)
 for e in places:
@@ -303,6 +314,7 @@ say(len(lane_paint), 'painted lines,', len(fences), 'fences,', len(seats), 'benc
 # ---------------------------------------------------------------- trees
 hard = unary_union([layers[n] for n in ('road', 'service', 'water', 'river', 'aryk')]); shapely.prepare(hard)
 trees = []
+built = STRtree([r['g'] for r in rows])     # canopies too: no tree grows through a roof
 kerbside = layers['road'].buffer(.5, quad_segs=2); shapely.prepare(kerbside)      # room for the trunk
 def plant(x, z, kind, mapped=False):
     p = Point(x, z)
@@ -315,7 +327,7 @@ def plant(x, z, kind, mapped=False):
         p = next((o for o in (Point(q.x + u * k, q.y + v * k) for k in (.6, 1.2, 1.8, 2.4)) if not kerbside.contains(o) and not hard.contains(o)), None)
         if p is None: return
         x, z = p.x, p.y
-    if not EXTENT.contains(p) or hard.contains(p) or len(solid.query(p, predicate='dwithin', distance=1.6)): return
+    if not EXTENT.contains(p) or hard.contains(p) or len(built.query(p, predicate='dwithin', distance=1.6)): return
     trees.append((x, z, kind))
 KINDS = dict(needleleaved=2, broadleaved=0)
 for e in places:
@@ -403,7 +415,11 @@ def chunk(ij):
     dm = lambda x, z: (round((x - ox) * 10), round((z - oz) * 10))
     local, rest = {}, frame
     for n in ORDER:
-        g = layers[n].intersection(frame).intersection(rest) if not rest.is_empty else rest
+        if rest.is_empty: g = rest
+        else:
+            try: g = layers[n].intersection(frame).intersection(rest)
+            except shapely.errors.GEOSException:        # two edges all but on top of one another: overlay on a millimetre grid
+                g = shapely.intersection(layers[n].intersection(frame), rest, grid_size=.001)
         g = shapely.set_precision(g.simplify(.12), .1)
         local[n] = g; rest = rest.difference(g)
     local['yard'] = shapely.set_precision(rest, .1)
@@ -448,6 +464,9 @@ def chunk(ij):
             q = r['roof']; o['r'] = dict(p=[v for x, z, h in q['p'] for v in (*dm(x, z), round(h * 10))], t=q['t'])
             for k in 'gk':
                 if k in q: o['r'][k] = q[k]
+        if r['s'] == styles.CANOPY and r['base'] < r['h']:
+            taken = lambda p: any(layers[n].intersects(p) for n in ('road', 'aryk', 'water', 'river')) or len(solid.query(p, predicate='dwithin', distance=.2))
+            o['k'] = [v for q in styles.posts(r['g'], taken) for v in dm(*q)]
         if r['est']: o['e'] = 1
         if r['t'].get('name'): o['n'] = r['t'].get('name:en') or r['t'].get('name:ru') or r['t']['name']
         out['buildings'].append(o)
@@ -463,6 +482,8 @@ with multiprocessing.get_context('fork').Pool(5) as pool:      # five, to leave 
         for shape, id_ in gone: lost[shape].append(id_)
 say((I1 - I0) * (J1 - J0), 'chunks,', f'{total / 1e6:.1f} MB,', dict(tri_n))
 assert not {'hipped', 'gabled', 'mansard'} & set(lost), lost      # a mapped pitched roof is never left out
+built_ = {q['id']: q for f in OUT.glob('c/*.json') for q in json.loads(f.read_text())['buildings']}
+assert all(built_[r['id']]['s'] == styles.CANOPY for r in rows if r['open'] and r['id'] in built_), 'an open roof was given walls'
 if lost: say('mapped roof shapes drawn flat:', {k: (len(v), sorted(v)[:4]) for k, v in lost.items()})
 
 sights = []

@@ -7,11 +7,11 @@ import shapely
 from shapely import STRtree
 from shapely.geometry import LineString, Point
 
-HOUSE, STALIN, PLAIN, MERCHANT, PANEL, BRICK, LOGGIA, LATTICE, RIBBON, INFILL, GLASS, CLAD, PUBLIC, SHED, RETAIL = range(15)
-FLOOR = [3.0, 3.6, 3.4, 3.7, 2.85, 2.85, 3.0, 3.1, 3.5, 3.1, 3.8, 3.3, 3.6, 3.2, 4.0]      # metres per floor
+HOUSE, STALIN, PLAIN, MERCHANT, PANEL, BRICK, LOGGIA, LATTICE, RIBBON, INFILL, GLASS, CLAD, PUBLIC, SHED, RETAIL, CANOPY = range(16)      # CANOPY: a roof on posts, open underneath
+FLOOR = [3.0, 3.6, 3.4, 3.7, 2.85, 2.85, 3.0, 3.1, 3.5, 3.1, 3.8, 3.3, 3.6, 3.2, 4.0, 3.2]      # metres per floor
 PITCH = {HOUSE: .55, STALIN: .42, PLAIN: .42, MERCHANT: .4, PANEL: .3, BRICK: .3, PUBLIC: .3, SHED: .22, RETAIL: .22}
 LIKELY = {HOUSE: 1, STALIN: 1, PLAIN: 1, MERCHANT: 1, PANEL: .6, BRICK: .85, PUBLIC: .55, SHED: .35}     # share with a pitched roof
-SMALL = ('garage', 'garages', 'shed', 'service', 'kiosk', 'roof', 'warehouse', 'industrial')
+SMALL = ('garage', 'garages', 'shed', 'service', 'kiosk', 'warehouse', 'industrial')
 CIVIC = ('university', 'college', 'school', 'hospital', 'public', 'theatre', 'civic', 'museum', 'kindergarten', 'government')
 MAJOR = ('trunk', 'primary', 'secondary', 'tertiary', 'pedestrian')
 NAMED = dict(white='#f2efe8', yellow='#e3c67a', red='#a4523f', brown='#8a6248', grey='#a9a9a4', gray='#a9a9a4', beige='#dccfae',
@@ -72,6 +72,7 @@ def kind(r, main):
     q = seeded(r['id'], 'type')
     block = seeded(round(c.x / 260), round(c.y / 260), 'block')    # neighbours were built together
     flats = k in ('apartments', 'dormitory', 'residential')
+    if k == 'roof': return CANOPY                                # open: a roof on posts, never walls
     if k in SMALL: return SHED
     if t.get('historic') in ('manor', 'building', 'house') and l <= 2 and not year: return MERCHANT
     if t.get('building:material') == 'glass' and l >= 2: return GLASS
@@ -108,13 +109,35 @@ def kind(r, main):
 def roof_kind(r):
     """'hipped', 'gabled' or None, and the pitch."""
     shape, s = r['t'].get('roof:shape'), r['s']
-    if not shape and (r['base'] or r['g'].area > 3500) or r['t'].get('building') == 'roof': return None, 0
+    if s == CANOPY or not shape and (r['base'] or r['g'].area > 3500): return None, 0
     q = seeded(r['id'], 'roof')
     if shape in ('hipped', 'pyramidal', 'half-hipped', 'mansard', 'quadruple_saltbox'): kind = 'hipped'
     elif shape in ('gabled', 'gambrel', 'saltbox', 'double_saltbox'): kind = 'gabled'
     elif shape or r['l'] > 6 or r['part'] or q >= LIKELY.get(s, 0) or s == SHED and r['g'].area > 700: return None, 0
     else: kind = 'gabled' if s in (HOUSE, SHED) and seeded(r['id'], 'gable') < .55 else 'hipped'
     return kind, PITCH.get(s, .3) * (.9 + .25 * seeded(r['id'], 'pitch'))
+
+
+# ---------------------------------------------------------------- canopies
+def posts(g, avoid):
+    """Where a canopy's posts stand: just inside the outline, at its corners and at most 6 m apart, none where `avoid`
+    says something else is (carriageway, channel, a house). ESTIMATED: the map has only the outline of the roof."""
+    g = shapely.geometry.polygon.orient(g, 1)
+    inner = g.buffer(-.3, join_style='mitre')
+    inner = max(getattr(inner, 'geoms', [inner]), key=lambda q: q.area)
+    p = list(g.simplify(.3).exterior.coords)[:-1]; corners, along = [], []
+    for i, b in enumerate(p):
+        a, c = p[i - 1], p[(i + 1) % len(p)]
+        turn = math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0])
+        if abs(math.remainder(turn, math.tau)) > .5: corners.append(b)
+        n = math.ceil(math.dist(b, c) / 6)
+        along += [(b[0] + (c[0] - b[0]) * k / n, b[1] + (c[1] - b[1]) * k / n) for k in range(n)]
+    out = []
+    for q in corners + along:
+        q = Point(q)
+        if not inner.is_empty: q = inner.exterior.interpolate(inner.exterior.project(q))
+        if all(math.dist((q.x, q.y), o) > 2.6 for o in out) and not avoid(q): out.append((q.x, q.y))
+    return out
 
 
 # ---------------------------------------------------------------- streets and businesses

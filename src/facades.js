@@ -23,7 +23,8 @@ const HOUSE = 0,
   CLAD = 11,
   PUBLIC = 12,
   SHED = 13,
-  RETAIL = 14;
+  RETAIL = 14,
+  CANOPY = 15; // a roof on posts, open underneath
 /* wall colours where the map has none: ESTIMATED from docs/research/facades.md */
 const PAINT = [
   ['#e8e6df', '#e5ddb3', '#b4cbc9', '#c99a80', '#dccbb0', '#e3d6c0'],
@@ -262,6 +263,7 @@ function rhythm(s, seed) {
 }
 
 export function house(q, ox, oz, near, out, solids, fine, hash) {
+  if (q.s === CANOPY) return canopy(q, ox, oz, near, out, solids);
   const id = hash(q.id),
     seed = (id * 4096) | 0,
     S = SHEETS[q.s],
@@ -405,6 +407,80 @@ export function house(q, ox, oz, near, out, solids, fine, hash) {
     }
   });
   roof(q, rings, near, out, fine, { top, mid, id, ox, oz, wc: paint, n });
+}
+
+const SHEET = col('#989792'), // what a canopy is made of: plain greys, ESTIMATED
+  UNDER = col('#b4b2ab'),
+  FASCIA = col('#d2d0c9'),
+  POST = col('#85878a');
+/* A roof on posts (building=roof): a thin slab, nothing under it but the posts, which are all one can walk into.
+   From afar only its top is drawn. Posts stand where the map data says (q.k, see tools/osm/styles.py). */
+function canopy(q, ox, oz, near, out, solids) {
+  const rings = [q.p, ...(q.o || [])].map((r) => {
+      const a = [];
+      for (let i = 0; i < r.length; i += 2) a.push([ox + r[i] / 10, oz + r[i + 1] / 10]);
+      return a;
+    }),
+    heights = rings[0].map((p) => H(p[0], p[1])),
+    lo = Math.min(...heights),
+    mid = lo + (Math.max(...heights) - lo) * 0.85,
+    top = mid + q.h,
+    under = top - (q.b ? Math.min(0.6, Math.max(0.12, q.h - q.b)) : 0.25),
+    P = rings.flat(),
+    V = rings.map((r) => r.map((p) => new THREE.Vector2(p[0], p[1]))),
+    faces = THREE.ShapeUtils.triangulateShape(V[0], V.slice(1)),
+    lid = (y, up, c, mat) => {
+      const b = out.buf(mat),
+        o = b.k;
+      for (const p of P) out.v(b, p[0], y, p[1], 0, up, 0, p[0] / 4, p[1] / 4, c, mid);
+      for (const [i, j, l] of faces) {
+        const w = (P[j][0] - P[i][0]) * (P[l][1] - P[i][1]) - (P[j][1] - P[i][1]) * (P[l][0] - P[i][0]);
+        w < 0 === up > 0 ? b.i.push(o + i, o + j, o + l) : b.i.push(o + i, o + l, o + j);
+      }
+    };
+  const roofing = q.d ? col(q.d) : SHEET;
+  if (!near) return lid(top, 1, roofing, 'far');
+  lid(top, 1, roofing, 'plain');
+  lid(under, -1, UNDER, 'plain');
+  rings.forEach((r, ri) => {
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i],
+        e = r[(i + 1) % r.length],
+        l = Math.hypot(e[0] - a[0], e[1] - a[1]);
+      if (l < 0.05) continue;
+      const s = ri ? -1 : 1,
+        n = [((e[1] - a[1]) / l) * s, 0, ((a[0] - e[0]) / l) * s];
+      const edge = [
+        [a[0], under, a[1]],
+        [e[0], under, e[1]],
+        [e[0], top, e[1]],
+        [a[0], top, a[1]],
+      ];
+      quad(out, 'plain', edge, n, FASCIA, mid);
+    }
+  });
+  const k = q.k || [],
+    half = 0.08 + Math.min(0.2, q.h * 0.006); // tall canopies stand on thicker posts
+  for (let i = 0; i < k.length; i += 2) {
+    const x = ox + k[i] / 10,
+      z = oz + k[i + 1] / 10,
+      foot = H(x, z) - 0.3;
+    block(out, x, foot, z, half * 2, under - foot, half * 2, POST, mid);
+    if (!solids) continue;
+    const c = [
+      [x - half, z - half],
+      [x + half, z - half],
+      [x + half, z + half],
+      [x - half, z + half],
+    ];
+    // two-sided walls (the last value): a post is too thin to have an inside to be put back out of
+    [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ].forEach(([nx, nz], j) => solids.push([...c[j], ...c[(j + 1) % 4], nx, nz, 1]));
+  }
 }
 
 const FLUSH = new Set([LOGGIA, LATTICE, GLASS]); // recessed: nothing stands out from the wall

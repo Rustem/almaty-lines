@@ -181,8 +181,9 @@ function aryk(q, ox, oz, out, covers, seed) {
     for (const e of [-1, 1]) {
       const inward = [-N[i][0] * e, 0, -N[i][1] * e];
       face(out, 'conc', Q(e * r, -D, e * r, LIP), inward, '#aaa598');
-      face(out, 'conc', Q(e * r, LIP, e * (r + 0.12), LIP), UP, CONC);
-      face(out, 'conc', Q(e * (r + 0.12), LIP, e * (r + 0.12), -0.04), [-inward[0], 0, -inward[2]], CONC);
+      // the rim is wide enough to cover the edge of the hole in the ground, cut 14 cm outside the channel (bake.py)
+      face(out, 'conc', Q(e * r, LIP, e * (r + 0.2), LIP), UP, CONC);
+      face(out, 'conc', Q(e * (r + 0.2), LIP, e * (r + 0.2), -0.04), [-inward[0], 0, -inward[2]], CONC);
     }
     s += l;
   }
@@ -194,7 +195,7 @@ function aryk(q, ox, oz, out, covers, seed) {
     if (q[1] & flag) {
       const u = [P[k][0] - P[i][0], P[k][1] - P[i][1]],
         l = Math.hypot(...u) || 1;
-      slab(out, [], P[i][0], P[i][1], [u[0] / l, u[1] / l], 0.22, r + 0.18, LIP + 0.015);
+      slab(out, [], P[i][0], P[i][1], [u[0] / l, u[1] / l], 0.22, r + 0.25, LIP + 0.015);
       face(
         out,
         'conc',
@@ -212,7 +213,7 @@ function aryk(q, ox, oz, out, covers, seed) {
       const t = next - s;
       if (t < 0.8 || t > l - 0.8) continue;
       const u = [(P[i + 1][0] - P[i][0]) / l, (P[i + 1][1] - P[i][1]) / l];
-      slab(out, covers, P[i][0] + u[0] * t, P[i][1] + u[1] * t, u, 0.6, r + 0.22, 0.09);
+      slab(out, covers, P[i][0] + u[0] * t, P[i][1] + u[1] * t, u, 0.6, r + 0.28, 0.09);
     }
     s += l;
   }

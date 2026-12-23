@@ -40,7 +40,7 @@ for f in (DATA / 'c').glob('*.json'):
     for k in kind:
         a = d['ground'].get(k) or []
         kind[k] += [Polygon(P(a[n:n + 6])) for n in range(0, len(a), 6)]
-    walls += [Polygon(P(b['p'])).buffer(0) for b in d['buildings']]
+    walls += [Polygon(P(b['p'])).buffer(0) for b in d['buildings'] if b['s'] != 15]     # 15: an open canopy
     trees += [Point(i * CH + t[0] / 10, j * CH + t[1] / 10) for t in d['trees']]
 T = {k: STRtree(v) for k, v in kind.items()}; WALL, TREE = STRtree(walls), STRtree(trees)
 near = lambda t, g, r: len(t.query(g, 'dwithin', r)) > 0

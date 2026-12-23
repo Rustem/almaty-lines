@@ -358,7 +358,7 @@ for f in sorted((ROOT / 'public/data/c').glob('*.json')):
     for kind, to in [(k, walks) for k in ('path', 'plaza', 'walk', 'worn')] + [('aryk', blocked), ('water', blocked), ('river', blocked)]:
         q = np.array(c['ground'].get(kind, [])).reshape(-1, 3, 2) / 10 + (ox, oz)
         if len(q): to += list(shapely.polygons(q))
-    blocked += [Polygon((np.array(b['p']).reshape(-1, 2) / 10 + (ox, oz))) for b in c['buildings'] if not b.get('b')]
+    blocked += [Polygon((np.array(b['p']).reshape(-1, 2) / 10 + (ox, oz))) for b in c['buildings'] if not b.get('b') and b['s'] != 15]     # 15: an open canopy
 walks, blocked = STRtree(walks), STRtree(blocked)
 def stroll(e):
     L = LineString(e['p']); n = max(2, min(24, int(L.length / 6))); s = L.length * (np.arange(n) + .5) / n
