@@ -17,6 +17,10 @@ const LINES = {
   bus: { kind: 'Bus', color: '#1d8a35', vmax: 12, acc: 1.15 },
 };
 
+/* Places for a stop's sign, in metres along the kerb. Where the usual spot hits a car park, a side road or an aryk,
+   net.stand says where shelter and sign go instead: tools/osm/shelters.py. */
+const POSTS = [4, 5.4, 6.8, 8.2, 9.6, 11];
+
 /* A closed line from net.json, resampled every metre, with speed limits, stops and signal lines */
 class Path {
   constructor(L) {
@@ -68,8 +72,12 @@ class Path {
     this.up = this.rail[0].map((h, i) => (h + this.rail[1][i]) / 2);
     this.gates = L.gates.map(([s, phase]) => ({ s: Math.round(s * k) % N, ns: phase === 0 }));
     this.stops = L.stops.map(([n, s]) => {
-      const i = Math.round(s * k) % N;
+      const i0 = Math.round(s * k) % N,
+        [ds, out, posts] = net.stand[this.p[i0].map(Math.round).join()] || [0, 0, POSTS],
+        i = (i0 + ds + N) % N; // vehicles halt where the shelter is
       return {
+        out,
+        posts,
         name: n[2] || n[1] || n[0] || 'Stop',
         kk: n[0],
         ru: n[1],
@@ -140,21 +148,166 @@ function buildPaths() {
   for (const p of paths) stops.push(...p.stops);
 }
 
+/* ---------- overhead wires ---------- */
+const WIRE = 5.75, // height above the ground
+  AIRY = [70, 300], // a wire is a hair: it thins out from here and is gone there, metres from the eye
+  SQUARE = 256;
+/* collects pieces of wire by map square; a square out of sight costs nothing (LOD, checked by three.js itself) */
+function overhead(world) {
+  const squares = new Map();
+  return {
+    laid: { tram: new Map(), trolley: new Map() }, // metres that have a contact wire, see contactWire()
+    add(a, b) {
+      const [X, Z] = [0, 2].map((k) => (Math.floor((a[k] + b[k]) / 2 / SQUARE) + 0.5) * SQUARE),
+        k = X + ',' + Z;
+      let s = squares.get(k);
+      if (!s) squares.set(k, (s = { X, Z, Y: H(X, Z), p: [] }));
+      for (const q of [a, b]) s.p.push(q[0] - X, q[1] + H(q[0], q[2]) - s.Y, q[2] - Z);
+    },
+    build() {
+      const m = new THREE.LineBasicMaterial({ color: 0x23282a, transparent: true, depthWrite: false });
+      m.onBeforeCompile = (s) => {
+        s.vertexShader = s.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying float vAway;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvAway=length(mvPosition.xyz);');
+        s.fragmentShader = s.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying float vAway;')
+          .replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>\ndiffuseColor.a*=1.-smoothstep(${AIRY[0].toFixed(1)},${AIRY[1].toFixed(1)},vAway);`,
+          );
+      };
+      m.customProgramCacheKey = () => 'wire';
+      for (const s of squares.values()) {
+        const g = new THREE.BufferGeometry(),
+          l = new THREE.LOD();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3));
+        g.computeBoundingSphere();
+        const o = g.boundingSphere;
+        l.addLevel(new THREE.LineSegments(g, m), 0);
+        l.addLevel(new THREE.Object3D(), AIRY[1] + o.radius + o.center.length());
+        l.position.set(s.X, s.Y, s.Z);
+        l.name = 'wires';
+        world.add(l);
+        l.updateMatrixWorld(true);
+        l.traverse((q) => (q.matrixAutoUpdate = false));
+      }
+    },
+  };
+}
+/* One unbroken contact wire (two for a trolleybus) above the whole of a line. Where another line's wire, or the line's
+   own on its way back, already hangs over the same track nothing is added; where the tracks part the new wire leaves the
+   old one as gently as the rails do. Returns (metre, offset) => the place of the wire there. */
+function contactWire(p, sky) {
+  const N = p.len,
+    SAME = 0.7, // tracks nearer than this share a wire: both stay within reach of the pantograph
+    SLIP = 30, // metres over which a new wire may leave an old one
+    laid = sky.laid[p.line],
+    id = (i) => ((i % N) + N) % N,
+    dir = (i) => Math.atan2(p.p[id(i + 1)][0] - p.p[id(i - 1)][0], p.p[id(i + 1)][1] - p.p[id(i - 1)][1]),
+    // the wire that already runs along this metre: [how far aside, x, z]
+    beside = (i) => {
+      const [x, z] = p.p[i],
+        d = dir(i),
+        sx = Math.cos(d),
+        sz = -Math.sin(d);
+      let best = null;
+      for (let a = -1; a < 2; a++)
+        for (let b = -1; b < 2; b++)
+          for (const q of laid.get(Math.round(x) + a + ',' + (Math.round(z) + b)) || []) {
+            if (Math.abs(Math.cos(q[2] - d)) < 0.9 || (q[3] === p && p.ahead(q[4], i) < 2 * SLIP)) continue;
+            const o = (q[0] - x) * sx + (q[1] - z) * sz,
+              along = Math.hypot(q[0] - x - sx * o, q[1] - z - sz * o);
+            if (along < 0.75 && Math.abs(o) < (best ? Math.abs(best[0]) : SAME)) best = [o, x + sx * o, z + sz * o];
+          }
+      return best;
+    },
+    old = [],
+    own = new Uint8Array(N),
+    take = (i) => {
+      own[i] = 1;
+      const [x, z] = p.p[i],
+        k = Math.round(x) + ',' + Math.round(z);
+      (laid.get(k) || laid.set(k, []).get(k)).push([x, z, dir(i), p, i]);
+    };
+  for (let i = 0; i < N; i++) {
+    old.push(beside(i));
+    if (!old[i]) take(i);
+  }
+  // stretches of one value as [first metre, length], around the closed line
+  const runs = (v) => {
+    const out = [];
+    for (let i = 0; i < N; i++)
+      if (own[i] === v && own[id(i - 1)] !== v) {
+        let n = 1;
+        while (own[id(i + n)] === v) n++;
+        out.push([i, n]);
+      }
+    return out;
+  };
+  // no hopping to another wire and back for a few metres, nor off it
+  for (const [v, short] of [
+    [0, 12],
+    [1, 4],
+  ])
+    for (const [i, n] of runs(v))
+      if (n < short)
+        for (let k = 0; k < n; k++)
+          if (!v) take(id(i + k));
+          else if (old[id(i - 1)]) own[id(i + k)] = 0;
+  const spot = (i, o) => {
+      const [x, z] = own[id(i)] || !old[id(i)] ? p.p[id(i)] : old[id(i)].slice(1),
+        d = dir(i);
+      return [x - Math.cos(d) * o, z + Math.sin(d) * o];
+    },
+    hang = (from, n) => {
+      const at = (k, o) => spot(from + k, o);
+      for (let k = 0; k < n;) {
+        // straight pieces, shorter in curves; none long, as some graphics chips drop a line that begins behind the eye
+        let e = Math.min(n, k + 1);
+        for (let t = e + 1; t <= Math.min(n, k + 5); t++) {
+          const a = at(k, 0),
+            b = at(t, 0),
+            l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          let off = 0;
+          for (let j = k + 1; j < t; j++) {
+            const q = at(j, 0);
+            off = Math.max(off, Math.abs((q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0])) / l);
+          }
+          if (off > 0.012) break;
+          e = t;
+        }
+        for (const o of p.line === 'tram' ? [0] : [-0.3, 0.3]) {
+          const a = at(k, o),
+            b = at(e, o);
+          sky.add([a[0], WIRE, a[1]], [b[0], WIRE, b[1]]);
+        }
+        k = e;
+      }
+    };
+  const mine = runs(1);
+  if (!mine.length && own[0]) hang(0, N);
+  // each end is drawn on beside the old wire until the two meet
+  const ends = mine.map(([i, n]) => {
+    let a = 1,
+      b = 0;
+    while (a < SLIP && old[id(i - a)] && Math.abs(old[id(i - a)][0]) > 0.04) a++;
+    while (b < SLIP && old[id(i + n + b)] && Math.abs(old[id(i + n + b)][0]) > 0.04) b++;
+    return [i - a, n + a + b, a, b];
+  });
+  for (const [i, n, a, b] of ends) {
+    for (let k = 1; k < a; k++) own[id(i + k)] = 1;
+    for (let k = 0; k < b; k++) own[id(i + n - 1 - k)] = 1;
+  }
+  for (const [i, n] of ends) hang(i, n);
+  return spot;
+}
+
 /* rails, overhead wires, poles and shelters */
 function buildLineside(world, M) {
   const B = new Batch(),
-    wires = new Map(), // by map square, so that far ones are not drawn
-    w = (a, b) => {
-      const k = Math.floor(a[0] / 512) + ',' + Math.floor(a[2] / 512);
-      (wires.get(k) || wires.set(k, []).get(k)).push(
-        a[0],
-        a[1] + H(a[0], a[2]),
-        a[2],
-        b[0],
-        b[1] + H(b[0], b[2]),
-        b[2],
-      );
-    },
+    sky = overhead(world),
+    w = sky.add,
     wired = new Set(), // lines that share a street share its wires and poles
     fresh = (q, r) => {
       const k = Math.round(q[0] / r) + ',' + Math.round(q[1] / r);
@@ -210,14 +363,7 @@ function buildLineside(world, M) {
           }
       }
     if (tram) for (const q of p.p) track.set(Math.round(q[0]) + ',' + Math.round(q[1]), q);
-    for (let i = 0; i < N; i += 5) {
-      if (!fresh(side(i, 0), 4)) continue;
-      for (const o of tram ? [0] : [-0.3, 0.3]) {
-        const a = side(i, o),
-          b = side(Math.min(N, i + 5), o);
-        w([a[0], 5.75, a[1]], [b[0], 5.75, b[1]]);
-      }
-    }
+    const above = contactWire(p, sky);
     // poles stand at the real kerb, beyond car parks and side roads: found by tools/osm/verge.py
     for (let k = 0; k < p.poles.length; k += 2) {
       const i = p.poles[k],
@@ -226,8 +372,8 @@ function buildLineside(world, M) {
       const a = side(i, p.poles[k + 1] / 10);
       if (!fresh(a, 16)) continue;
       B.cyl('plain', a[0], 0, a[1], 0.12, 7, '#6f7b78', 7, 0.08);
-      const e = side(i, tram ? 0 : -0.4);
-      w([a[0], 6.7, a[1]], [e[0], 5.78, e[1]]);
+      const e = above(i, tram ? 0 : -0.3);
+      w([a[0], 6.7, a[1]], [e[0], WIRE + 0.03, e[1]]);
     }
   }
   zhetysuPlatform(B);
@@ -238,7 +384,7 @@ function buildLineside(world, M) {
       rz = Math.sin(d),
       fx = Math.sin(d),
       fz = Math.cos(d),
-      hw = s.path.kerb(s.s),
+      hw = s.path.kerb(s.s) + s.out, // from the line to the edge of the place to wait
       o = hw + 2.6;
     s.sx = s.x + rx * (hw + 0.9);
     s.sz = s.z + rz * (hw + 0.9);
@@ -248,7 +394,12 @@ function buildLineside(world, M) {
     const cx = s.x + rx * o,
       cz = s.z + rz * o,
       c = s.path.S.color;
-    s.quiet = !fresh([cx, cz], 26); // another line already put a shelter here
+    // another line already put a shelter here, on this side of the street
+    s.quiet = stops.some(
+      (q) => q.quiet === false && Math.cos(q.yaw - d) > 0.5 && Math.hypot(q.cx - cx, q.cz - cz) < 20,
+    );
+    s.cx = cx;
+    s.cz = cz;
     const bx = (f, y, r, sf, sy, sr, col, m = 'plain') => B.box(m, -r, y, f, sr, sy, sf, col);
     if (!s.quiet) {
       B.at(cx, cz, d);
@@ -269,7 +420,7 @@ function buildLineside(world, M) {
       }
     }
     let px, pz;
-    for (let f = 4; f < 12; f += 1.4) {
+    for (const f of s.posts) {
       px = s.x + rx * (hw + 0.6) + fx * f;
       pz = s.z + rz * (hw + 0.6) + fz * f;
       if (!poles.some((q) => Math.hypot(q[0] - px, q[1] - pz) < 1.2)) break; // signs of other lines
@@ -318,12 +469,7 @@ function buildLineside(world, M) {
     }
   }
   B.build(M, world);
-  const wm = new THREE.LineBasicMaterial({ color: 0x23282a });
-  for (const a of wires.values()) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
-    world.add(new THREE.LineSegments(g, wm));
-  }
+  sky.build();
 }
 /* Zhetysu terminus: a low platform of cracked slabs beside the loop, as in the photo of 2008-09. Which side it stood on
    and its length are estimated. */

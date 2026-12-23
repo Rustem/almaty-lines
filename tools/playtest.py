@@ -627,7 +627,31 @@ def sound(page):
     check(r['built'] >= 1 and r['ran'] > 5 and r['shot'] > 5, 'other systems can add their own sounds', r)
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'sound': sound}
+def lineside(page):
+    """Every metre of tram and trolleybus line has a wire above it; shelters and signs stand off asphalt and aryks. Every year."""
+    import json, numpy as np, shapely
+    root = harness.ROOT / 'public/data'; size = json.loads((root / 'city.json').read_text())['chunk']; tri = []
+    for f in (root / 'c').glob('*.json'):
+        g = json.loads(f.read_text())['ground']; o = np.array(f.stem.split('_'), int) * size
+        tri += [np.array(g.get(n, [])).reshape(-1, 3, 2) / 10 + o for n in ('road', 'service', 'water', 'aryk')]
+    wet = shapely.STRtree(shapely.polygons(np.concatenate(tri)))
+    for year in (2026, 2000, 1992):
+        page.goto(page.url.split('?')[0] + f'?test&year={year}'); page.wait_for_function('window.G && G.ready', timeout=180000)
+        r = page.evaluate("""() => { const w = []; stops[0].sign.parent.traverse(m => { if (!m.isLineSegments || m.parent.name != 'wires') return;
+            const a = m.geometry.attributes.position, o = m.matrixWorld.elements; for (let i = 0; i < a.count; i++) { const x = a.getX(i) + o[12], z = a.getZ(i) + o[14]; w.push([x, a.getY(i) + o[13] - H(x, z), z]); } });
+          return {w, lines: paths.filter(p => p.line != 'bus').map(p => [p.name, p.p]), stops: stops.map(s => [s.path.name + ' ' + s.name, s.x, s.z, s.rx, s.rz, s.hw, s.quiet, s.signX, s.signZ])}; }""")
+        w = np.array(r['w']).reshape(-1, 2, 3); w = w[np.all(abs(w[:, :, 1] - 5.75) < .02, axis=1)][:, :, [0, 2]]; tree = shapely.STRtree(shapely.linestrings(w))
+        bare = {n: len(p) - len(set(tree.query(shapely.points(p), predicate='dwithin', distance=.8)[0])) for n, p in r['lines']}
+        check(len(w) > 1000 and max(bare.values()) < 5, f'{year}: a wire hangs above every metre of track', bare)
+        shape, name = [], []
+        for n, x, z, rx, rz, hw, quiet, sx, sz in r['stops']:
+            shape.append(shapely.Point(sx, sz)); name.append(n + ' sign')
+            if not quiet: shape.append(shapely.Polygon([(x + rx * (hw + u) + rz * v, z + rz * (hw + u) - rx * v) for u, v in ((1.95, -2.3), (1.95, 2.3), (3.55, 2.3), (3.55, -2.3))])); name.append(n + ' shelter')
+        bad = sorted({name[i] for i in wet.query(shape, predicate='intersects')[0]})
+        check(not bad, f'{year}: shelters and stop signs stand on pavement', '; '.join(bad) or f'{len(shape)} looked at')
+
+
+SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'sound': sound}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     from concurrent.futures import ThreadPoolExecutor

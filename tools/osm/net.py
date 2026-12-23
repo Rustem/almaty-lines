@@ -22,7 +22,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 from geo import RAW, ROOT, xz
 from names import english
-import clear, verge
+import clear, shelters, verge
 
 city = json.loads((ROOT / 'public/data/city.json').read_text())
 CH = city['chunk']
@@ -385,6 +385,7 @@ net = dict(nodes=nodes, junctions=[[*dm([j[:2]]), round(j[2], 1), int(j[3])] for
            edges=[dict(a=nid[e['n'][0]], b=nid[e['n'][-1]], p=dm(LineString(e['p']).simplify(.1).coords), w=round(e['w'], 1), k=RANK.index(e['k'].replace('_link', '')), one=int(e['one']), f=stroll(e), s=e['s'], l=e['l'], g=[phase(e, 1), phase(e, 0)], **({'h': e['h']} if e.get('h') else {})) for e in edges],
            lines=lines, metro=metro, gondola=gondola)
 verge.place(net)               # wire poles and lamps stand off the asphalt
+shelters.place(net)             # so do shelters and stop signs
 s = json.dumps(net, separators=(',', ':'), ensure_ascii=False)
 (ROOT / 'public/data/net.json').write_text(s); print(f'net.json {len(s) / 1e6:.2f} MB; metro {len(metro["tracks"])} tracks, {len(metro["stations"])} stations, {len(metro["entrances"])} entrances')
 
