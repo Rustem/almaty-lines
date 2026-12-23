@@ -405,14 +405,14 @@ function paintFace(g) {
     DARK = '10,8,7';
   // calm and evenly dark: soft shade under the brow, beside the nose, under the lip; hardly any light and no hard lines
   blot(0, -0.86, 0.36, 0.2, LIGHT + ',.22');
-  blot(0, 0.1, 0.14, 0.3, LIGHT + ',.2');
+  blot(0, 0.1, 0.16, 0.34, LIGHT + ',.4');
   for (const s of [-1, 1]) {
     blot(s * 0.5, -0.14, 0.26, 0.18, LIGHT + ',.2');
-    blot(s * 0.36, 0.16, 0.3, 0.17, DARK + ',.62');
-    blot(s * 0.17, -0.02, 0.09, 0.24, DARK + ',.3');
+    blot(s * 0.38, 0.14, 0.2, 0.12, DARK + ',.3');
+    blot(s * 0.17, -0.06, 0.07, 0.18, DARK + ',.2');
     // lids half shut over a dark slit
     line('rgba(84,74,66,.45)', 0.07, [s * 0.24, 0.1], [s * 0.36, 0.115], [s * 0.48, 0.09]);
-    line('rgba(10,8,7,.75)', 0.045, [s * 0.22, 0.045], [s * 0.36, 0.05], [s * 0.5, 0.03]);
+    line('rgba(10,8,7,.5)', 0.035, [s * 0.22, 0.045], [s * 0.36, 0.05], [s * 0.5, 0.03]);
   }
   blot(0, -0.235, 0.2, 0.05, DARK + ',.5');
   line('rgba(10,8,7,.7)', 0.045, [-0.19, -0.585], [0, -0.54], [0.19, -0.585]);
@@ -1248,8 +1248,8 @@ function skull(ears) {
   // shallow sockets under the brow, the closed curve of the lids in them
   both(
     [
-      [0.22, 0.13, 0.93, 0.11],
-      [0.46, 0.11, 0.81, 0.11],
+      [0.24, 0.12, 0.98, 0.1],
+      [0.46, 0.1, 0.86, 0.1],
     ],
     { cut: true, k: 0.14 },
   );
@@ -1913,10 +1913,10 @@ function feat(B) {
   sculpt(B, 'leader');
   band(B, [
     [0.24, -0.1, 0.3],
-    [0.245, 0.05, 0.8],
-    [0.27, 0.07, 1.15],
-    [0.44, 0.07, 1.1],
-    [0.47, 0.04, 0.7],
+    [0.245, 0.02, 0.6],
+    [0.28, 0.045, 0.8],
+    [0.43, 0.045, 0.8],
+    [0.47, 0.01, 0.6],
     [0.48, -0.1, 0.35],
   ]);
   for (const [x, y, z, s, yaw, pitch, roll, hat] of CROWD) {
