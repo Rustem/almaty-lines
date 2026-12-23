@@ -142,7 +142,20 @@ def eras(page):
     with p.expect_navigation(timeout=90000): p.evaluate("""() => document.querySelector('#when [data-year="1992"]').click()""")
     check('year=1992' in p.url, 'the title screen offers the same choice')
     p.wait_for_function('window.G && G.ready && location.search.includes("1992")', timeout=60000)
+    size, top = p.viewport_size, {}
+    for w, h in [(640, 360), (667, 375), (740, 360), (844, 390), (390, 844)]:
+        p.set_viewport_size({'width': w, 'height': h})
+        top[f'{w}x{h}'] = p.evaluate("Math.round(document.querySelector('h1').getBoundingClientRect().top)")
+    check(min(top.values()) >= 0, 'the whole title fits on phones, upright and sideways', top)
     p.evaluate(HELPERS + "G.start(); document.getElementById('title').hidden = true; adv(4)")
+    p.set_viewport_size({'width': 667, 'height': 375})
+    p.evaluate("document.getElementById('toast').classList.add('on')"); p.wait_for_timeout(700)
+    r = p.evaluate('''() => { const t = document.getElementById('toast').getBoundingClientRect();
+      return ['plate', 'tod', 'snow', 'snd', 'era', 'mini'].filter(i => { const b = document.getElementById(i).getBoundingClientRect(); return b.left < t.right && b.right > t.left && b.top < t.bottom && b.bottom > t.top; }); }''')
+    check(not r, 'on a phone held sideways a message covers neither the street sign nor the buttons', r)
+    p.evaluate("tap('era')"); p.wait_for_timeout(700)
+    check(p.evaluate("getComputedStyle(document.getElementById('toast')).opacity") == '0', 'messages stay away while the period is being chosen')
+    p.evaluate("tap('era')"); p.set_viewport_size(size)
     check('mosque' not in z['places'] and not p.evaluate(hit, mosque), '1990-95: the mosque of 1999 does not stand yet')
     r = p.evaluate("""async () => { const q = [...kiosks()].sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]))[0]; G.go({sx: q[0] + Math.sin(q[2]) * 4, sz: q[1] + Math.cos(q[2]) * 4, yaw: q[2] + Math.PI}); await G.settle();
       key('KeyW', 1); adv(60, .05); key('KeyW', 0); return Math.hypot(G.p.x - q[0], G.p.z - q[1]); }""")

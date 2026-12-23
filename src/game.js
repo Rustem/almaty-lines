@@ -2779,6 +2779,7 @@ const LANDMARKS = placesThen(PLACES);
   $('era').onclick = () => {
     $('eras').hidden = !$('eras').hidden;
     $('era').setAttribute('aria-expanded', !$('eras').hidden);
+    $('hud').classList.toggle('choosing', !$('eras').hidden);
   };
   $('keys').hidden = touch;
   $('touchhelp').hidden = !touch;
