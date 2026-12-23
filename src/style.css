@@ -338,6 +338,12 @@ h1 {
   font-size: 17px;
   padding: 12px 20px;
 }
+#a0 small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+}
 #a0.dim {
   opacity: 0.6;
 }
@@ -365,62 +371,76 @@ h1 {
   color: #fff6e4;
   border-radius: 14px;
   padding: 11px 14px 10px;
-  width: min(250px, calc(100vw - 178px));
+  width: min(270px, calc(100vw - 164px));
   border-bottom: 4px solid var(--sun);
-}
-#tth {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  margin-bottom: 7px;
-}
-#ttn {
-  flex: none;
-  min-width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-  font:
-    800 18px/1 Unbounded,
-    Arial,
-    sans-serif;
 }
 #tts {
   font-weight: 700;
   font-size: 15px;
   line-height: 1.2;
 }
-#ttd,
-#tte {
-  font-size: 13px;
-  line-height: 1.25;
-  color: #d5cfc0;
-}
 #tt p {
   display: flex;
-  justify-content: space-between;
-  margin: 0;
-  padding: 3px 0;
-  font-size: 15px;
+  gap: 9px;
+  align-items: center;
+  margin: 7px 0 0;
+}
+#tt p b {
+  flex: none;
+  min-width: 34px;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font:
+    800 16px/1 Unbounded,
+    Arial,
+    sans-serif;
+}
+#tt .to {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.2;
+}
+#tt small {
+  display: block;
+  font-size: 13px;
   color: #d5cfc0;
 }
 #tt strong {
+  flex: none;
+  font-size: 17px;
   color: #ffc34a;
   font-variant-numeric: tabular-nums;
 }
-#tt #tr0 {
-  font-size: 18px;
+/* what is coming, and where the open doors are */
+#tip {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  max-width: min(300px, calc(100vw - 28px));
+  padding: 8px 14px 9px;
+  border-radius: 12px;
+  background: #1d262bf0;
   color: #fff6e4;
+  line-height: 1.25;
 }
-#tte {
-  margin-top: 5px;
+#tip b,
+#tip span {
+  display: block;
+  font-size: 15px;
 }
-@media (max-height: 560px) {
-  #tt #tr2,
-  #tte {
-    display: none;
-  }
+#tip span {
+  font-size: 14px;
+  color: #ffd98a;
+}
+#tipi {
+  flex: none;
+  width: 24px;
+  height: 26px;
+  background: var(--sun);
+  clip-path: polygon(50% 0, 100% 48%, 66% 48%, 66% 100%, 34% 100%, 34% 48%, 0 48%);
 }
 #cab {
   display: grid;

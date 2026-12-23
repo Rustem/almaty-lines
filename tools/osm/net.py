@@ -11,7 +11,8 @@ edges      street pieces between junctions: a, b (nodes), p (points, a to b, dm)
            lamps {number: [along m, outward dm] or 0} for street lamps the usual rule would put on asphalt (verge.py)
 junctions  [x, z, radius m, signalled]
 lines      closed loops on the right side of the road: mode, no, status, p (dm), stops [name id or text, s metres], gates [s, phase],
-           poles [s metres, off dm] for the wires (verge.py), and if given since / until (game years), ends (destination names), look (livery)
+           poles [s metres, off dm] for the wires (verge.py), and if given since / until (game years), ends (destination names), look (livery),
+           heads [name in English, s metres where a vehicle bound for it turns back], headway_min (from a source)
 metro      tracks, stations, entrances;  gondola: its line
 Data (c) OpenStreetMap contributors, ODbL 1.0.
 """
@@ -348,7 +349,7 @@ for L in json.loads((ROOT / 'data/facts/lines.json').read_text())['lines']:
     print(f"{L['mode']:8} {L['no']:3} {N / 1000:5.1f} km, {len(keep):3} stops ({sum(1 for s, n in keep if n[0]):3} named), {len(gates):3} signals, {off:5.0f} m off its streets, tightest radius {8 / max(turn.max(), .01):4.1f} m")
     for q in clear.tight(P, L['mode'], BLOCKS): print('TOO TIGHT', q); bad += 1
     simple = LineString(np.vstack([P, P[:1]])).simplify(.12).coords
-    lines.append(dict(mode=L['mode'], no=L['no'], status=L['status'], p=dm(simple[:-1]), len=N, stops=[[in_english(n), s] for s, n in keep], gates=gates, **{k: L[k] for k in ('since', 'until', 'ends', 'look') if k in L}))
+    lines.append(dict(mode=L['mode'], no=L['no'], status=L['status'], p=dm(simple[:-1]), len=N, stops=[[in_english(n), s] for s, n in keep], gates=gates, heads=[[n, int(np.hypot(*(P - p).T).argmin())] for n, p in L['heads']], **{k: L[k] for k in ('since', 'until', 'ends', 'look', 'headway_min') if k in L}))
 
 # ---------------------------------------------------------------- metro and gondola
 T = load('transit')

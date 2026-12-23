@@ -122,7 +122,11 @@ is right without knowing about years.
 - **Bicycles:** station, rack and cycle path positions are OpenStreetMap's. Estimated: scooter bays and their paint, how
   full anything is, all sizes, the scooter's colour, and that the stations of 2016 still work (sources say they stopped
   in 2023).
-- Lines are edited in `data/facts/lines.json`; run `tools/osm/net.py`, then `tools/calibrate.py`.
+- Lines are edited in `data/facts/lines.json`; run `tools/osm/net.py`, then `tools/calibrate.py`. `heads` names the two
+  ends of a line: that is the direction on cards, boards and buttons. The names are today's, in every year.
+- **How often vehicles come is ESTIMATED**: one per 1,050 m of line, about every two and a half minutes, for the sake of
+  play. A line with `headway_min` in `lines.json` (bus 12: two sources say 16 to 17 minutes) gets half as many. The
+  sources for the other lines contradict each other or are from other years (`data/facts/tram-history.json`, `trolleybus-bus.json`).
 
 ## Ordinary buildings
 
@@ -198,7 +202,15 @@ is right without knowing about years.
   are one closed `loft`; the city bicycle's rear panel is an outline measured from the 2019 station photo.
 - **`arrivals()`**: predicts seconds to each stop from distance, stops and junctions on the way.
   The three constants per line were fitted by `tools/calibrate.py` against the simulation. Refit
-  them whenever routes, speeds or signals change.
+  them whenever routes, speeds or signals change. `comingIn(v, s, time)` is the closer look at the last 260 m, with the real
+  signal times. **`departures(x, z)`** gives the stop near a place, or null: `{ name, x, z, yaw, stops, lines: [{ mode, no, name, color, to, waits, stop }] }`, waits in
+  seconds, 0 for open doors. Two signs at one shelter are one stop (`stop.group`).
+- **Waving** (`nextBy`, `G.wave` in `game.js`, `Vehicle.wave` in `transport.js`): what comes within 15 s is offered and stays
+  offered until it has gone by. A wave is a place on the line, not a moment: the vehicle brakes for that metre, or opens
+  its doors where it stands when something, often the player, holds it up closer than that. Within 16 m of a sign it
+  halts at the sign. `v.waved` makes the driver wait longer, and people at stops ignore such a halt (`v.extra`).
+- **Nobody blocks the road for ever:** a vehicle or car that stands 12 s behind the player calls `G.aside`, which walks
+  them to the side. After 4 s the card asks them to step off.
 - **Time of day and snow** are a small table of light settings that every material follows.
 - **People** (`src/people/`): about 90 walkers (62 on phones) plus people at stops, on benches and on board, each a
   unique figure, all in one mesh: one draw call, one for shadows, one for the soft spots underfoot. The CPU writes 8
@@ -302,5 +314,5 @@ the game deterministically:
 `stops`, `paths`, `cabins`, `LANDMARKS`, `KT` and a few more on `window` (see the end of `src/game.js`). Keep an equivalent of
 these hooks through any restructuring; the tests and the promo-video tool depend on them.
 
-Saved progress lives in `localStorage` under `almaty-lines-v1`. The `window.claude?.hot` lines in
+Saved progress lives in `localStorage` under `almaty-lines-v2` (`taught.wave`: the lesson of the first minute was given). The `window.claude?.hot` lines in
 `game.js` are a leftover from where the prototype was hosted and can go.

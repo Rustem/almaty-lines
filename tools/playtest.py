@@ -63,6 +63,113 @@ def rides(page):
     check(r == [True, False], 'take the cab, then hand it back', r)
 
 
+WAVES = """
+document.getElementById('mini').width = 4;     // drawing the small map is most of the work here
+document.getElementById('c').style.display = 'none';
+G.sound = () => {};
+/* only what moves on the road and the buttons: enough to wave, and twenty times faster than the whole game */
+window.roll = (n = 1) => { for (let i = 0; i < n; i++) { G.time += .05; for (const v of fleet) v.update(.05, G); updateCars(.05, G); if (Math.round(G.time * 20) % 4 == 0) G.hud(); } };
+window.a0 = () => { const b = document.getElementById('a0'); return b.hidden ? '' : b.textContent; };
+window.standAt = (L, s, side) => { const a = L.at(s), d = L.dir(s); Object.assign(G.p, {x: a.x - Math.cos(d) * side, z: a.z + Math.sin(d) * side, y: .14, vy: 0, mx: 0, mz: 0, top: false, yaw: d + Math.PI}); };
+/* a place on an open stretch about 230 m in front of a vehicle */
+window.ahead = (kind, seed) => { const all = fleet.filter(v => v.kind == kind && !v.free);
+  for (let i = 0; i < 400; i++) { const v = all[(seed * 7 + i) % all.length], L = v.path, s = Math.floor(v.s + 225 + (seed * 53 + i * 31) % 90) % L.len;
+    if (L.stops.some(q => Math.min(L.ahead(q.s, s), L.ahead(s, q.s)) < 45) || Math.abs(Math.sin(L.dir(s + 12) - L.dir(s - 12))) > .1) continue;
+    return [v, L, s]; } };
+/* walk to the nearest door: metres to go, or 999 if the doors shut before one is there */
+window.toDoor = v => { const at = () => v.g.userData.doorZ.map(z => v.local(-v.S.hw - .6, z)).map(q => [Math.hypot(q.x - G.p.x, q.z - G.p.z), q]).sort((a, b) => a[0] - b[0])[0], far = at()[0];
+  for (let i = 0; i < 400; i++) { const [d, q] = at(); if (d < .4) return v.door > .6 ? far : 999; const k = Math.min(1, 3.6 * .05 / d); G.p.x += (q.x - G.p.x) * k; G.p.z += (q.z - G.p.z) * k; roll(); } return 999; };
+/* stand there, tap `delay` seconds after the button comes up (-1: at the last moment), wait for open doors */
+window.wave = (kind, delay, where, seed) => { const [v0, L, s] = ahead(kind, seed), o = {kind, delay, where, line: L.name, s}; for (const v of fleet) if (v.req === 'wave') v.req = null;
+  standAt(L, s, where == 'pavement' ? L.kerb(s) + 1 : seed % 2 ? 0 : Math.max(.5, L.kerb(s) - 1.2));
+  let on = null, v = null; G.hud();
+  for (let i = 0; i < 9000 && !v; i++) { roll(); if (!a0().startsWith('Wave')) { if (on !== null && !fleet.some(f => { const [a, b] = f.toLocal(G.p.x, G.p.z); return !(f.dwell > 0) && Math.abs(a) < 16 && b < 2 && b > -30; })) return {...o, out: 'the button went away'}; on = null; continue; } // or it has gone by: wait for the next
+    on ??= G.time; const near = Math.min(...fleet.map(f => { const [a, b] = f.toLocal(G.p.x, G.p.z); return !(f.dwell > 0) && Math.abs(a) < 16 && b > 0 ? b : 99; }));
+    if (delay < 0 ? near > 13 : G.time - on < delay) continue; tap('a0'); v = fleet.find(v => v.req === 'wave'); if (!v) return {...o, out: 'the tap did nothing'}; }
+  if (!v) return {...o, out: 'no button'};
+  const t = G.time; while (G.time - t < 60) { roll(); if (v.door > .9 && !v.req) return {...o, out: 'open', kind: v.kind, wait: G.time - t, door: toDoor(v)}; if (!v.req && !v.extra && !(v.dwell > 0) && v.toLocal(G.p.x, G.p.z)[1] < -25) return {...o, out: 'drove past'}; }
+  return {...o, out: 'doors shut'}; };
+window.tip = () => document.getElementById('tip')?.hidden === false ? document.getElementById('tipa').textContent + ' / ' + document.getElementById('tipb').textContent : ''; 0
+"""
+
+
+def waving(page, kinds=('tram', 'trolley', 'bus')):
+    """A wave is never lost: whenever the player taps, from the pavement or from the lane, doors open within reach."""
+    page.evaluate(WAVES)
+    for kind in kinds:
+        for where in ('pavement', 'lane'):
+            r = [x for d in (.5, 2, 3, 5, -1) for x in page.evaluate("([k, w, d]) => [1, 2, 3].map(i => wave(k, d, w, i + d * 2 + 40))", [kind, where, d])]
+            bad = [f"{x['line']} after {x['delay']} s: {x['out']}" for x in r if x['out'] != 'open']
+            far = [round(x['door'], 1) for x in r if x['out'] == 'open' and x['door'] > (30 if where == 'lane' or x['delay'] < 0 else 16)]
+            check(not bad and not far, f'{kind}: a wave from the {where} opens doors nearby, tapped after 0.5, 2, 3, 5 s or at the last moment', '; '.join(bad + [f'door {d} m away' for d in far]) or f"{len(r)} waves, doors open after {max(x['wait'] for x in r):.0f} s at most")
+
+
+def prompts(page):
+    """What the player is told: a vehicle is coming, it stops anyway, it runs across the street, its doors are open, step aside."""
+    page.evaluate(WAVES)
+    r = page.evaluate("""() => { const out = []; for (const [kind, seed] of [['tram', 3], ['tram', 8], ['trolley', 4], ['trolley', 9], ['bus', 5], ['bus', 10]]) { const [, L, s] = ahead(kind, seed); standAt(L, s, L.kerb(s) + 1); G.hud();
+        let on = null, gap = 0, v = null, label = ''; for (let i = 0; i < 6000; i++) { roll(); const a = a0().startsWith('Wave');
+          if (a && on === null) { on = G.time; label = a0(); const no = label.match(/ (\\d+) ·/)?.[1]; v = fleet.filter(v => v.S.no == no).map(v => [v, ...L.passes ? [Math.min(...v.path.passes(G.p.x, G.p.z, 14).map(q => v.path.ahead(v.s, q)))] : [0]]).sort((a, b) => a[1] - b[1])[0]?.[0]; }
+          if (on !== null && v && L.passes) { const near = Math.min(...v.path.passes(G.p.x, G.p.z, 14).map(q => v.path.ahead(v.s, q))); if (near < 4 || near > v.path.len - 9) break; if (!a) gap++; } }
+        out.push([label, Math.round(G.time - on), gap]); } return out; }""")
+    check(all('·' in x[0] and 'it stops anywhere' in x[0] and 6 <= x[1] <= 40 for x in r) and sorted(x[1] for x in r)[3] <= 22, 'the wave button comes up about 15 s ahead and counts down', r)
+    check(all(x[2] == 0 for x in r), 'and stays until the vehicle is there')
+    r = page.evaluate("""() => { let seen = '', tried = 0; for (const L of paths) for (let s = 40; s < L.len && !seen && tried < 8; s += 170) { const q = nearestRoad(...L.p[s], 16), side = L.kerb(s) - (q ? q.road.w : 0) - 1.5; if (!q || side > -14.5 || side < -26) continue; tried++;
+          standAt(L, s, side); for (let i = 0; i < 2400 && !seen; i++) { roll(); if (tip().includes('other side of the street')) seen = tip(); } } return seen; }""")
+    check('·' in r, 'from the far side of a wide street the player is told that it runs on the other side', r)
+    r = page.evaluate("""() => { const s = stops.filter(s => s.path.line == 'trolley' && !(s.group?.length > 1))[4]; Object.assign(G.p, {x: s.sx, z: s.sz, mx: 0, mz: 0}); G.hud(); let said = '', wave = '', v; const no = 'trolleybus ' + s.path.S.no + ' ';
+        for (let i = 0; i < 9000 && !(v && v.door > .9); i++) { roll(); if (tip().includes('no need to wave')) said = tip(); if (a0().startsWith('Wave') && a0().includes(no) && a0().includes(s.to)) wave = a0(); v = fleet.find(v => v.next === s && v.dwell > 2); }
+        const card = document.getElementById('tt').textContent, near = window.departures?.(s.sx, s.sz).lines[0].waits[0]; G.hud();
+        const now = document.getElementById('tt').textContent; const p = G.p, seen = []; for (const d of [6, 10, 18]) { v.dwell = 9; const q = v.local(-v.S.hw - d, v.g.userData.doorZ[0]); Object.assign(p, {x: q.x, z: q.z, yaw: v.yaw + Math.PI / 2}); roll(4); seen.push(tip()); }
+        let m; s.sign?.parent.traverse(o => { if (o.name == 'mats') m = o; }); return {said, wave, near, now, seen, mats: m && m.visible && m.count}; }""")
+    check(r['said'] and not r['wave'], 'at a stop the player is told that it stops there anyway', r['said'] or r['wave'])
+    check(r['near'] == 0 and 'here now' in r['now'], 'the card says "here now" for a vehicle with open doors', r['now'])
+    check(all('Doors open' in t and ' m ' in t and 'ahead' in t for t in r['seen']) and r['mats'] >= 3, 'from a few metres away the player learns that the doors are open and where to step', r['seen'])
+    r = page.evaluate("""() => { const s = stops.find(s => s.path.line == 'bus' && !(s.group?.length > 1)), L = s.path, at = (s.s - 17 + L.len) % L.len, v = fleet.filter(v => v.path === L).sort((a, b) => L.ahead(a.s, at) - L.ahead(b.s, at))[0]; standAt(L, at, L.kerb(at) + 1);
+        for (let i = 0; i < 9000 && L.ahead(v.s, at) > 60; i++) roll(); v.wave(at); for (let i = 0; i < 900 && !v.extra; i++) roll(); roll(30); return [v.extra, arrivals(s)[0]]; }""")
+    check(r == [True, 0], 'also when it was waved down a few steps before the stop', r)
+    r = page.evaluate("""() => { const out = []; for (const [kind, seed] of [['tram', 2], ['trolley', 5], ['bus', 7]]) { const [v, L, s] = ahead(kind, seed); standAt(L, s, 0); let from = 0, told = '', i = 0;
+        for (; i < 6000; i++) { roll(); if (tip().includes('in the way')) told = tip(); const d = L.ahead(v.s, s); if (!from && d < 60) from = G.time; if (d > 1000) break; } out.push([v.path.name, Math.round(G.time - from), told, i < 6000]); } return out; }""")
+    check(all(x[1] < 110 and x[2] and x[3] for x in r), 'whoever stands in the lane is asked to step aside, and nothing waits for ever: not the vehicle, not the cars before it', r)
+    r = page.evaluate("""() => { const o = [...standing.values()].flat().filter(o => o.ride && paths.some(L => (L.passes ? L.passes(o.x, o.z, 11) : [L.nearest(o.x, o.z)].filter(q => Math.hypot(L.p[q | 0][0] - o.x, L.p[q | 0][1] - o.z) < 11)).some(s => !L.stops.some(q => Math.min(L.ahead(q.s, s), L.ahead(s, q.s)) < 30))))[0]; if (!o) return null;
+        Object.assign(G.p, {x: o.x - Math.sin(o.yaw), z: o.z - Math.cos(o.yaw), yaw: o.yaw}); G.hud(); for (let i = 0; i < 9000 && !a0().startsWith('Wave'); i++) roll(); const b = document.getElementById('a1'); return [a0(), b.hidden ? '' : b.textContent]; }""")
+    check(r and r[0].startswith('Wave') and r[1].split()[0] in ('Take', 'Borrow'), 'a bicycle within reach does not hide the wave button', r)
+
+
+def stop_card(page):
+    """Every line at a stop on the card and the board; how often vehicles come and whether they bunch; every year."""
+    for year in (2026, 2000, 1992):
+        if year != 2026: page.goto(page.url.split('?')[0] + f'?test&year={year}'); page.wait_for_function('window.G && G.ready', timeout=180000); page.evaluate(HELPERS + ";G.start(); document.getElementById('title').hidden = true; adv(4)")
+        page.evaluate(WAVES)
+        r = page.evaluate("""() => { let bad = [], two = 0, ends = new Set(); for (const s of stops) { Object.assign(G.p, {x: s.sx, z: s.sz}); G.hud(); const want = stops.filter(q => Math.cos(q.yaw - s.yaw) > .5 && Math.hypot(q.sx - s.sx, q.sz - s.sz) < 18).map(q => q.path.S.no).sort().join(),
+              rows = [...document.querySelectorAll('#ttl p')].filter(p => !p.hidden), got = rows.map(p => p.querySelector('b').textContent).sort().join(); if (got !== want || rows.some(p => !/^to [A-Z]/.test(p.querySelector('.to').textContent))) bad.push(s.path.name + ' ' + s.name + ': ' + got + ' not ' + want); two += rows.length > 1; s.group?.forEach(q => ends.add(q.path.S.no + ' ' + q.to)); }
+            return {bad, two, ends: ends.size, lines: paths.length}; }""")
+        check(not r['bad'] and r['two'] > 40 and r['ends'] == 2 * r['lines'], f'{year}: the card lists every line that calls at a stop, and where it goes', r['bad'][:4] or f"{r['two']} stops with two lines")
+        r = page.evaluate("""() => { Object.assign(G.p, {x: 2646, z: 2440, top: true}); const at = new Map(stops.map(s => [s, []])), was = fleet.map(v => 0); let still = fleet.map(() => 0), worst = 0;
+            for (let i = 0; i < 24000; i++) { G.time += .05; fleet.forEach((v, j) => { const a = v.s; v.update(.05, G); still[j] = v.s === a ? still[j] + .05 : 0; worst = Math.max(worst, still[j]); if (v.dwell > 9 && was[j] <= 0) at.get(v.next).push(G.time); was[j] = v.dwell; }); if (i % 4 == 0) updateCars(.2, G); }
+            const o = {}; for (const L of paths) { const g = L.stops.flatMap(s => at.get(s).slice(1).map((t, i) => t - at.get(s)[i])).sort((a, b) => a - b); o[L.name] = [L.S.n, Math.round(g.reduce((a, b) => a + b, 0) / g.length), Math.round(g[g.length * .95 | 0]), Math.round(100 * g.filter(t => t < 45).length / g.length)]; } return [o, worst]; }""")
+        slow = {k: v for k, v in r[0].items() if v[1] > (400 if k == 'Bus 12' else 185) or v[3] > 6}
+        check(not slow, f'{year}: vehicles come about every two and a half minutes and seldom right behind one another', {k: f'{v[0]} vehicles, every {v[1]} s, 95% under {v[2]} s, {v[3]}% bunched' for k, v in (slow or r[0]).items()})
+        check(r[1] < 40, f'{year}: none stands still for long', f'{r[1]:.0f} s')
+
+
+def first_minute(page):
+    """The first message sends the player to the stop and names its lines; waving is taught once and remembered."""
+    see = """n => { const o = []; let was = ''; for (let i = 0; i < n; i++) { G.step(.05); const t = document.getElementById('tA').textContent + ' / ' + document.getElementById('tB').textContent; if (t !== was) { was = t; o.push([Math.round(G.time - G.began), t]); } } return o; }"""
+    url = page.url
+    for year in ('', 2000, 1992):
+        p = open_game(page.context.browser, url + (f'&year={year}' if year else ''), width=390, height=844, mobile=True)
+        r = p.evaluate(see, 1200)
+        stop, wave = [x for x in r if x[1].startswith('Stop ')], [x for x in r if 'Wave' in x[1]]
+        want = 'Trolleybus 5 and bus 12 stop there' if not year else 'Trolleybus 5 stops there'
+        check(len(stop) == 1 and stop[0][0] < 8 and 'Stop 125 m' in stop[0][1] and want in stop[0][1], f"{year or 'today'}: the first message names the stop and its lines", stop)
+        check(len(wave) == 1 and wave[0][0] <= 60, f"{year or 'today'}: waving is taught in the first minute", wave)
+        if year: p.context.close(); continue
+        check(p.evaluate("JSON.parse(localStorage.getItem('almaty-lines-v2'))?.taught?.wave") == 1, 'the save remembers the lesson')
+        p.reload(); p.wait_for_function('window.G && G.ready', timeout=90000); p.evaluate(HELPERS + ";G.start(); document.getElementById('title').hidden = true; 0")
+        r = p.evaluate(see, 1200); check(any(x[1].startswith('Stop ') for x in r) and not any('Wave' in x[1] for x in r), 'and it is not given again', [x[1][:30] for x in r]); p.context.close()
+
+
 def gondola(page):
     """Ride up Kok-Tobe, walk the hilltop, ride back down."""
     r = page.evaluate("""() => { let lo = 99; for (let w = 0; w <= KT.L; w++) for (const e of [-3.8, 0, 3.8]) {
@@ -669,7 +776,7 @@ def places(page):
     check(lawn > 100 and arbat < lawn, 'grass grows on lawns', [lawn, arbat])
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'sound': sound}
+SECTIONS = {'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'sound': sound}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     from concurrent.futures import ThreadPoolExecutor
