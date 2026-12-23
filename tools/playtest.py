@@ -710,20 +710,20 @@ def guide(page):
       const time = s.list.map(o => o.score); document.querySelector('#shr button').click(); adv(8); return {rows, time, sheet: words('sheet'), left: s.pick ? 1 : G.guide.state().trail.left, arrows: G.guide.state().trail.arrows.length, path: G.guide.path.length, title: words('gt')}; }""")
     check(len(r['rows']) == 3 and r['time'] == sorted(r['time']), 'the button lists three stops, the quickest first', ' / '.join(r['rows']))
     check(not r['sheet'] and r['arrows'] > 5 and r['path'] > 1 and r['title'], 'picking one closes the list and draws the way', f"{r['title']}, {r['arrows']} arrows")
-    r = page.evaluate("""async () => { const out = []; for (const id of ['kbtu', 'opera', 'cathedral', 'tsum', 'bazaar', 'library', 'circus', 'hotel']) { const l = await at(id); tap('near'); const n = document.querySelectorAll('#shr button').length;
+    r = page.evaluate("""async () => { const out = [], where = []; for (const id of LANDMARKS.filter(l => !['gondola', 'koktobe'].includes(l.id)).map(l => l.id)) { const l = await at(id); tap('near'); const n = document.querySelectorAll('#shr button').length;
         for (let i = 0; i < n; i++) { if (i) { G.guide.end(); G.go(l); adv(4); tap('near'); } const b = document.querySelectorAll('#shr button')[i]; if (!b) continue; b.click(); adv(6);
-          const L = G.guide.path; let bad = 0, len = 0; for (let k = 0; k + 1 < L.length && len < 80; k++) { const [ax, az] = L[k], [bx, bz] = L[k + 1], m = Math.hypot(bx - ax, bz - az);
-              for (let s = 0; s < m && len + s < 80; s += .4) { const q = {x: ax + (bx - ax) * s / m, z: az + (bz - az) * s / m}, x = q.x, z = q.z; if (W.city.on('water', x, z) || pushOut(q, .3) && Math.hypot(q.x - x, q.z - z) > .1) bad++; } len += m; }
-          out.push([id, i, bad, Math.round(len)]); } } return out; }""")
-    bad = [q for q in r if q[2] > 2]
-    check(len(r) > 18 and not bad, 'the trail goes round walls, blocks and pools', bad or f'{len(r)} trails looked at')
+          const L = G.guide.path; let bad = 0, len = -1.5; for (let k = 0; k + 1 < L.length && len < 80; k++) { const [ax, az] = L[k], [bx, bz] = L[k + 1], m = Math.hypot(bx - ax, bz - az);
+              for (let s = 0; s < m && len + s < 80; s += .4) { if (len + s < 0) continue; const q = {x: ax + (bx - ax) * s / m, z: az + (bz - az) * s / m}, x = q.x, z = q.z; if (W.city.on('water', x, z) || pushOut(q, .3) && Math.hypot(q.x - x, q.z - z) > .1) { bad++; where.push([id, i, Math.round(x), Math.round(z)]); } } len += m; }
+          out.push([id, i, bad, Math.round(len)]); } } return [out, where]; }""")
+    r, where = r; bad = [q for q in r if q[2] > 1]
+    check(len(r) > 50 and not bad, 'the trail goes round walls, blocks and pools', f'{len(r)} trails looked at, {len(bad)} blocked: {where[:6]}')
     r = page.evaluate("""async () => { await at('kbtu'); tap('near'); document.querySelector('#shr button').click(); adv(8); const T = () => G.guide.state().trail, a = T().line.map(p => [p[0], p[1]]);
       const p = G.p, o = T().point; const [x, z] = a[Math.min(3, a.length - 1)], d = Math.atan2(x - p.x, z - p.z) + Math.PI / 2; const q = {x: p.x + Math.sin(d) * 34, z: p.z + Math.cos(d) * 34}; p.x = q.x; p.z = q.z; adv(60);
       const l = T().line; return [Math.hypot(l[0][0] - p.x, l[0][1] - p.z), T().on, T().arrows.length ? Math.min(...T().arrows.map(a => Math.hypot(a[0] - p.x, a[1] - p.z))) : 99]; }""")
     check(r[1] and r[0] < 1 and r[2] < 12, 'who strays 34 m gets a new trail from where they are', [round(v, 1) if v is not True else v for v in r])
     r = page.evaluate("""async () => { G.guide.end(); const bad = []; let seen = 0, most = 0, dom = 0; const made = new MutationObserver(l => dom += l.length);
       for (const [x, z] of [[-138, 107], [231, 679], [-2050, 1690], [780, -960], [150, -560]]) { G.go({sx: x, sz: z, yaw: 0}); await G.settle(); adv(4);
-        for (let k = 0; k < 8; k++) { G.p.yaw = k * Math.PI / 4; adv(8); draw(); const m = [...document.querySelectorAll('#marks .mk')].filter(e => !e.hidden && +e.style.opacity > .05); most = Math.max(most, m.length); seen += m.length;
+        for (let k = 0; k < 16; k++) { G.p.yaw = k * Math.PI / 4; G.p.pitch = k > 7 ? .75 : 0; adv(8); draw(); const m = [...document.querySelectorAll('#marks .mk')].filter(e => !e.hidden && +e.style.opacity > .05); most = Math.max(most, m.length); seen += m.length;
           const row = [...document.querySelectorAll('#row button, #jump, #near, #more')].filter(e => e.getClientRects().length).map(e => [e.id, e.getBoundingClientRect()]);
           for (const e of m) { const a = e.getBoundingClientRect(); for (const [id, b] of row.filter(q => !['near', 'more'].includes(q[0]))) if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) bad.push([id, e.innerText]); } } }
       made.observe(document.getElementById('marks'), {childList: true, subtree: true}); for (let i = 0; i < 60; i++) { G.p.yaw += .0004; G.step(.016); } await 0; dom += made.takeRecords().length; return {seen, most, bad, dom}; }""")
@@ -761,11 +761,11 @@ def guide_metro(page):
         check(r['done'] and r['off'] < 12 and r['stuck'] < 8, f'{a} to {b}: the banner alone leads there', f"{r['legs']} {r['rode']}, {r['secs']} s, stuck {r['stuck']} times")
         check('metro' in r['legs'] and r['strip'].startswith('M |'), 'the strip shows the metro line', r['strip'])
     for kind in ('tram', 'trolley', 'bus'):
-        r = page.evaluate("""async k => { G.guide.end(); const v = fleet.find(v => v.path.line == k && !v.driver); G.ride = null; for (let i = 0; i < 4000 && !(v.dwell > 2 && v.door > .9 && !v.extra); i++) G.step(.05); G.boardV(v); let dings = 0; const f = G.sound; G.sound = (n, ...a) => { if (n == 'ding') dings++; return f(n, ...a); };
+        r = page.evaluate("""async k => { G.guide.end(); let v; G.ride = null; for (let i = 0; i < 9000 && !(v = fleet.find(v => v.path.line == k && !v.driver && v.dwell > 2 && v.door > .9 && !v.extra)); i++) G.step(.05); G.boardV(v); let dings = 0; const f = G.sound; G.sound = (n, ...a) => { if (n == 'ding') dings++; return f(n, ...a); };
           const a = v.next; for (let i = 0; i < 6000 && v.next == a; i++) G.step(.05); adv(10); const s = words('strip'), t = document.getElementById('toast').innerText, n = v.next.name; for (let i = 0; i < 8000 && !(v.dwell > 0 && !v.extra); i++) G.step(.05); adv(8); G.sound = f;
-          return {s, t, n, dings, at: words('strip')}; }""", kind)
+          return {s, t, n, dings, on: !!G.ride, at: words('strip')}; }""", kind)
         n = r['n'].replace(' Street', '').replace(' Avenue', '')
-        check(f'Next {n}' in r['s'] and '→' in r['s'] and r['n'] in r['t'] and 'Now at' in r['at'] and r['dings'] >= 1, f'{kind}: the strip and the chime name the next stop', r['s'])
+        check(f'Next {n}' in r['s'] and '→' in r['s'] and r['n'] in r['t'] and 'Now at' in r['at'] and r['dings'] >= 1, f'{kind}: the strip and the chime name the next stop', r)
 
 
 def guide_years(page):

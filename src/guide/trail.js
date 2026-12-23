@@ -164,7 +164,8 @@ function tidy(a, b) {
       continue;
     }
     let j = i;
-    while (j < l.length && l[j][3]) j++;
+    // to where it is clear, and still clear two steps on: two things may stand close together
+    while (j < l.length && (l[j][3] || l[Math.min(l.length - 1, j + 2)][3])) j++;
     // a little run-up, so that the way swings out gently; at the very ends there is nothing to swing from
     const u = Math.max(0, out.length - 3),
       from = out[u] || l[i],
