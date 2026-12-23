@@ -1176,101 +1176,6 @@ function highrise(B, ring, crown) {
     [TOWER, 1],
   ]);
 }
-/* The roofs over the stairs of Auezov Theatre metro, exits 2 and 3 (OSM building=roof, not houses). As in
-   reference/metro-auezov-theatre/entrance-butler-2014.jpg: one sheet of green glass on a frame of thin tubes, high at
-   the mouth and falling to the granite parapet at the back. The mouth is at local +z. Heights are estimated. */
-const HALF = 3.7;
-function canopy(B, L, ground, far) {
-  const g = Math.max(ground(0, L / 2), ground(0, -L / 2)) + 0.14,
-    z1 = L / 2,
-    z0 = -L / 2,
-    roof = (z) => g + 1.35 + (3.35 * (z - z0)) / L,
-    GREEN = '#7fc4ad',
-    TUBE = '#c4cabb',
-    STONE2 = '#8a6a58',
-    W1 = HALF - 1,
-    back = z0 + 1,
-    mouth = z1 - 2.2;
-  B.quad(
-    'foam',
-    [-HALF, roof(z0), z0],
-    [HALF, roof(z0), z0],
-    [HALF, roof(z1), z1],
-    [-HALF, roof(z1), z1],
-    [0, 1, 0],
-    GREEN,
-  );
-  for (const s of [-1, 1]) {
-    B.box('plain', s * W1, g - 1, (back + mouth) / 2, 0.45, 2, mouth - back, STONE2);
-    B.quad(
-      'foam',
-      [s * W1, g + 1, back],
-      [s * W1, g + 1, mouth],
-      [s * (W1 + 0.55), roof(mouth) - 0.1, mouth + 0.7],
-      [s * (W1 + 0.05), roof(back) - 0.02, back],
-      [s, 0, 0],
-      '#a5d6c5',
-    );
-  }
-  B.box('plain', 0, g - 1, back, W1 * 2 + 0.45, 2, 0.45, STONE2);
-  if (far) return;
-  // steps down into the dark
-  const n = 14,
-    d = (mouth - back - 0.3) / n;
-  for (let i = 0; i < n; i++) {
-    const v = Math.round(112 - i * 7)
-      .toString(16)
-      .padStart(2, '0');
-    B.box('plain', 0, g - 0.5, mouth - (i + 0.5) * d, W1 * 2 - 0.45, 0.52, d, '#' + v + v + v, 'b');
-  }
-  // the frame: beams across, rails along, and slanting struts between them and a lower layer
-  const t = 0.045,
-    M = Math.round(L / 2.4),
-    drop = (z) => Math.min(0.6, (roof(z) - g - 1) * 0.35);
-  for (let i = 0; i <= M; i++) {
-    const z = z0 + 0.5 + (i * (L - 1)) / M,
-      y = roof(z) - 0.1,
-      lo = y - drop(z);
-    limb(B, [-HALF + 0.2, y, z], [HALF - 0.2, y, z], t, t, TUBE, 4);
-    limb(B, [-W1, lo, z], [W1, lo, z], t, t, TUBE, 4);
-    for (let k = 0; k < 6; k++) {
-      const x = -W1 + (k * W1) / 3;
-      limb(B, [x, k % 2 ? y : lo, z], [x + W1 / 3, k % 2 ? lo : y, z], 0.03, 0.03, TUBE, 3);
-    }
-    if (i % 2 === 0 && z < mouth + 0.3)
-      for (const s of [-1, 1]) limb(B, [s * W1, g + 0.95, z], [s * W1, y, z], 0.05, 0.05, TUBE, 4);
-  }
-  for (const x of [-HALF + 0.4, -W1 / 2, W1 / 2, HALF - 0.4])
-    limb(B, [x, roof(z0) - 0.06, z0 + 0.1], [x, roof(z1) - 0.06, z1 - 0.1], t, t, TUBE, 4);
-  // the leaning struts either side of the mouth
-  for (const s of [-1, 1]) {
-    limb(B, [s * W1, g + 0.95, mouth - 0.3], [s * (HALF - 0.3), roof(z1 - 0.6) - 0.1, z1 - 0.6], 0.09, 0.09, TUBE, 5);
-    limb(B, [s * W1, g + 0.95, mouth - 0.3], [s * W1, roof(mouth - 2.4) - 0.1, mouth - 2.4], 0.07, 0.07, TUBE, 5);
-  }
-  // a plain metro letter on a disc over the mouth
-  const Y = roof(z1) + 0.55,
-    Z = z1 - 0.35;
-  for (const o of [1, -1])
-    for (let k = 0; k < 16; k++) {
-      const p = (j, r) => [Math.sin((j / 8) * Math.PI) * r, Y + Math.cos((j / 8) * Math.PI) * r, Z + o * 0.05];
-      B.quad('plain', [0, Y, Z + o * 0.05], p(k, 0.46), p(k + 1, 0.46), p(k + 1, 0.46), [0, 0, o], '#f2f1ec');
-      B.quad('plain', p(k, 0.46), p(k + 1, 0.46), p(k + 1, 0.54), p(k, 0.54), [0, 0, o], '#2a5aa0');
-    }
-  for (const o of [1, -1])
-    chain(
-      B,
-      [
-        [-0.27, -0.24],
-        [-0.2, 0.24],
-        [0, -0.08],
-        [0.2, 0.24],
-        [0.27, -0.24],
-      ].map(([x, y]) => [x, Y + y, Z + o * 0.06, 0.05]),
-      '#c5282c',
-      4,
-    );
-  limb(B, [0, roof(z1) - 0.1, Z], [0, Y - 0.5, Z], 0.05, 0.05, IRON, 4);
-}
 /* a neighbour stands from one year on; before that its mapped outline must not show either */
 const since = (from, m) => {
   const nothing = () => {};
@@ -1299,25 +1204,6 @@ const highriseAt = (id, osm, i, j, body, top) => {
     far: draw,
   });
 };
-const exitAt = (id, osm, x, z, yaw, L) => {
-  const [w, a, b] = [HALF - 1, 1 - L / 2, L / 2 - 2.2];
-  return since(2011, {
-    id,
-    x,
-    z,
-    yaw,
-    skins: { [osm]: null },
-    walls: [
-      [-w, a, w, a],
-      [-w, a, -w, b],
-      [w, a, w, b],
-      [-w, b - 0.4, w, b - 0.4], // no way down yet
-    ],
-    build: (B, { ground }) => canopy(B, L, ground, false),
-    far: (B) => canopy(B, L, () => 0, true),
-  });
-};
-
 const round = (r, n) =>
   Array.from({ length: n }, (_, k) => {
     const [a, , b] = at((k / n) * Math.PI * 2, r, 0),
@@ -1378,8 +1264,6 @@ const circus = {
 };
 export default [
   circus,
-  ...exitAt('auezov-exit-2', 'w442490591', -2083.3, 1742.2, 1.663, 19.6),
-  ...exitAt('auezov-exit-3', 'w442490597', -2133.1, 1746, -1.507, 23.3),
   ...highriseAt(
     'almaty-tower-north',
     ['w1455776128', 'w1455776130'],

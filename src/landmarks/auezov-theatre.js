@@ -2,7 +2,7 @@
    OpenStreetMap; heights scaled from the 63.5 m front on reference/auezov-theatre/front-tyl-2018.jpg; the corner and
    the east side from southeast-savin-2012.jpg. See docs/sights/auezov-theatre.md. The front faces south.
    Estimated: every height, the west side (a mirror of the east), the north face, the roof, the statue's shape, the
-   fountain jets, the metro entrance, night light, and the playbill boards (seen 2009 and 2012) in the years before 2015. */
+   fountain jets, night light, and the playbill boards (seen 2009 and 2012) in the years before 2015. */
 import { part, col } from '../city.js';
 import { H } from '../map.js';
 import { YEAR } from '../era.js';
@@ -22,7 +22,6 @@ const T = 2.4, // top of the steps above the ground at the middle of the front
   Z_TOP = 3.5,
   EDGE = 54.5, // the square ends here in three low steps; the map has asphalt beyond
   PZ = EDGE + 2.6, // the white planters below them
-  METRO = YEAR >= 2012, // the line opened in December 2011; a building fence stood here in 2009
   Z_FOOT = Z_TOP + STEPS * TREAD,
   GRANITE = '#5b5b5d',
   PLINTH = '#4e4e50',
@@ -766,104 +765,6 @@ function urn(B, x, y, z) {
     (i, j) => (j && i % 3 === 0 ? '#b8473c' : '#4d6b34'),
   );
 }
-/* The metro entrance south-west of the square (OSM w442490594). A low sweeping blue-green roof and a lit M beside it, after
-   the shape right of the theatre in winter-dusk-mazur-2019.jpg: far off and blurred, so everything but the footprint,
-   the colour and the sweep is estimated, and so is taking that shape for this entrance. */
-function metro(B, ground) {
-  const x0 = -43.4,
-    x1 = -25,
-    z0 = 51.3,
-    z1 = 58.2,
-    g = ground(-34, 55) + 0.14,
-    slab = (a, b, c, d, y0, y1, color) => B.box('plain', (a + b) / 2, y0, (c + d) / 2, b - a, y1 - y0, d - c, color),
-    // the roof starts near the ground in the west, swells, and dips a little over the way in at the east end
-    top = (t, v) => g + 1.05 + 2.75 * Math.sin(Math.PI * 0.62 * t) ** 1.4 + 0.55 * (1 - v * v) * (0.4 + 0.6 * t),
-    grid = (dy, e) =>
-      Array.from({ length: 13 }, (_, i) =>
-        Array.from({ length: 7 }, (_, j) => {
-          const t = i / 12,
-            v = j / 3 - 1;
-          return [x0 - e + (x1 - x0 + 2 * e) * t, top(t, v) + dy, (z0 + z1) / 2 + ((z1 - z0) / 2 + e) * v];
-        }),
-      ),
-    up = grid(0, 0.7),
-    low = grid(-0.22, 0.7);
-  skin(B, up, () => [0, 1, 0], '#356965');
-  skin(B, low, () => [0, -1, 0], '#9fb3b0');
-  for (let i = 0; i < 12; i++)
-    for (const [j, n] of [
-      [0, -1],
-      [6, 1],
-    ]) {
-      B.quad('plain', low[i][j], low[i + 1][j], up[i + 1][j], up[i][j], [0, 0, n], '#d3dbd8');
-      // glass between the parapet and the roof
-      const z = n < 0 ? z0 + 0.1 : z1 - 0.1,
-        a = x0 + ((x1 - x0) * i) / 12,
-        b = x0 + ((x1 - x0) * (i + 1)) / 12,
-        ya = top(i / 12, 0.97) - 0.1,
-        yb = top((i + 1) / 12, 0.97) - 0.1;
-      for (const k of [-1, 1])
-        face(
-          B,
-          'auezovGlass',
-          [
-            [a, g + 0.6, z + k * 0.03],
-            [b, g + 0.6, z + k * 0.03],
-            [b, yb, z + k * 0.03],
-            [a, ya, z + k * 0.03],
-          ],
-          [0, 0, k],
-          4,
-          3.6,
-          '#dff2ec',
-        );
-    }
-  for (let j = 0; j < 6; j++)
-    for (const [i, n] of [
-      [0, -1],
-      [12, 1],
-    ])
-      B.quad('plain', low[i][j], low[i][j + 1], up[i][j + 1], up[i][j], [n, 0, 0], '#d3dbd8');
-  for (const z of [z0, z1 - 0.2]) slab(x0, x1, z, z + 0.2, g - 0.5, g + 0.62, GRANITE);
-  slab(x0, x0 + 0.2, z0, z1, g - 0.5, g + 1.1, GRANITE);
-  for (const z of [z0 + 0.1, z1 - 0.1]) slab(x1 - 0.2, x1, z - 0.1, z + 0.1, g, top(1, 0.97) - 0.1, '#8d9093');
-  // the stair, darkening as it goes down
-  const a = x0 + 2.2,
-    b = x1 - 2.6,
-    c = z0 + 1.4,
-    d = z1 - 1.4;
-  slab(a - 0.3, b, c - 0.3, c, g - 0.5, g + 1.05, GRANITE);
-  slab(a - 0.3, b, d, d + 0.3, g - 0.5, g + 1.05, GRANITE);
-  slab(a - 0.3, a, c, d, g - 0.5, g + 1.05, GRANITE);
-  const w = (b - a) / 10;
-  for (let i = 0; i < 10; i++) {
-    const v = (104 - i * 9).toString(16).padStart(2, '0'),
-      x = b - (i + 1) * w;
-    slab(x, x + w, c, d, g - 0.5, g + 0.06, '#' + v + v + v);
-  }
-  // a plain lit letter on a post, readable from both sides
-  const sx = -30,
-    sz = 49.6,
-    y = ground(sx, sz) + 4.6;
-  B.cyl('plain', sx, y - 4.6, sz, 0.09, 4.6, '#8d9093', 6);
-  B.box('lamp', sx, y, sz, 1.5, 1.6, 0.3, '#f0a030');
-  for (const k of [-1, 1]) {
-    const q = (a, b, c, e) =>
-      B.quad(
-        'lamp',
-        [sx + a, y + 0.25, sz + k * 0.17],
-        [sx + b, y + 0.25, sz + k * 0.17],
-        [sx + c, y + 1.35, sz + k * 0.17],
-        [sx + e, y + 1.35, sz + k * 0.17],
-        [0, 0, k],
-        '#fff',
-      );
-    q(-0.55, -0.33, -0.33, -0.55);
-    q(0.33, 0.55, 0.55, 0.33);
-    q(-0.12, 0.12, -0.33, -0.55);
-    q(-0.12, 0.12, 0.55, 0.33);
-  }
-}
 /* height of the square's paving: on the slope of the ground, rising 40 cm over its southern third */
 const X0 = -22,
   X1 = 23,
@@ -1197,7 +1098,6 @@ function build(B, { ground, year }) {
 
   // ---- the square ----
   monument(B, ground(0, 12.4));
-  if (METRO) metro(B, ground);
   // small grey blocks, one even tone, laid on the slope of the ground all round the fountains too. The game's paving
   // texture, tinted: each strip shows six of its plain courses and leaves out the coloured ones
   const lay = (x0, x1, z0, z1, at = (x, z) => ground(x, z) + 0.17) => {
@@ -1375,7 +1275,6 @@ function far(B) {
   );
   B.box('plain', 0, TOP, -58.5, 31.2, 39.4 - TOP, 29, '#bfb2a0');
   B.box('plain', 0, -3, 3, 61, 4.2, 8, GRANITE);
-  if (METRO) B.box('plain', -32, 1.2, 54.75, 14, 1.9, 7.5, '#4c8f8b'); // the metro entrance
 }
 
 /* the square south of z = 38 rises a little above the ground, so that it ends in steps: strips to stand on */
@@ -1445,7 +1344,6 @@ export default {
     ]),
     [-31.8, -110, 31.8, -110],
     ...box(-3, 11.2, 3, 14.4), // the monument
-    ...(METRO ? box(-43.2, 51.5, -27.6, 58) : []), // the metro entrance
     ...box(-70.9, 24.1, -25.7, 42.1),
     ...box(26.1, 23.7, 47.9, 41.4),
   ],

@@ -24,7 +24,7 @@ def rides(page):
           for (let i = 0; i < 9000; i++) { Object.assign(G.p, {x: s.sx, z: s.sz, mx: 0, mz: 0}); G.step(.04);
             v = fleet.find(v => v.path === s.path && v.next === s && v.door > .9); if (v) break; }
           if (!v) return null; let q;   // a car may still be passing beside a tram: wait for a gap, as one would
-          for (let i = 0; i < 100; i++) { q = v.local(-3.4, v.g.userData.doorZ[1]); if (!cars.some(c => Math.hypot(c.x - q.x, c.z - q.z) < 4.5)) break; G.step(.04); }
+          for (let i = 0; i < 100; i++) { const free = v.g.userData.doorZ.map(z => v.local(-3.4, z)).find(q => !cars.some(c => Math.hypot(c.x - q.x, c.z - q.z) < 4.5)); q = free || v.local(-3.4, v.g.userData.doorZ[1]); if (free) break; G.step(.04); }
           Object.assign(G.p, {x: q.x, z: q.z, yaw: v.yaw + Math.PI / 2, pitch: 0}); adv(1, .04); window.V = v; return v.door; }""", kind)
         check(r is not None, 'a vehicle arrives at the stop and opens its doors')
         if r is None: continue
@@ -512,7 +512,7 @@ def before_metro(page):
     check(r[0] == 0, 'no metro before it opened in December 2011')
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'light': light, 'eras': eras, 'people': people, 'metro': metro}
+SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     from concurrent.futures import ThreadPoolExecutor
