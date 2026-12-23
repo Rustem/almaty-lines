@@ -17,8 +17,10 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/koktobe.js` | Gondola on its real line, hilltop park, TV tower. |
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
+| `src/range.js` | The land around the city out to the real crest, its colours and snow, and the air (`AIR`, `hazy()`). |
+| `src/light.js` | Sun position by month and hour, snow line, street lamps, lit windows far off, TV tower lights, rain and snow. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
-| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json). |
+| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json), `fetch-range.mjs` and `skyline.py` (range.*). |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -34,13 +36,31 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - `Batch.lift = H` raises a finished mesh onto the ground; `Batch.at(x, z, yaw)` draws in a turned local frame.
 - `level()` flattens the grid under Kok-Tobe's park before anything is built.
 
+## Mountains, air and light
+
+- `tools/osm/skyline.py` turns open elevation data into one mesh (22k triangles, one draw call) from under the city to 48 km,
+  detailed only where some viewpoint in the city can see it. Run it after `bake.py`: it joins that ground at the map edge.
+  It prints the known peaks against the result; they agree within about 0.2 degrees.
+- The vertex shader keeps each point's true direction from the camera and only pulls the distance in, so the skyline is
+  right from every street and from Kok-Tobe. Under the streamed city (`LAND.reach`) the mesh steps down out of sight;
+  past it, `range-city.webp` shows the mapped city from above.
+- In the streets the fog closes the view at `FAR`, and the land fades with it near the horizon only. High up (`G.high`) the
+  fog opens and the air alone hides things. Air thins with height, so the crest floats above winter smog. Use `hazy()` for
+  anything that must stay visible across the city.
+- The four times of day get their sun from `sunAt()` for the month: September, or `?month=1` to `12`. Snow uses January.
+  The night light (moon) is invented.
+- Every street lamp in the city is one `Points` draw, only at night. `U.uGlow` in `dress()` warms walls and roads.
+- Rain and snow move in their shader; nothing is uploaded per frame.
+- **Estimated:** snow line by month, colours of the slopes, haze strength, lamps beyond the map, share of orange lamps,
+  colours and rhythm of the tower's show.
+
 ## What is real, estimated or placeholder
 
 - **From OpenStreetMap:** streets, names, footprints, trees, signals, metro and gondola line, trolleybus 19, 5 and 1.
-- **From open elevation data:** ground heights, smoothed.
+- **From open elevation data:** ground heights, smoothed; the mountains.
 - **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, trolleybus 1's way back along Tole Bi.
 - **Placeholder:** the tram's route and stops (waits for `docs/research/tram-history.md`), bus 2, building facades,
-  every landmark's appearance, the hilltop park's layout, the mountain skyline.
+  every landmark's appearance, the hilltop park's layout.
 - Lines are edited in `data/facts/lines.json`; run `tools/osm/net.py`, then `tools/calibrate.py`.
 
 ## Parts worth keeping

@@ -8,7 +8,7 @@ where in the game it appears. An asset with no entry here should not be in the r
 | What | Source | Licence | Used for |
 |---|---|---|---|
 | (to come) Street network, footprints, routes | OpenStreetMap | ODbL, credit required | Phase 1 onwards |
-| (to come) Elevation | Copernicus DEM GLO-30 or similar | open | Phase 1 |
+| Elevation | Terrain Tiles (Mapzen / Linux Foundation) on AWS Open Data, https://registry.opendata.aws/terrain-tiles/ ; built from SRTM, GMTED2010 and others (https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | open, attribution asked | Ground of the city, the mountains (`public/data/range.*`) |
 
 ## Facts checked during the prototype session (December 2026)
 

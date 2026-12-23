@@ -6,6 +6,7 @@ import { clamp, lerp } from './math.js';
 import { col, Batch, canvasTex, dress, solid } from './city.js';
 import { H as ground, KERB, level, map, net } from './map.js';
 import { W as here } from './world.js';
+import { lightTower } from './light.js';
 import { CLOTH, SKIN, HAIR } from './transport.js';
 
 /* PARK is the frame the hilltop was modelled in; KT is where everything is in the city. */
@@ -135,6 +136,8 @@ function gondolaS(time) {
 }
 const cabins = [];
 const TV = [2690, 3010]; // the television tower, from OpenStreetMap
+/* its mapped parts, left out of the streamed city because the tower is modelled below */
+const TOWER_PARTS = Array.from({ length: 17 }, (_, i) => 'w' + (1369180473 + i));
 
 function buildKokTobe(C) {
   const { world, M, hazy, leaf, crown, trunk, scatter, spray, barkM, touch, FAR } = C,
@@ -276,6 +279,7 @@ function buildKokTobe(C) {
     // modelled 159 m tall; the real tower is 372 m
     const tower = new THREE.Group();
     put(B, tower);
+    lightTower(tower, H.plain, () => hazy(dress(L({}), 'plain', 1)));
     tower.scale.setScalar(372 / 159);
     tower.position.set(TV[0], ground(...TV), TV[1]);
     g.add(tower);
@@ -1075,4 +1079,4 @@ function moveKokTobe(time, C) {
   }
 }
 
-export { KT, cableY, cabins, buildKokTobe, TOPWALK, moveKokTobe };
+export { KT, TOWER_PARTS, cableY, cabins, buildKokTobe, TOPWALK, moveKokTobe };

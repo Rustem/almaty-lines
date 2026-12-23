@@ -1,8 +1,9 @@
 /* Almaty Lines - the map has to be there before the game is built on it. */
 import './style.css';
 import { loadMap, loadNet } from './map.js';
+import { loadRange } from './range.js';
 
-Promise.all([loadMap(), loadNet()])
+Promise.all([loadMap(), loadNet(), loadRange()])
   .then(() => import('./game.js'))
   .catch((e) => {
     console.error(e);

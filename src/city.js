@@ -903,7 +903,13 @@ const monumental = (g, e, W, H) => {
   part(g, '#8b7a63', 200, 0, H - 22, W, 22);
 };
 /* shared weathering: big soft stains, rain streaks, dirt near the ground, cracks and repairs in asphalt, snow */
-const U = { uSnow: { value: 0 }, uN: { value: null }, uT: { value: 0 } };
+const U = {
+  uSnow: { value: 0 },
+  uN: { value: null },
+  uT: { value: 0 },
+  uWet: { value: 0 },
+  uGlow: { value: new THREE.Color(0) },
+};
 function softNoise() {
   const S = 256,
     f = new Float32Array(S * S);
@@ -947,20 +953,27 @@ const DRESS = {
     'float s1=texture2D(uN,vW.xz*.03).r,s2=texture2D(uN,vW.xz*.21).r;c*=.7+.6*s2;c=mix(c,c*vec3(1.32,1.12,.62),smoothstep(.5,.8,s1)*.75);',
   asph: 'float s1=texture2D(uN,vW.xz*.021).r,s2=texture2D(uN,vW.xz*.0063+.37).r,s3=texture2D(uN,vW.xz*.16).r;c*=.7+.36*s1+.2*s3;float k=1.-smoothstep(0.,.016,abs(s1-.47));c*=1.-.42*k*smoothstep(.42,.62,s2);float p=smoothstep(.655,.665,texture2D(uN,floor(vW.xz*vec2(.9,.9))/.9*.013+.11).r);c*=1.-.24*p;',
 };
+/* street light on what stands beside the road: strongest low on the walls, none on lawns */
+const GLOW = { wall: 'exp(-max(vW.y,0.)*.16)', asph: '.55', ground: '.4' };
 function dress(m, kind, snow = 0) {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uSnow: U.uSnow, uN: U.uN });
+    Object.assign(s.uniforms, { uSnow: U.uSnow, uN: U.uN, uWet: U.uWet, uGlow: U.uGlow });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float gy;varying vec3 vW;varying float vUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vW.y-=gy;vUp=normal.y;');
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vW;varying float vUp;uniform float uSnow;uniform sampler2D uN;',
+        '#include <common>\nvarying vec3 vW;varying float vUp;uniform float uSnow,uWet;uniform vec3 uGlow;uniform sampler2D uN;',
       )
       .replace(
         '#include <color_fragment>',
-        `#include <color_fragment>\n{vec3 c=diffuseColor.rgb;${DRESS[kind]}c=mix(c,vec3(.86,.89,.95),smoothstep(.35,.75,vUp)*uSnow*${snow.toFixed(2)});diffuseColor.rgb=c;}`,
+        `#include <color_fragment>\n{vec3 c=diffuseColor.rgb;${DRESS[kind]}c=mix(c,vec3(.86,.89,.95),smoothstep(.35,.75,vUp)*uSnow*${snow.toFixed(2)});c*=1.-uWet*.42*smoothstep(.35,.75,vUp);diffuseColor.rgb=c;}`,
+      );
+    if (GLOW[kind])
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*uGlow*${GLOW[kind]};`,
       );
     if (m.specularMap)
       s.fragmentShader = s.fragmentShader.replace(
