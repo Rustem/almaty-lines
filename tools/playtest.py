@@ -120,6 +120,12 @@ def people(page):
       return {pop, wall: wall / n, n}; }""")
     check(r['pop'] == 0, 'nobody appears out of thin air in front of the player', r['pop'])
     check(r['wall'] < .02, 'people walk round buildings, not through them', f"{r['wall'] * 100:.1f}% of {r['n']}")
+    r = page.evaluate("""async () => { const go = async (x, z, yaw) => { await at(x, z, yaw, 1200); const m = near(60).filter(w => w.mode != 'ride');
+        return [m.length, m.filter(w => Math.sin(yaw) * (w.x - x) + Math.cos(yaw) * (w.z - z) > .66 * Math.hypot(w.x - x, w.z - z)).length, near(.6).length]; };
+      const day = await go(60, -705, -1.57); G.setTod(3, true); const night = await go(130, -200, 3.14); G.setTod(1, true); return {day, night}; }""")
+    check(r['day'][0] >= 45 and r['day'][1] >= 6, 'Zhibek Zholy stays full around the player', r['day'])
+    check(r['night'][0] >= 30 and r['night'][1] >= 8, 'and so does the promenade on a summer night', r['night'])
+    check(r['day'][2] + r['night'][2] == 0, 'walkers go round the player', r)
     r = page.evaluate("""async () => { await at(-176, 113, 0, 20); let lit = 0, wrong = 0, free = 0, hit = 0, waited = 0; const was = peds.map(w => w.mode), green = (g, t) => { const p = t % 26; return g ? p >= 13 && p < 23.5 : p < 10.5; };
       for (let i = 0; i < 3600; i++) { G.step(.05); peds.forEach((w, k) => { if (!w.on || !w.group) return;
           if (w.mode == 'wait' && w.waited > 2) waited++;

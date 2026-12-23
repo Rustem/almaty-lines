@@ -32,11 +32,16 @@ void person(inout vec3 p, inout vec3 n) {
       turnX(p, n, J.y, q.y * w.y);
       turnX(p, n, J.x, -q.x * w.x);
     } else if (j == 6) {
-      // cloth follows the leg on its own side, and the outer one in front and behind
+      // cloth follows the leg on its own side, and the outer one in front and behind; seated, it lies flat on the lap
+      // and falls from the knees. J.z is 0.05 of the height
       float f = smoothstep(-.07, .07, p.z), s = smoothstep(-.09, .09, p.x),
-        a = mix(mix(min(l.x, r.x), max(l.x, r.x), f), mix(r.x, l.x, s), .35);
-      turnX(p, n, J.y, min(l.y, r.y) * w.y);
-      turnX(p, n, J.x, -a * w.x);
+        a = mix(mix(min(l.x, r.x), max(l.x, r.x), f), mix(r.x, l.x, s), .35),
+        k = mix(min(l.y, r.y), mix(r.y, l.y, s), .6 - .6 * f),
+        sit = smoothstep(.8, 1.2, min(l.x, r.x));
+      vec2 lap = J.z * vec2(2.25, 1.3);
+      p.xz = mix(p.xz, clamp(p.xz, -lap, lap), sit * w.z);
+      turnX(p, n, J.y, mix(k, mix(r.y, l.y, s), sit) * w.y);
+      turnX(p, n, J.x, -mix(a * w.x, mix(r.x, l.x, s) * w.z, sit));
     } else if (j == 3 || j == 4) {
       vec4 q = j == 3 ? per(4) : per(5);
       float s = j == 3 ? 1. : -1.;

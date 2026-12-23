@@ -124,7 +124,12 @@ export function build(p, season, fine) {
   // ---- legs
   const covered = !(wear.skirt || wear.shorts),
     cut = wear.cut || 1,
-    legTube = (s, c, y1, girth, hem, end) => {
+    long = { longpuffer: 0.58, coat: 0.6, parka: 0.2 }[wear.wear] || 0,
+    hemAt = (len) => hipY - len * (hipY - ankY), // of a skirt or a coat: `len` 0 hip, 1 ankle
+    cloth = wear.skirt || (long > 0.5 ? long : 0),
+    hidden = cloth ? hemAt(cloth) + 0.07 * h : 9, // no leg above this: a knee can never come through the cloth
+    tucked = wear.boots && covered && cut < 1.15, // trousers inside the boots; wide ones fall over them
+    legTube = (s, c, y1, girth, hem, ends) => {
       const J = s > 0 ? JOINT.legL : JOINT.legR,
         r = (y, x, z, a, b, more) => ({
           y,
@@ -141,13 +146,15 @@ export function build(p, season, fine) {
           r(hipY - 0.12 * h, 0.045 * Math.max(1, girth) * W, 0.052 * Math.max(1, girth) * W, 1, 0, {}),
           r(hipY - 0.045 * h, 0.046 * W, 0.055 * W, 0.92, 0, { e: 1 }),
           r(hipY + 0.025 * h, 0.034 * W, 0.044 * W, 0.45, 0, {}),
-        ].filter((q) => q.y > y1 + 0.02 * h);
+        ].filter((q) => q.y > y1 + 0.02 * h && q.y < hidden - 0.01 * h);
+      if (cloth)
+        list.push(r(hidden, 0.03, 0.033, 1, Math.max(0, Math.min(1, (kneeY + 0.035 * h - hidden) / (0.07 * h)))));
       if (y1 < kneeY) {
-        if (y1 < kneeY - 0.1 * h)
+        if (y1 < kneeY - 0.1 * h && kneeY - 0.075 * h < hidden - 0.01 * h)
           list.unshift(
             r(kneeY - 0.075 * h, hem ? 0.033 * girth : 0.031, hem ? 0.036 * girth : 0.034, 1, 1, { cz: -0.007 * h }),
           );
-        list.unshift(end || r(y1, 0.018, 0.02, 1, 1, {}));
+        list.unshift(...(ends || [r(y1, 0.018, 0.02, 1, 1, {})]));
       } else list.unshift(r(y1, 0.047 * girth, 0.053 * girth, 1, 0, {}));
       S.tube(list, limb, { color: c, lid: hem ? 'b' : '', pow: 2.1 });
     };
@@ -155,14 +162,24 @@ export function build(p, season, fine) {
     const J = s > 0 ? JOINT.legL : JOINT.legR,
       hem = 0.031 * (1 + (cut - 1) * 1.9);
     if (covered) {
-      legTube(s, legs, 0.036 * h, 1.06 * cut, true, {
-        y: 0.036 * h,
-        x: hem * h,
-        z: hem * 1.12 * h,
+      const end = (y, x, z, cz, w) => ({
+        y: y * h,
+        x: x * h,
+        z: z * h,
         cx: s * hipX * 0.96,
-        cz: 0.002 * h,
-        w: [J, 1, 1, 0.25],
+        cz: cz * h,
+        w: [J, 1, 1, w],
       });
+      legTube(
+        s,
+        legs,
+        (tucked ? 0.12 : 0.036) * h,
+        1.06 * cut,
+        true,
+        tucked
+          ? [end(0.12, 0.02, 0.022, -0.004, 0), end(0.166, 0.029, 0.032, -0.004, 0)]
+          : [end(0.036, hem, hem * 1.12, 0.002, 0.25)],
+      );
     } else {
       const stockings = cold || (p.woman && p.old);
       legTube(s, stockings ? (cold ? rgb('#1f2023') : shade(skin, 0.8)) : skin, 0.045 * h, 0.96, false);
@@ -182,19 +199,12 @@ export function build(p, season, fine) {
         { y: 0.043 * h, x: 0.022 * h, z: 0.036 * h, cx, cz: 0.004 * h, w },
         { y: 0.056 * h, x: 0.021 * h, z: 0.026 * h, cx, cz: -0.001 * h, w: [J, 1, 1, 0.5], e: 1 },
       ];
-    if (wear.boots && covered && cut < 1.15)
+    if (tucked)
       list.push(
         { y: 0.1 * h, x: 0.036 * h, z: 0.04 * h, cx, cz: -0.003 * h, w: [J, 1, 1, 0] },
-        {
-          y: 0.16 * h,
-          x: 0.042 * h,
-          z: 0.046 * h,
-          cx,
-          cz: -0.004 * h,
-          w: [J, 1, 1, 0],
-        },
+        { y: 0.17 * h, x: 0.043 * h, z: 0.047 * h, cx, cz: -0.004 * h, w: [J, 1, 1, 0] },
       );
-    S.on(J, 1, 1, 1).tube(list, fine ? 10 : 5, { pow: 2.7, lid: 'bt', color: c });
+    S.on(J, 1, 1, 1).tube(list, fine ? 10 : tucked ? 6 : 5, { pow: 2.7, lid: 'bt', color: c });
   }
 
   // ---- hips
@@ -211,25 +221,32 @@ export function build(p, season, fine) {
       { color: legs, lid: 'b' },
     );
 
-  /* the part of a skirt, dress or coat below the hips; `len` 0 hip, 1 ankle */
+  /* The part of a skirt, dress or coat below the hips. Its weights: how far it follows the thigh in walking, how far it
+     hangs from the knee, and how far it follows the thigh in sitting, when it lies on the lap (see crowd.js). */
   const drape = (len, c, flare, more = 0) => {
-    const y1 = hipY - len * (hipY - ankY),
+    const y1 = hemAt(len),
       a = ringAt(at(0.1), 0.004 * h + more),
       b = ringAt(at(-0.02), 0.006 * h + more),
-      n = fine ? 5 : 2,
-      list = [];
-    for (let i = n; i >= 0; i--) {
-      const t = i / n,
-        y = b.y + (y1 - b.y) * t,
-        below = Math.max(0, Math.min(1, (kneeY + 0.03 * h - y) / (0.08 * h)));
-      list.push({
-        y,
-        x: b.x * (1 + (flare - 1) * t),
-        z: b.z * (1 + (flare * 1.12 - 1) * t),
-        cz: b.cz,
-        w: [SKIRT, Math.min(1, t * len * 2.4), below, 0],
-      });
-    }
+      part = (v) => Math.max(0, Math.min(1, v)),
+      list = [
+        y1,
+        ...(fine ? [0.12, 0.17, 0.215, 0.25, 0.284, 0.318, 0.36, 0.41] : [0.26, 0.31]).map((v) => v * h),
+        hipY - 0.065 * h,
+        hipY - 0.03 * h,
+        b.y,
+      ]
+        .filter((y, i) => !i || y > y1 + 0.015 * h)
+        .map((y) => {
+          const t = (b.y - y) / (b.y - y1),
+            down = (hipY - y) / h;
+          return {
+            y,
+            x: b.x * (1 + (flare - 1) * t),
+            z: b.z * (1 + (flare * 1.12 - 1) * t),
+            cz: b.cz,
+            w: [SKIRT, part(down / 0.13), part((kneeY + 0.035 * h - y) / (0.07 * h)), part(down / 0.055)],
+          };
+        });
     list.push({ ...a, w: [SKIRT, 0, 0, 0] });
     S.tube(list, side, { color: c, tint: fine ? (q, r, k) => shade(k, 0.94 + 0.08 * Math.cos(q * 7)) : null });
     // the inside, seen from low angles
@@ -250,7 +267,6 @@ export function build(p, season, fine) {
     puff = /puffer/.test(kind),
     over = kind === 'open' ? rgb(wear.over) : top,
     pad = puff ? 0.02 : kind === 'coat' ? 0.012 : kind === 'parka' ? 0.016 : kind === 'open' ? 0.008 : 0.003,
-    long = kind === 'longpuffer' ? 0.58 : kind === 'coat' ? 0.6 : kind === 'parka' ? 0.2 : 0,
     hem = kind === 'dress' ? 0.06 : wear.tuck ? 0.32 : long ? 0 : puff ? -0.08 : kind === 'shirt' ? -0.13 : -0.1,
     body = [];
   {

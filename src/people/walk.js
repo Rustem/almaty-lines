@@ -139,21 +139,31 @@ function next(w) {
   w.waited = 0;
 }
 
-/* put a walker on some pavement within `r1` of p, not nearer than r0 and not where it would pop up in view */
-export function place(w, p, r0, r1, seen) {
+/* put a walker on some pavement within `r1` of p, not nearer than r0 and not where it would pop up in view;
+   gather 0..1: how much they keep to the busiest paths, such as a pedestrian street, and come this way */
+export function place(w, p, r0, r1, seen, gather = 0) {
   const all = near(p.x, p.z, r1).filter((o) => o.e.k > 0 && o.e.len > 25),
     feet = pathsNear(p.x, p.z, r1).filter((o) => o.foot.share > 0),
-    sum = feet.reduce((a, o) => a + o.foot.share * o.foot.len, 0),
+    pull = (o) => o.foot.share ** (1 + gather) * o.foot.len,
+    sum = feet.reduce((a, o) => a + pull(o), 0),
     some = () => {
       let q = rnd() * sum;
-      return feet.find((o) => (q -= o.foot.share * o.foot.len) <= 0) || feet[0];
+      return feet.find((o) => (q -= pull(o)) <= 0) || feet[0];
     };
   for (let t = 0; t < 16 && all.length + feet.length; t++) {
-    const o = feet.length && (!all.length || rnd() < 0.65) ? some() : all[(rnd() * all.length) | 0],
-      l = pavement(o, rnd() < 0.5 ? 1 : -1, rnd() < 0.5 ? 1 : 0, w.j),
+    const o = feet.length && (!all.length || rnd() < 0.65 + 0.3 * gather) ? some() : all[(rnd() * all.length) | 0],
+      side = rnd() < 0.5 ? 1 : -1,
+      d = rnd() < 0.5 ? 1 : 0;
+    let l = pavement(o, side, d, w.j),
       s = rnd() * l.len,
-      q = point(l, s),
-      r = Math.hypot(q[0] - p.x, q[1] - p.z);
+      q = point(l, s);
+    // where many gather they come towards the player, and so pass through the view instead of leaving behind it
+    if (seen && rnd() < gather && Math.sin(q[2]) * (p.x - q[0]) + Math.cos(q[2]) * (p.z - q[1]) < 0) {
+      l = pavement(o, -side, 1 - d, w.j);
+      s = l.len - s;
+      q = point(l, s);
+    }
+    const r = Math.hypot(q[0] - p.x, q[1] - p.z);
     if (r > r1 || r < r0 || on('road', q[0], q[1]) || seen?.(q[0], q[1], r)) continue;
     const c = { x: q[0], z: q[1] };
     if (pushOut(c, 0.3)) continue;
@@ -216,12 +226,16 @@ export function walkOn(w, dt, G) {
   if (d < 0.01) return;
   let y = Math.atan2(q[0] - w.x, q[1] - w.z);
   if (w.dodge) y -= Math.atan2(w.dodge, 1.6);
-  // the player in the way: slow down, then stand
+  // the player in the way: slow down a little and walk round, on the side that is nearer to the way already taken
   const dx = p.x - w.x,
     dz = p.z - w.z,
     r = Math.hypot(dx, dz),
-    ahead = (dx * Math.sin(y) + dz * Math.cos(y)) / (r || 1);
-  if (r < 1.1 && ahead > 0.3 && !G.ride && !G.gon) v *= r < 0.75 ? 0 : 0.35;
+    off = turn(Math.atan2(dx, dz) - y);
+  if (r < 2 && Math.abs(off) < 1.5 && !G.ride && !G.gon) {
+    const clearance = Math.min(1.5, Math.asin(Math.min(1, 0.95 / r)) + (r < 1 ? 0.2 : 0));
+    if (Math.abs(off) < clearance) y += off - (off > 0 ? clearance : -clearance);
+    if (r < 1.1) v *= 0.7;
+  }
   w.yaw += turn(y - w.yaw) * Math.min(1, dt * 5);
   const x0 = w.x,
     z0 = w.z;

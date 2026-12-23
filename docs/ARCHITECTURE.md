@@ -68,7 +68,9 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
   numbers x 4 per person into a small texture; the vertex shader bends the joints. Only the index list changes when
   someone comes nearer than 12.5 m (about 2,200 triangles) or leaves (about 550). Steps follow the distance walked, so
   feet do not slide. They wait for red before crossing, and cars and trams stop for people on the road
-  (`crossing` in `streets.js`). To add a place to sit, push `[x, z, yaw, seat height]` to `W.seats` (`world.js`), or
+  (`crossing` in `streets.js`). `BUSY` in `index.js` says how full a place is, how closely people gather there and
+  whether it stays full on summer nights (all estimated). A skirt or long coat has its own joint: loose while walking,
+  flat on the lap when seated; the leg under it is left out, so nothing can show through. To add a place to sit, push `[x, z, yaw, seat height]` to `W.seats` (`world.js`), or
   give a landmark `seats`. A vehicle's `userData.riders` are empty marks where a passenger may be seated.
   Look at them with `parade([ids], { far, gap, yaw, walk, sit })` in `tools/look.py`.
 - **The gondola** (`koktobe.js`): cabins on one closed loop, slow through stations, the player walks

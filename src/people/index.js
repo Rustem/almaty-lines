@@ -21,30 +21,37 @@ const people = [],
   riders = [];
 let crowd,
   first = true,
-  count = 0;
+  count = 0,
+  gather = 0;
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
   rr = (a, b) => a + rnd() * (b - a);
 
-/* how busy places are, as a share of the cast: docs/research/people.md, all estimated. [x, z, radius, share] */
+/* how busy places are, as a share of the cast: docs/research/people.md, all estimated. [x, z, radius, share, how
+   strongly they gather round the player and on the walk itself, 1 for a promenade that stays full on summer nights] */
 const BUSY = [
-  [40, -700, 190, 1],
-  [955, -881, 160, 1],
-  [130, -560, 170, 0.9],
-  [130, -250, 170, 0.9],
-  [130, 60, 170, 0.9],
-  [130, 350, 170, 0.9],
-  [815, -335, 220, 0.85],
-  [0, -40, 170, 0.8],
-  [835, -60, 120, 0.8],
+  [40, -700, 190, 1, 1, 1],
+  [955, -881, 160, 1, 0.8, 0],
+  [130, -560, 170, 0.9, 0.7, 1],
+  [130, -250, 170, 0.9, 0.7, 1],
+  [130, 60, 170, 0.9, 0.7, 1],
+  [130, 350, 170, 0.9, 0.7, 1],
+  [815, -335, 220, 0.85, 0.5, 0],
+  [0, -40, 170, 0.8, 0, 0],
+  [835, -60, 120, 0.8, 0, 0],
 ];
 function busy(G) {
+  gather = 0;
   if (G.p.top) return G.winter ? 0.4 : 0.6;
-  let b = 0.6;
-  for (const [x, z, r, s] of BUSY) {
-    const d = Math.hypot(G.p.x - x, G.p.z - z);
-    b = Math.max(b, lerp(s, 0.6, clamp((d - r) / 120, 0, 1)));
+  let b = 0.6,
+    walk = 0;
+  for (const [x, z, r, s, g, promenade] of BUSY) {
+    const k = 1 - clamp((Math.hypot(G.p.x - x, G.p.z - z) - r) / 120, 0, 1);
+    b = Math.max(b, lerp(0.6, s, k));
+    gather = Math.max(gather, g * k);
+    walk = Math.max(walk, promenade * k);
   }
-  return b * [0.85, 0.9, 1, 0.55][G.tod] * (G.winter ? 0.75 : 1);
+  const night = G.winter ? 0.55 : lerp(0.55, 1, walk);
+  return b * [0.85, 0.9, 1, night][G.tod] * (G.winter ? 0.75 : 1);
 }
 
 function person(kind, list, more) {
@@ -156,17 +163,21 @@ function lead(w, dt, G, want) {
   }
   if (w.top) Object.assign(w, { top: false, mode: 'off', line: null });
   const d = Math.hypot(w.x - p.x, w.z - p.z);
-  if (w.mode === 'off' || d > 140 || (!want && !seen(w.x, w.z))) {
+  if (w.mode === 'off' || d > 140 || (d > 140 - 75 * gather && !seen(w.x, w.z)) || (!want && !seen(w.x, w.z))) {
     w.on = false;
     w.mode = 'off';
     if (!want || (!first && budget-- <= 0)) return;
-    if (!place(w, p, first ? 3 : 40, first ? 110 - 40 * count : 128, first ? null : seen)) return;
+    // in a busy place half of them come from near by, behind the player's back, and half from the far end of the view
+    const close = gather > 0 && rnd() < 0.5 * gather,
+      r0 = first ? 3 : close ? 15 : 40 + 50 * gather,
+      r1 = first ? 110 - 40 * count - 8 * gather : close ? 65 : 128;
+    if (!place(w, p, r0, r1, first ? null : seen, gather)) return;
     w.on = w.fresh = true;
   }
   if (w.mode === 'walk' && (w.rest -= dt) < 0) {
     // stop for a while: to talk, to look at a phone, to look around
     w.rest = rr(45, 170);
-    if (w.look.phone || w.group.length > 1) Object.assign(w, { mode: 'stop', pause: rr(7, 24) });
+    if (d > 3 && (w.look.phone || w.group.length > 1)) Object.assign(w, { mode: 'stop', pause: rr(7, 24) });
   }
   walkOn(w, dt, G);
 }
@@ -362,7 +373,7 @@ function board(G) {
         want.add(r);
       }
   for (const w of riders)
-    if (w.on && !want.has(w.place)) {
+    if (w.place && !want.has(w.place)) {
       w.on = false;
       w.place.who = null;
       w.place = null;
@@ -422,6 +433,18 @@ function updatePeds(dt, G) {
       if (!G.p.top && !first && Math.hypot(v.x - p.x, v.z - p.z) < 60) alight(v, G);
     }
   }
+  // nobody stands in the player's face
+  if (!G.ride && !G.gon && !parading)
+    for (const w of leaders)
+      for (const f of w.group) {
+        const dx = f.x - p.x,
+          dz = f.z - p.z,
+          d = Math.hypot(dx, dz);
+        if (!f.on || d > 0.8 || d < 0.01) continue;
+        const k = Math.min(0.8 - d, 2.5 * dt) / d;
+        f.x += dx * k;
+        f.z += dz * k;
+      }
   first = false;
   for (const w of people) {
     if (parading) stage(w, dt, G);
