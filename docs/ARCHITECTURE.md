@@ -26,8 +26,10 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/bikes.js` | Bicycles and scooters: where they stand, the player's ride (`G.bike`), other riders. |
 | `src/bikeforms.js` | Their shapes: bicycles, scooter, dock, riders, the player's hands, and the one material for all. |
 | `src/koktobe.js` | Gondola on its real line, hilltop park, TV tower. |
+| `src/sound.js` | All sound, synthesised: see "Sound" below. |
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
-| `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
+| `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, frame loop, boot. `plant()` fills a chunk. |
+| `src/sound-more.js` | The sounds of the metro, bicycles and rain, added through `sound.layer()` and its neighbours. |
 | `src/range.js` | The land around the city out to the real crest, its colours and snow, and the air (`AIR`, `hazy()`). |
 | `src/outskirts.js` | The city past the edge of the map: invented houses and trees on the real slope, made when somebody comes near. |
 | `src/light.js` | Sun position by month and hour, snow line, street lamps, lit windows far off, TV tower lights, rain and snow. |
@@ -263,6 +265,24 @@ was not measured again. Starting targets, to be validated on a real
 mid-range phone: at most about 250 draw calls and 300k triangles in view, 30 fps sustained, first
 playable screen within 5 seconds on 4G. The game already lowers its render resolution when the
 frame rate drops (`ratio`, `G.low` in `game.js`); keep that safety net.
+
+## Sound
+
+`sound.js` synthesises everything with Web Audio; there are no recordings. Nothing exists until the player taps
+(`sound.start()` in `start()`); the Sound button mutes and suspends the audio context, as does hiding the page.
+While the context is not running (a call, Siri) nothing is scheduled, or it would all go off together afterwards;
+any touch or click wakes it. `sound.update()` runs with the HUD, about six times a second, and reads the world itself (vehicles, cars, walkers, the
+ground underfoot, season, time of day); `game.js` only says where the camera is (`sound.connect`). Looping voices are
+few and fixed (two nearest trams/buses, four nearest cars, beds, water, people); bells, birds and steps are one-shots.
+Inside a vehicle or cabin the street goes through a low-pass filter. Rivers and fountains are real places
+(`public/data/sound.json`, from `tools/osm/sound.py`); an aryk along every street is an assumption.
+
+A new system (metro, bikes) adds its sounds without editing the file: `sound.one(name, fn)` with `G.sound(name, at)`,
+`sound.layer({build, update})` for a continuous sound, `sound.surface(fn)` for footsteps, `sound.space(fn)` to muffle
+the street (a tunnel). The header of `sound.js` gives the signatures.
+
+`tools/soundcheck.py` renders scenes offline, prints peak and loudness and writes WAV files to `tools/out/sound/`.
+Every pitch and level is estimated, and as of December 2026 **nobody has listened to it**.
 
 ## Test hooks
 

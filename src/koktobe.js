@@ -86,6 +86,10 @@ const cableSup = (() => {
     }
   return S;
 })();
+/* how far along the line each pylon stands (the ends of cableSup are inside the stations) */
+const PYLONS = cableSup.slice(2, -2).map(([w]) => w);
+/* the wishing apple, moved with the park from the frame it was drawn in */
+const APPLE = [948 + DX, 1046 + DZ];
 function cableY(w) {
   if (KT.old) return ropeY(cableSup, w);
   let i = 0;
@@ -751,8 +755,8 @@ function buildKokTobe(C) {
       }
     }
     // wishing apple
-    const ax = 948,
-      az = 1046;
+    const ax = APPLE[0] - DX,
+      az = APPLE[1] - DZ;
     B.lathe(
       'plain',
       ax,
@@ -1114,4 +1118,4 @@ function moveKokTobe(time, C) {
   }
 }
 
-export { KT, TOWER_PARTS, cableY, cabins, buildKokTobe, TOPWALK, moveKokTobe };
+export { KT, TOWER_PARTS, PYLONS, APPLE, cableY, cabins, buildKokTobe, TOPWALK, moveKokTobe };

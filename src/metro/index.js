@@ -183,6 +183,8 @@ function walkUnder(dt) {
   const e = Math.min(1, dt * 10);
   q.mx = lerp(q.mx, mx * sp, e);
   q.mz = lerp(q.mz, mz * sp, e);
+  p.mx = q.mx; // for the sound of the steps
+  p.mz = q.mz;
   floorAt(b, q.x, q.z - s, q.y);
   const carry = b.belt,
     n = Math.max(1, Math.ceil((Math.hypot(q.mx, Math.abs(q.mz) + Math.abs(carry)) * dt) / 0.12));

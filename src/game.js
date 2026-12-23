@@ -55,7 +55,7 @@ import {
   leave as leaveBike,
   mapBikes,
   offer,
-  reach,
+  reach as reachBike,
   ride as rideBike,
   riders,
   ring,
@@ -70,6 +70,8 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
 import { kioskLight, kiosks, placeKiosks, planKiosks } from './kiosks.js';
 import { placePlates, planPlates, plates } from './nameplates.js';
 import { second } from './cars-then.js';
+import { sound } from './sound.js';
+import './sound-more.js';
 
 const LANDMARKS = placesThen(PLACES);
 {
@@ -909,184 +911,23 @@ const LANDMARKS = placesThen(PLACES);
     for (const m of leafy()) isBare ? m.color.setRGB(0.5, 0.47, 0.45) : m.color.copy(m.userData.c).multiply(LEAF);
   }
 
-  /* ---------- sound, all synthesised ---------- */
-  let AC,
-    snd = {};
+  /* ---------- sound: made in sound.js ---------- */
   G.mute = false;
-  function initSound() {
-    if (AC) return;
-    try {
-      AC = new (window.AudioContext || window.webkitAudioContext)();
-    } catch (e) {
-      return;
-    }
-    const out = AC.createGain();
-    out.gain.value = 0.5;
-    out.connect(AC.destination);
-    snd.out = out;
-    const nb = AC.createBuffer(1, AC.sampleRate * 3, AC.sampleRate),
-      d = nb.getChannelData(0);
-    let l = 0;
-    for (let i = 0; i < d.length; i++) {
-      l = l * 0.97 + (Math.random() * 2 - 1) * 0.1;
-      d[i] = l * 2.2 + (Math.random() * 2 - 1) * 0.12;
-    }
-    const noise = (type, f, q = 0.7) => {
-      const s = AC.createBufferSource();
-      s.buffer = nb;
-      s.loop = true;
-      const b = AC.createBiquadFilter();
-      b.type = type;
-      b.frequency.value = f;
-      b.Q.value = q;
-      const g = AC.createGain();
-      g.gain.value = 0;
-      s.connect(b).connect(g).connect(out);
-      s.start(0, Math.random() * 2);
-      return { g: g.gain, f: b.frequency };
-    };
-    snd.city = noise('lowpass', 420);
-    snd.river = noise('bandpass', 1100, 0.5);
-    snd.roll = noise('lowpass', 300);
-    snd.rain = noise('highpass', 1800, 0.3);
-    const o = AC.createOscillator(),
-      o2 = AC.createOscillator(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
-    o.type = 'sawtooth';
-    o2.type = 'triangle';
-    f.type = 'lowpass';
-    f.frequency.value = 300;
-    g.gain.value = 0;
-    o.connect(f);
-    o2.connect(f);
-    f.connect(g).connect(out);
-    o.start();
-    o2.start();
-    snd.eng = { o, o2, f, g: g.gain };
-  }
-  function tone(f, t0, d, v, type = 'sine') {
-    if (!AC || G.mute) return;
-    const t = AC.currentTime + t0,
-      o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = type;
-    o.frequency.value = f;
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(v, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0008, t + d);
-    o.connect(g).connect(snd.out);
-    o.start(t);
-    o.stop(t + d + 0.05);
-  }
   G.riders = riders;
-  G.sound = (k, v) => {
-    const d = v ? Math.hypot(v.x - G.p.x, v.z - G.p.z) : 0,
-      a = v === G.ride?.v ? 1 : clamp(1 - d / 90, 0, 1);
-    if (a <= 0) return;
-    if (k === 'bell')
-      for (const t of [0, 0.16, 0.32]) {
-        tone(1480, t, 0.5, 0.16 * a);
-        tone(2370, t, 0.35, 0.09 * a);
-        tone(3890, t, 0.2, 0.05 * a);
-      }
-    if (k === 'horn') {
-      tone(330, 0, 0.4, 0.12 * a, 'sawtooth');
-      tone(415, 0, 0.4, 0.1 * a, 'sawtooth');
-    }
-    if (k === 'door') {
-      tone(160, 0, 0.25, 0.1 * a, 'sawtooth');
-      tone(90, 0.25, 0.15, 0.16 * a, 'square');
-    }
-    if (k === 'ring')
-      for (const t of [0, 0.13]) {
-        tone(2350, t, 0.55, 0.09 * a);
-        tone(3720, t, 0.4, 0.05 * a);
-      }
-    if (k === 'kerb') tone(105, 0, 0.09, 0.16 * a, 'triangle');
-    if (k === 'thud') tone(70, 0, 0.25, 0.5 * a, 'square');
-    if (k === 'ding') {
-      tone(784, 0, 0.5, 0.12);
-      tone(988, 0.18, 0.7, 0.12);
-    }
-    if (k === 'stamp') {
-      tone(523, 0, 0.3, 0.12);
-      tone(659, 0.1, 0.3, 0.12);
-      tone(784, 0.2, 0.6, 0.14);
-    }
-  };
-  let bird = 3;
-  /* metres to running water, roughly */
-  function wetness() {
-    for (const r of [0, 8, 18, 32])
-      for (let a = 0; a < 6; a++)
-        if (on('water', G.p.x + Math.sin(a * 1.05) * r, G.p.z + Math.cos(a * 1.05) * r)) return r;
-    return 99;
-  }
-  function updateSound(dt) {
-    if (!AC || !G.started) return;
-    const t = AC.currentTime,
-      set = (p, v) => p.setTargetAtTime(G.mute ? 0 : v, t, 0.15),
-      rd = METRO.inside ? 99 : wetness();
-    if (METRO.inside) {
-      const v = METRO.hum();
-      for (const k of ['city', 'river']) set(snd[k].g, 0);
-      set(snd.roll.g, clamp(v / 14, 0, 1) * 0.5);
-      set(snd.eng.g, v > 0.3 ? 0.03 : 0);
-      snd.eng.o.frequency.setTargetAtTime(80 + v * 26, t, 0.15);
-      snd.eng.o2.frequency.setTargetAtTime(120 + v * 39, t, 0.15);
-      snd.eng.f.frequency.setTargetAtTime(420 + v * 30, t, 0.2);
-      return;
-    }
-    set(snd.city.g, 0.1);
-    set(snd.river.g, clamp(1 - rd / 45, 0, 1) * 0.35);
-    let b = null,
-      m = 70;
-    for (const v of fleet) {
-      const d = v === G.ride?.v ? 0 : Math.hypot(v.x - G.p.x, v.z - G.p.z);
-      if (d < m) {
-        m = d;
-        b = v;
-      }
-    }
-    if (b) {
-      const a = (1 - m / 70) ** 1.6,
-        s = Math.abs(b.v),
-        E = snd.eng;
-      set(E.g, a * (b.kind === 'bus' ? 0.1 : s > 0.3 ? 0.055 : 0.015));
-      const f = b.kind === 'tram' ? 60 + s * 17 : b.kind === 'trolley' ? 110 + s * 46 : 34 + (s % 5) * 9 + s * 2.2;
-      E.o.frequency.setTargetAtTime(f, t, 0.12);
-      E.o2.frequency.setTargetAtTime(f * 1.5, t, 0.12);
-      E.f.frequency.setTargetAtTime(b.kind === 'bus' ? 260 + s * 20 : 380 + s * 50, t, 0.2);
-      set(snd.roll.g, a * clamp(s / 10, 0, 1) * (b.kind === 'tram' ? 0.5 : 0.28));
-      if (b.kind === 'tram' && s > 1.5 && a > 0.15) {
-        b.clk = (b.clk || 0) - dt * s;
-        if (b.clk < 0) {
-          b.clk = 12;
-          for (const q of [0, 0.09]) tone(95, q, 0.07, 0.22 * a, 'square');
-        }
-      }
-    } else {
-      const k = G.bike,
-        s = Math.abs(k?.v || 0);
-      set(snd.eng.g, k?.kind === 'scooter' ? clamp(s / 5, 0, 1) * 0.012 : 0);
-      set(snd.roll.g, clamp(s / 8, 0, 1) * 0.16);
-      if (k?.kind === 'scooter') {
-        snd.eng.o.frequency.setTargetAtTime(150 + s * 62, t, 0.1);
-        snd.eng.o2.frequency.setTargetAtTime(300 + s * 124, t, 0.1);
-        snd.eng.f.frequency.setTargetAtTime(900, t, 0.2);
-      }
-    }
-    set(snd.rain.g, (G.wet || 0) * (G.ride || G.gon ? 0.12 : 0.3));
-    bird -= dt;
-    if (bird < 0) {
-      bird = rr(2, 7);
-      if (cur.night < 0.5 && !G.winter && !G.rain && !G.ride) {
-        const f = rr(2600, 4200);
-        for (let i = 0; i < 4; i++) tone(f * rr(0.9, 1.15), i * 0.11, 0.08, 0.018);
-      }
-    }
-  }
+  G.audio = sound; // tools/ measure through it
+  G.sound = (k, v) => sound.play(k, v);
+  const ears = { x: 0, z: 0, fx: 0, fz: 1 },
+    heard = { G, ear: ears },
+    gaze = new THREE.Vector3();
+  sound.connect(() => {
+    cam.getWorldDirection(gaze);
+    const l = Math.hypot(gaze.x, gaze.z) || 1;
+    ears.x = cam.position.x;
+    ears.z = cam.position.z;
+    ears.fx = gaze.x / l;
+    ears.fz = gaze.z / l;
+    return heard;
+  });
 
   /* ---------- controls ---------- */
   const keys = {},
@@ -1751,8 +1592,8 @@ const LANDMARKS = placesThen(PLACES);
     if (Math.abs(v.v) > 0.4) return toast('Doors stay shut while moving', '');
     v.v = 0;
     v.doorT = v.doorT ? 0 : 1;
+    if (!v.doorT) return; // shutting is heard by itself, in sound.js
     G.sound('door', v);
-    if (!v.doorT) return;
     let s = null,
       m = 11;
     for (const q of v.path.stops) {
@@ -2126,7 +1967,7 @@ const LANDMARKS = placesThen(PLACES);
         }
       }
     }
-    nearB = r || G.gon || G.bike || nearC ? null : reach(G);
+    nearB = r || G.gon || G.bike || nearC ? null : reachBike(G);
     waveV = null;
     if (!r && !nearV && !nearB && !G.gon && !G.bike && !p.top && !nearC) {
       let m = 48;
@@ -2618,7 +2459,7 @@ const LANDMARKS = placesThen(PLACES);
       if (hT < 0) {
         hT = 0.16;
         hud();
-        updateSound(0.16);
+        sound.update();
       }
       return;
     }
@@ -2701,7 +2542,7 @@ const LANDMARKS = placesThen(PLACES);
       visible();
       hud();
       ledBoards();
-      updateSound(0.16);
+      sound.update();
       undergrowth();
       if (envDirty && G.time - envAt > 0.7) reflect();
     }
@@ -2750,8 +2591,8 @@ const LANDMARKS = placesThen(PLACES);
   function start() {
     if (G.started || !G.ready) return;
     G.started = true;
-    initSound();
-    AC?.resume?.();
+    sound.mute(G.mute);
+    sound.start();
     $('title').classList.add('off');
     setTimeout(() => ($('title').hidden = true), 700);
     $('hud').hidden = false;
@@ -3180,6 +3021,7 @@ const LANDMARKS = placesThen(PLACES);
   $('snd').onclick = () => {
     G.mute = !G.mute;
     $('snd').textContent = G.mute ? 'Sound off' : 'Sound on';
+    sound.mute(G.mute);
   };
   const spot = () => [G.p.x, G.p.z, G.p.yaw];
   eraButtons($('when'));
@@ -3229,7 +3071,7 @@ const LANDMARKS = placesThen(PLACES);
       riders,
       standing,
       slots: () => [...slots.values()].flat(),
-      reach,
+      reach: reachBike,
       leaveBike,
       city: () => city,
       furniture: () => props,

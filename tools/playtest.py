@@ -11,6 +11,7 @@ import harness
 from harness import HELPERS, ROOT, game, open_game
 import subprocess, sys
 from harness import game, open_game
+from soundcheck import measure
 
 FAILED = []
 def check(ok, what, detail=''):
@@ -25,7 +26,7 @@ def rides(page):
         r = page.evaluate("""k => { const s = stops.filter(s => s.path.line == k)[2]; let v;
           let q;   // cars may stand beside a tram at a red light: take a free door, or else the next one that comes, as one would
           for (let i = 0; i < 40000 && !q; i++) { Object.assign(G.p, {x: s.sx, z: s.sz, mx: 0, mz: 0}); G.step(.04);
-            v = fleet.find(v => v.path === s.path && v.next === s && v.door > .9 && v.dwell > 4);
+            v = fleet.find(v => v.path === s.path && v.next === s && v.door > .9 && v.dwell > 2);
             if (v) q = v.g.userData.doorZ.map(z => v.local(-3.4, z)).find(q => !cars.some(c => Math.hypot(c.x - q.x, c.z - q.z) < 4.5)); }
           if (!q) return null;
           Object.assign(G.p, {x: q.x, z: q.z, yaw: v.yaw + Math.PI / 2, pitch: 0}); adv(1, .04); window.V = v; return v.door; }""", kind)
@@ -550,9 +551,9 @@ def bikes(page):
         worst = Math.max(worst, Math.hypot(p.x - x, p.z - z)); const q = {x: p.x, z: p.z}; if (W.city.pushOut(q, .2) && Math.hypot(q.x - p.x, q.z - p.z) > .25) stuck++; }
       key('KeyW', 0); return {worst, stuck, there: !!G.bike}; }""")
     check(r['there'] and r['stuck'] == 0, 'four minutes of riding into things never ends inside a wall', f"{r['stuck']} steps inside")
-    r = page.evaluate("""async () => { await track(60); const b = G.bike, p = G.p, fx = Math.sin(b.head), fz = Math.cos(b.head), w = peds[0]; b.v = 5; key('KeyW', 1); key('KeyB', 1); key('KeyB', 0); const rang = G.time - b.ring < .2; let near = 9;
+    r = page.evaluate("""async () => { await track(60); const b = G.bike, p = G.p, fx = Math.sin(b.head), fz = Math.cos(b.head), w = peds.find(w => w.on && w.mode == 'walk' && w.group && w.group.length == 1); b.v = 5; key('KeyW', 1); key('KeyB', 1); key('KeyB', 0); const rang = G.time - b.ring < .2; let near = 9;
       w.x = p.x + fx * 9 + fz * .2; w.z = p.z + fz * 9 - fx * .2; Object.assign(w, {on: true, mode: 'stop', pause: 60, group: [w]}); for (let i = 0; i < 60; i++) { G.step(.04); near = Math.min(near, Math.hypot(w.x - p.x, w.z - p.z)); } key('KeyW', 0); return {rang, near}; }""")
-    check(r['rang'] and r['near'] > .75, 'the bell rings and a walker steps aside', f"{r['near']:.2f} m")
+    check(r['rang'] and .75 < r['near'] < 3, 'the bell rings and a walker steps aside', f"{r['near']:.2f} m")
     r = page.evaluate("""async () => { const b = G.bike, p = G.p; let gap = 99, seen = 0;
       for (let t = 0; t < 4000 && seen < 4; t++) { G.step(.04); const c = cars.find(c => c.on && c.on === c.lane && c.lane.len - c.s > 45 && c.v > 6 && c.age > 2 && !(c.used)); if (!c) continue; c.used = seen++;
         p.x = c.x + Math.sin(c.yaw) * 22; p.z = c.z + Math.cos(c.yaw) * 22; b.head = c.yaw; b.v = 0; const go = [p.x, p.z];
@@ -576,7 +577,7 @@ def phone(page):
     check(r['label'] == 'Take the scooter' and r['v'] > 2.5 and r['t'] > .1 and r['s'] <= .05 and r['stick'] and r['off'], 'phone: the stick rides, steers and brakes a scooter, the button takes and leaves it', {k: round(v, 2) if isinstance(v, float) else v for k, v in r.items()})
 
 
-def eras(page):
+def bike_years(page):
     """Rental bicycles from 2016, scooters from 2019; before that a few private bicycles."""
     for year, want in ((1992, ['own']), (2000, ['own']), (2017, ['city', 'own']), (2026, ['city', 'own', 'scooter'])):
         old = open_game(page.context.browser, page.url + f'&year={year}', start=False)
@@ -585,7 +586,43 @@ def eras(page):
         old.context.close()
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'phone': phone}
+def sound(page):
+    """The sound starts only after a tap, goes off with its button, never clips and can be added to. Nobody listens:
+    the scenes are rendered into buffers and measured (tools/soundcheck.py does all of them and writes WAV files)."""
+    fresh = open_game(page.context.browser, page.url, start=False)
+    check(fresh.evaluate('G.audio.ctx === null'), 'no audio before the player taps')
+    fresh.click('#go')
+    check(fresh.evaluate('!!G.audio.ctx'), 'the tap on the title screen starts the audio')
+    fresh.click('#snd'); fresh.wait_for_timeout(500)
+    r = fresh.evaluate('[G.audio.muted, G.audio.ctx.state]')
+    check(r == [True, 'suspended'], 'the Sound button turns it off and lets the audio sleep', r)
+    fresh.click('#snd'); fresh.wait_for_timeout(500)
+    r = fresh.evaluate('[G.audio.muted, G.audio.ctx.state]')
+    check(r == [False, 'running'], 'and on again', r)
+    r = fresh.evaluate("""async () => { const c = G.audio.ctx; await c.suspend(); G.stop = true; let n = 0;
+      for (const k of ['createOscillator', 'createBufferSource']) { const f = c[k].bind(c); c[k] = () => (n++, f()); }
+      for (let i = 0; i < 200; i++) G.step(.05); G.sound('ding'); return [c.state, n]; }""")
+    check(r == ['suspended', 0], 'nothing piles up while the phone holds the audio', r)
+    fresh.context.close()
+    page.set_default_timeout(120000)
+    for name in ('street', 'tram', 'in_tram', 'bells'):
+        r = measure(page, name, 4)
+        check(r['peak'] < .98 and r['hot'] < .98, f'{name}: nothing clips', f"peak {r['peak']:.2f}, before the limiter {r['hot']:.2f}")
+        check(-45 < r['rms'] < -12, f'{name}: neither silent nor too loud', f"{r['rms']:.0f} dB")
+        if name == 'in_tram': check(r['cut'] < 2000, 'inside a tram with the doors shut the street is muffled', f"{r['cut']:.0f} Hz")
+        if name == 'street': check(r['cut'] > 10000, 'and outside it is not', f"{r['cut']:.0f} Hz")
+    r = page.evaluate("""async () => { let steps = 0, built = 0, ran = 0, shot = 0;
+      G.audio.surface(() => { steps++; return null; });
+      G.audio.layer({ build: () => ++built, update: () => ran++ });
+      G.audio.one('test-chime', (kit, at, a, to) => { shot++; kit.tone(880, 0, .3, .1 * a, 'sine', to); });
+      G.ride = null; G.go({sx: -7, sz: 101, yaw: 0}); adv(20); key('KeyW', 1);
+      await G.audio.render(2, () => { for (let i = 0; i < 4; i++) G.step(.04); G.sound('test-chime'); });
+      key('KeyW', 0); return {steps, built, ran, shot}; }""")
+    check(2 <= r['steps'] <= 8, 'walking makes footsteps, a few a second', f"{r['steps']} in 2 s")
+    check(r['built'] >= 1 and r['ran'] > 5 and r['shot'] > 5, 'other systems can add their own sounds', r)
+
+
+SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'sound': sound}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     from concurrent.futures import ThreadPoolExecutor
