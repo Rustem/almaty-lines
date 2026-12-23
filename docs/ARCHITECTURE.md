@@ -66,6 +66,8 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
   instanced meshes every 7 m, so taking or leaving one is moving an entry and `dirty = true`. Speed comes from watts per
   kilogram against rolling, air and the real slope. Cyclists' legs turn in the vertex shader. Other riders follow cycle
   paths, else the street edge; cars see them through `G.riders`. Years: docks from 2016, scooters from 2019.
+  Shapes are single-sided: a new part in `bikeforms.js` must wind its triangles outwards, or it shows its inside. Bodies
+  are one closed `loft`; the city bicycle's rear panel is an outline measured from the 2019 station photo.
 - **`arrivals()`**: predicts seconds to each stop from distance, stops and junctions on the way.
   The three constants per line were fitted by `tools/calibrate.py` against the simulation. Refit
   them whenever routes, speeds or signals change.

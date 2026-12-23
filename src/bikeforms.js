@@ -61,7 +61,7 @@ class Mold {
       });
     const A = ring(a, r0),
       B = ring(b, r1);
-    for (let i = 0; i < seg; i++) this.i.push(A[i], B[i], B[i + 1], A[i], B[i + 1], A[i + 1]);
+    for (let i = 0; i < seg; i++) this.i.push(A[i], B[i + 1], B[i], A[i], A[i + 1], B[i + 1]);
     if (cap)
       for (const [q, r, n] of [
         [a, r0, -1],
@@ -69,13 +69,65 @@ class Mold {
       ]) {
         if (r < 0.012) continue;
         const R = ring(q, r, n);
-        for (let i = 1; i < seg - 1; i++) n > 0 ? this.i.push(R[0], R[i + 1], R[i]) : this.i.push(R[0], R[i], R[i + 1]);
+        for (let i = 1; i < seg - 1; i++) n > 0 ? this.i.push(R[0], R[i], R[i + 1]) : this.i.push(R[0], R[i + 1], R[i]);
       }
     return this;
   }
   path(pts, r, seg, color, wide) {
     for (let i = 0; i + 1 < pts.length; i++)
       this.tube(pts[i], pts[i + 1], r, r, seg, color, wide, i === 0 || i === pts.length - 2);
+    return this;
+  }
+  /* closed soft body through rings [y, z, half width, half depth, lean forward], from the bottom up. Neighbours share
+     their ring, so nothing can open between them */
+  loft(rings, color, seg = 12) {
+    const soft = (v) => Math.sign(v) * Math.abs(v) ** 0.85, // a little squarer than an ellipse
+      P = rings.map(([y, z, rx, rz, lean]) =>
+        Array.from({ length: seg + 1 }, (_, i) => {
+          const t = ((i % seg) / seg) * Math.PI * 2,
+            f = soft(Math.cos(t)) * rz;
+          return new THREE.Vector3(soft(Math.sin(t)) * rx, y - Math.sin(lean) * f, z + Math.cos(lean) * f);
+        }),
+      ),
+      a = new THREE.Vector3(),
+      b = new THREE.Vector3(),
+      last = rings.length - 1,
+      o = P.map((R, j) =>
+        R.map((q, i) => {
+          a.subVectors(R[(i + 1) % seg], R[(i + seg - 1) % seg]);
+          b.subVectors(P[Math.min(j + 1, last)][i], P[Math.max(j - 1, 0)][i]);
+          a.cross(b).normalize();
+          return this.v(q.x, q.y, q.z, a.x, a.y, a.z, color);
+        }),
+      );
+    for (let j = 0; j < last; j++)
+      for (let i = 0; i < seg; i++) {
+        const [q, r, t, u] = [o[j][i], o[j][i + 1], o[j + 1][i], o[j + 1][i + 1]];
+        this.i.push(q, r, u, q, u, t);
+      }
+    for (const [j, s] of [
+      [0, -1],
+      [last, 1],
+    ]) {
+      const l = rings[j][4],
+        R = P[j].map((q) => this.v(q.x, q.y, q.z, 0, Math.cos(l) * s, Math.sin(l) * s, color));
+      for (let i = 1; i < seg - 1; i++) s > 0 ? this.i.push(R[0], R[i], R[i + 1]) : this.i.push(R[0], R[i + 1], R[i]);
+    }
+    return this;
+  }
+  /* upright flat piece of any outline [z, y], seen from both sides, with an optional hole */
+  plate(x, edge, color, hole = []) {
+    const V = (l) => l.map(([z, y]) => new THREE.Vector2(z, y)),
+      all = [...edge, ...hole],
+      tris = THREE.ShapeUtils.triangulateShape(V(edge), hole.length ? [V(hole)] : []);
+    for (const s of [1, -1]) {
+      const o = all.map(([z, y]) => this.v(x, y, z, s, 0, 0, color));
+      for (const [a, b, c] of tris) {
+        const [p, q, r] = [all[a], all[b], all[c]],
+          left = (q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]);
+        left * s > 0 ? this.i.push(o[a], o[b], o[c]) : this.i.push(o[a], o[c], o[b]);
+      }
+    }
     return this;
   }
   /* flat piece seen from both sides */
@@ -166,7 +218,7 @@ class Mold {
           b = o[i * (m + 1) + k + 1],
           c = o[(i + 1) * (m + 1) + k],
           d = o[(i + 1) * (m + 1) + k + 1];
-        this.i.push(a, b, d, a, d, c);
+        this.i.push(a, d, b, a, c, d);
       }
     if (R < 0.2) return this.tube([-0.03, y, z], [0.03, y, z], R * 0.62, R * 0.62, 8, rim);
     for (let i = 0; i < n; i++) {
@@ -212,6 +264,45 @@ const GREEN = '#8cc63f',
   TEAL = '#17a398';
 export const GRIP = { city: [0.27, 1.09, 0.22], own: [0.28, 1.03, 0.36], scooter: [0.25, 1.13, 0.29] };
 
+/* the city bicycle's rear panel: metres forward of and above the hub */
+const GUARD = {
+  top: [
+    [0.242, 0.262],
+    [0.183, 0.321],
+    [0.087, 0.364],
+    [-0.025, 0.378],
+    [-0.138, 0.361],
+    [-0.25, 0.319],
+    [-0.357, 0.243],
+  ],
+  under: [
+    [-0.244, 0.24],
+    [-0.194, 0.213],
+    [-0.003, 0.085],
+    [0.037, 0.07],
+    [0.143, 0.083],
+    [0.169, 0.13],
+    [0.225, 0.22],
+  ],
+  greenTop: [
+    [0.226, 0.262],
+    [0.16, 0.307],
+    [0.07, 0.344],
+    [-0.025, 0.356],
+    [-0.126, 0.343],
+    [-0.239, 0.305],
+    [-0.32, 0.2565],
+  ],
+  greenUnder: [
+    [-0.242, 0.253],
+    [-0.19, 0.226],
+    [-0.018, 0.11],
+    [0.025, 0.139],
+    [0.098, 0.147],
+    [0.132, 0.17],
+    [0.205, 0.234],
+  ],
+};
 /* what does not turn with the handlebar */
 function body(m, kind, fine) {
   const s = fine ? 10 : 5;
@@ -290,32 +381,30 @@ function body(m, kind, fine) {
         SILVER,
       );
     m.box(0.062, 0.24, -0.27, 0.02, 0.12, 0.46, '#1b1d1f');
-    // deep rear guard over the upper half of the wheel
-    const n = fine ? 14 : 7;
-    for (const x of [-0.06, 0.06])
-      for (let i = 0; i < n; i++) {
-        const t = (k) => -1.25 + (2.55 * k) / n,
-          P = (a, r) => [x, WR + Math.cos(a) * r, -WB - Math.sin(a) * r],
-          lo = (k) => 0.13 + 0.09 * Math.sin((k / n) * Math.PI);
-        m.sheet([P(t(i), lo(i)), P(t(i), 0.355), P(t(i + 1), 0.355), P(t(i + 1), lo(i + 1))], GREEN);
-        m.sheet([P(t(i), 0.355), P(t(i), 0.378), P(t(i + 1), 0.378), P(t(i + 1), 0.355)], '#18264f');
-        if (x > 0) {
-          const Q = (a, u) => [u, WR + Math.cos(a) * 0.378, -WB - Math.sin(a) * 0.378];
-          m.sheet([Q(t(i), -0.06), Q(t(i), 0.06), Q(t(i + 1), 0.06), Q(t(i + 1), -0.06)], '#18264f');
-        }
-      }
-    // the light lies on the guard's edge, half way down behind
-    const a = 0.8;
-    m.box(
-      0,
-      WR + Math.cos(a) * 0.38 - 0.03,
-      -WB - Math.sin(a) * 0.38 - 0.03,
-      0.06,
-      0.06,
-      0.045,
-      'tail',
-      1 / Math.tan(a),
-    );
+    // solid rear panel, outline measured from station-2019.jpg: green, bordered dark blue, down to just above the hub
+    const curve = (pts, n) =>
+        new THREE.SplineCurve(pts.map(([f, u]) => new THREE.Vector2(f - WB, u + WR)))
+          .getPoints(n)
+          .map((q) => [q.x, q.y]),
+      at = (pts) => pts.map(([f, u]) => [f - WB, u + WR]),
+      n = fine ? 20 : 9,
+      top = curve(GUARD.top, n),
+      edge = [...top, ...at(GUARD.under)],
+      field = [...curve(GUARD.greenTop, n), ...at(GUARD.greenUnder)];
+    for (const x of [-0.06, 0.06]) m.plate(x, edge, '#18264f', field).plate(x, field, GREEN);
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [top[i], top[i + 1]];
+      m.sheet(
+        [
+          [-0.06, a[1], a[0]],
+          [0.06, a[1], a[0]],
+          [0.06, b[1], b[0]],
+          [-0.06, b[1], b[0]],
+        ],
+        '#18264f',
+      );
+    }
+    m.box(0, WR + 0.265, -WB - 0.342, 0.06, 0.05, 0.04, 'tail', 1.4); // the light lies on the panel's edge, behind
   } else {
     const head = [0, 0.84, 0.36],
       low = [0, 0.74, 0.39],
@@ -513,7 +602,7 @@ function hands(m, kind) {
 }
 
 /* ---------- the rider ---------- */
-const HIP = [0.9, -0.2],
+const HIP = [0.97, -0.2],
   CRANK = [0.29, -0.05, 0.16],
   LEG = 0.42;
 /* thigh, shin and foot of a pedalling leg: twin of the vertex shader below */
@@ -536,13 +625,14 @@ function legs(m) {
         const l = Math.hypot(y1 - y0, z1 - z0),
           uy = (y1 - y0) / l,
           uz = (z1 - z0) / l;
-        m.leg = { part, side, at: (x, y, z) => [x, y0 + uy * y + uz * z, z0 + uz * y - uy * z] };
+        m.leg = { part, side, at: (x, y, z) => [x, y0 + uy * y - uz * z, z0 + uz * y + uy * z] };
       };
     on(1, ...HIP, q.ky, q.kz);
-    m.tube([side * 0.085, 0, 0], [side * 0.095, LEG, 0], 0.085, 0.06, 7, 'trousers');
-    m.ball(side * 0.095, LEG, 0, 0.06, 0.06, 0.06, 'trousers', 7);
+    m.ball(side * 0.085, 0, 0, 0.085, 0.085, 0.085, 'trousers', 8);
+    m.tube([side * 0.085, 0, 0], [side * 0.095, LEG, 0], 0.085, 0.06, 8, 'trousers', 1, false);
+    m.ball(side * 0.095, LEG, 0, 0.061, 0.061, 0.061, 'trousers', 8);
     on(2, q.ky, q.kz, q.ay, q.az);
-    m.tube([side * 0.095, 0, 0], [side * 0.1, LEG - 0.02, 0], 0.06, 0.045, 7, 'trousers');
+    m.tube([side * 0.095, 0, 0], [side * 0.1, LEG - 0.02, 0], 0.06, 0.045, 8, 'trousers');
     m.leg = { part: 3, side, at: (x, y, z) => [x, y + q.ay, z + q.az] };
     m.box(side * 0.105, -0.08, 0.05, 0.085, 0.07, 0.25, '#2a2a2c');
     m.leg = null;
@@ -552,8 +642,9 @@ function legs(m) {
 function standing(m) {
   for (const side of [1, -1]) {
     const z = side * 0.12 - 0.05;
-    m.tube([side * 0.085, 0.99, -0.14], [side * 0.075, 0.6, -0.06 + side * 0.07], 0.085, 0.062, 7, 'trousers');
-    m.tube([side * 0.075, 0.6, -0.06 + side * 0.07], [side * 0.05, 0.27, z], 0.062, 0.048, 7, 'trousers');
+    m.tube([side * 0.085, 0.99, -0.14], [side * 0.075, 0.6, -0.06 + side * 0.07], 0.085, 0.062, 8, 'trousers');
+    m.ball(side * 0.075, 0.6, -0.06 + side * 0.07, 0.063, 0.063, 0.063, 'trousers', 8);
+    m.tube([side * 0.075, 0.6, -0.06 + side * 0.07], [side * 0.05, 0.27, z], 0.062, 0.048, 8, 'trousers');
     m.box(side * 0.05, 0.19, z + 0.05, 0.085, 0.08, 0.26, '#2a2a2c');
   }
   return m;
@@ -561,24 +652,57 @@ function standing(m) {
 function person(m, kind) {
   const up = kind === 'scooter',
     [gx, gy, gz] = GRIP[kind],
-    hip = up ? [0, 0.95, -0.14] : [0, 0.9, -0.21],
-    neck = up ? [0, 1.47, -0.1] : [0, 1.4, kind === 'city' ? -0.03 : 0.05],
-    mid = [0, (hip[1] + neck[1]) / 2 - 0.02, (hip[2] + neck[2]) / 2 - 0.02],
-    top = [0, neck[1] - 0.09, neck[2] - 0.02];
-  m.tube(hip, mid, 0.115, 0.125, 10, 'cloth', 1.35);
-  m.tube(mid, top, 0.125, 0.13, 10, 'cloth', 1.45, false);
-  m.tube(top, neck, 0.13, 0.055, 10, 'cloth', 1.45);
-  m.tube(neck, [0, neck[1] + 0.09, neck[2] + 0.025], 0.05, 0.048, 7, 'skin');
-  const h = [0, neck[1] + 0.19, neck[2] + 0.045];
+    hem = up ? [0.92, -0.14] : [1.02, -0.2],
+    neck = up ? [0, 1.47, -0.1] : [0, 1.46, kind === 'city' ? -0.03 : 0.05],
+    lean = Math.atan2(neck[2] - hem[1], neck[1] - hem[0]),
+    // a ring of the jacket: t runs from the hem to the collar along a slightly rounded back
+    ring = (t, rx, rz) => [
+      hem[0] + (neck[1] - hem[0]) * t,
+      hem[1] + (neck[2] - hem[1]) * t - Math.sin(t * Math.PI) * 0.02,
+      rx,
+      rz,
+      lean,
+    ];
+  // hips in trousers: under the hem when standing, on the saddle when seated; the thighs start inside them
+  m.loft(
+    up
+      ? [
+          [0.85, -0.14, 0.13, 0.08, 0],
+          [0.88, -0.14, 0.162, 0.112, 0],
+          [1, -0.14, 0.162, 0.115, 0],
+        ]
+      : [
+          [0.925, -0.22, 0.12, 0.09, 0],
+          [0.955, -0.22, 0.158, 0.118, 0],
+          [1.01, -0.215, 0.162, 0.118, lean / 2],
+          [1.07, -0.19, 0.14, 0.095, lean],
+        ],
+    'trousers',
+  );
+  m.loft(
+    [
+      ring(0, 0.172, 0.124),
+      ring(0.03, 0.184, 0.136),
+      ring(0.35, 0.168, 0.122),
+      ring(0.64, 0.184, 0.13),
+      ring(0.82, 0.182, 0.112),
+      ring(0.92, 0.125, 0.082),
+      ring(1, 0.064, 0.062),
+    ],
+    'cloth',
+  );
+  m.tube([0, neck[1] - 0.03, neck[2] - 0.005], [0, neck[1] + 0.11, neck[2] + 0.03], 0.05, 0.048, 8, 'skin');
+  const h = [0, neck[1] + 0.16, neck[2] + 0.04];
   m.ball(...h, 0.078, 0.115, 0.095, 'skin', 10);
   m.ball(h[0], h[1] + 0.025, h[2] - 0.018, 0.088, 0.108, 0.1, '#2a211c', 10, 0, 1.75);
   m.box(0, h[1] - 0.012, h[2] + 0.092, 0.024, 0.036, 0.02, 'skin');
   for (const x of [-1, 1]) {
-    const sh = [x * 0.185, neck[1] - 0.07, neck[2] - 0.01],
+    const sh = [x * 0.17, neck[1] - 0.085, neck[2] - 0.02],
       el = [x * 0.27, (sh[1] + gy) / 2 - 0.09, (sh[2] + gz) / 2 - 0.05];
-    m.ball(...sh, 0.062, 0.062, 0.062, 'cloth', 7);
-    m.tube(sh, el, 0.055, 0.045, 7, 'cloth');
-    m.tube(el, [x * gx, gy + 0.03, gz - 0.06], 0.046, 0.034, 7, 'cloth');
+    m.ball(...sh, 0.06, 0.06, 0.06, 'cloth', 8);
+    m.tube(sh, el, 0.058, 0.046, 8, 'cloth', 1, false);
+    m.ball(...el, 0.047, 0.047, 0.047, 'cloth', 8);
+    m.tube(el, [x * gx, gy + 0.03, gz - 0.06], 0.046, 0.034, 8, 'cloth');
     m.ball(x * gx, gy + 0.02, gz - 0.01, 0.045, 0.034, 0.055, 'skin', 7);
   }
   return m;
@@ -686,14 +810,23 @@ if(part>.5&&part<1.5)vColor*=iCloth.rgb;else if(part>1.5&&part<2.5)vColor*=iLeg;
 #endif`,
       )
       .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+vec2 legO=vec2(0.),legU=vec2(1.,0.);
 #ifdef USE_INSTANCING
 if(aPart.y>.5){float a=iCloth.w+(aPart.z>0.?0.:3.14159);
 vec2 hip=vec2(${HIP}),an=vec2(${CRANK[0]}+cos(a)*${CRANK[2]}+.085,${CRANK[1]}+sin(a)*${CRANK[2]}-.05),d=an-hip;
 float l=length(d),k=sqrt(max(0.,${LEG * LEG}-l*l/4.));vec2 kn=hip+d*.5+vec2(d.y,-d.x)/l*k;
-if(aPart.y>2.5)transformed=vec3(aLeg.x,aLeg.yz+an);
-else{vec2 o=aPart.y<1.5?hip:kn,u=normalize(aPart.y<1.5?kn-hip:an-kn);transformed=vec3(aLeg.x,o+u*aLeg.y+vec2(u.y,-u.x)*aLeg.z);}}
+if(aPart.y>2.5)legO=an;
+else{legO=aPart.y<1.5?hip:kn;legU=normalize(aPart.y<1.5?kn-hip:an-kn);}
+objectNormal.yz=legU*objectNormal.y+vec2(-legU.y,legU.x)*objectNormal.z;}
+#endif`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+#ifdef USE_INSTANCING
+if(aPart.y>.5)transformed=vec3(aLeg.x,legO+legU*aLeg.y+vec2(-legU.y,legU.x)*aLeg.z);
 #endif`,
       );
     s.fragmentShader = s.fragmentShader
