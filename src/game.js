@@ -27,7 +27,7 @@ import {
   towerLight,
   weather,
 } from './light.js';
-import { bare, facades, placeLandmarks, settleLandmarks } from './landmarks/index.js';
+import { facades, pavedOver, placeLandmarks, settleLandmarks } from './landmarks/index.js';
 import { PLACES } from './places.js';
 import { ERA, ERAS, THEN, YEAR, arrive, eraButtons, placesThen } from './era.js';
 import {
@@ -2226,6 +2226,7 @@ const LANDMARKS = placesThen(PLACES);
   })();
   const blades = new THREE.InstancedMesh(bladeG, bladeM, NG),
     fall = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.11, 0.13).rotateX(-Math.PI / 2), fallM, NL);
+  blades.name = 'blades';
   for (const m of [blades, fall]) {
     m.frustumCulled = false;
     m.receiveShadow = true;
@@ -2262,7 +2263,7 @@ const LANDMARKS = placesThen(PLACES);
           x = (i + h) * C,
           z = (j + hash2(j, i)) * C,
           d = Math.hypot(x - px, z - pz);
-        if (d > R || hash2(x, z) > thin || !on('grass', x, z) || bare(x, z) || hill(x, z, H(x, z)) > 0.4) continue;
+        if (d > R || hash2(x, z) > thin || !on('grass', x, z) || pavedOver(x, z) || hill(x, z, H(x, z)) > 0.4) continue;
         const s = (LEAFLESS ? 0.5 : 1) * (0.55 + h * 0.75) * clamp((R - d) / 4, 0.05, 1);
         blades.setMatrixAt(
           n++,

@@ -50,7 +50,7 @@ export function settleLandmarks() {
 }
 /* does a landmark's paving cover this place? */
 const paved = MODELS.filter((m) => m.bare);
-export function bare(x, z) {
+export function pavedOver(x, z) {
   for (const m of paved) {
     const dx = x - m.x,
       dz = z - m.z;

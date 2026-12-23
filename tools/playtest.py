@@ -663,6 +663,10 @@ def places(page):
     walls = [g for _, g in footprints()]
     bad = [i for i, x, z in r if any(g.distance(Point(x, z)) < .6 for g in walls)]
     check(len(r) > 15 and not bad, 'every place is reached in the open', bad or f'{len(r)} places')
+    grass = """async ([x, z]) => { G.go({sx: x, sz: z, yaw: .1}); await G.settle(); adv(1); draw(); G.undergrowth(); let r = [...W.city.c.values()].find(q => q.nearG).nearG; while (r.parent) r = r.parent;
+      let n = 0; r.traverse(o => { if (o.isInstancedMesh && o.name == 'blades') n = o.count; }); return n; }"""
+    lawn, arbat = page.evaluate(grass, [1066, 700]), page.evaluate(grass, [-100, -676])
+    check(lawn > 100 and arbat < lawn, 'grass grows on lawns', [lawn, arbat])
 
 
 SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'sound': sound}
