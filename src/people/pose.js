@@ -37,6 +37,13 @@ function reach(F, a, b, c) {
   return y + Math.max(d + s * 0.035 * F.h, d - s * 0.085 * F.h);
 }
 
+/* how far the thigh is raised when someone sits with the hip at height y and the shin tipped by t, so that the sole is
+   on the floor; the legs of small children hang */
+function thigh(F, y, t) {
+  const c = (y - F.ankY - Math.cos(t) * (F.kneeY - F.ankY)) / (F.hipY - F.kneeY);
+  return Math.acos(Math.max(-0.1, Math.min(0.6, c)));
+}
+
 /* Fills o (see people.js for the layout of the numbers) for person w at time t. */
 export function pose(w, t, o, k) {
   const F = w.F,
@@ -61,12 +68,14 @@ export function pose(w, t, o, k) {
     root;
   if (sit) {
     const q = w.slack;
-    la = 1.5 + q * 0.06;
-    ra = 1.52;
-    lb = 1.42 + q * 0.2;
-    rb = 1.5 - q * 0.25;
-    lc = lb - la + 0.02;
-    rc = rb - ra + 0.02;
+    root = w.seat - F.hipY + 0.055 * F.h;
+    // one foot a little further forward; the thighs slope as far as the soles need to rest on the floor
+    lc = 0.14 * q - 0.08;
+    rc = -0.02 - 0.25 * q;
+    la = thigh(F, root + F.hipY, lc);
+    ra = thigh(F, root + F.hipY, rc);
+    lb = la + lc;
+    rb = ra + rc;
     lean = q > 0.55 ? 0.12 : -0.08;
     sl = 0.42 + lean;
     sr = 0.46 + lean;
@@ -74,7 +83,6 @@ export function pose(w, t, o, k) {
     er = 0.8;
     il = ir = 0.45;
     ol = or = 0.12;
-    root = w.seat - F.hipY + 0.062 * F.h;
   } else {
     // one leg bears the weight while standing, and it changes now and then
     const s = Math.sin(t * 0.13 + w.slack * 40) > 0 ? 1 : -1,

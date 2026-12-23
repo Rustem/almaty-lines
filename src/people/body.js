@@ -104,11 +104,19 @@ export function build(p, season, fine) {
 
   // ---- torso profile: [t, half width, half depth, forward]
   const belly = W ** 1.5,
+    stout = Math.max(0, W - 1.08),
     prof =
       (fem
       ? [[-0.2, 0.082, 0.055, 0], [-0.02, 0.105 * W, 0.068 * W, -0.003], [0.14, 0.097 * W, 0.063 * W, 0], [0.34, 0.077 * belly, 0.053 * belly, 0.002], [0.5, 0.081 * W, 0.058 * W, 0.005], [0.67, 0.088 * W, 0.069 * W, 0.009], [0.84, 0.095, 0.058, 0.002], [0.96, 0.092, 0.047, -0.003], [1.03, 0.068, 0.04, -0.006], [1.085, 0.04, 0.036, -0.006], [1.13, 0.034, 0.032, -0.004]] // prettier-ignore
       : [[-0.2, 0.08, 0.055, 0], [-0.02, 0.096 * W, 0.066 * W, -0.002], [0.14, 0.093 * W, 0.063 * W, 0], [0.34, 0.087 * belly, 0.06 * belly, 0.003], [0.5, 0.092 * W, 0.063 * W, 0.004], [0.67, 0.1 * W, 0.067 * W, 0.004], [0.84, 0.107, 0.062, 0], [0.96, 0.105, 0.05, -0.003], [1.03, 0.078, 0.044, -0.006], [1.085, 0.045, 0.039, -0.006], [1.13, 0.037, 0.035, -0.004]]) // prettier-ignore
-        .map(([t, x, z, f]) => ({ y: at(t), x: x * h, z: z * h, cz: f * h, t })),
+        // a stout figure carries its belly in front
+        .map(([t, x, z, f]) => ({
+          y: at(t),
+          x: x * h,
+          z: z * h,
+          cz: (f + (t > 0 && t < 0.6 ? stout * 0.08 : 0)) * h,
+          t,
+        })),
     ringAt = (y, more = 0) => {
       let i = 1;
       while (i < prof.length - 1 && prof[i].y < y) i++;
@@ -268,11 +276,41 @@ export function build(p, season, fine) {
     over = kind === 'open' ? rgb(wear.over) : top,
     pad = puff ? 0.02 : kind === 'coat' ? 0.012 : kind === 'parka' ? 0.016 : kind === 'open' ? 0.008 : 0.003,
     hem = kind === 'dress' ? 0.06 : wear.tuck ? 0.32 : long ? 0 : puff ? -0.08 : kind === 'shirt' ? -0.13 : -0.1,
-    body = [];
+    body = [],
+    /* chest and sleeve cross at the shoulder; there both take their light from one common curve, so that they read as
+       one piece of cloth without a groove */
+    yoke = (from) => {
+      const ease = (a, b, v) => {
+        const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+        return t * t * (3 - 2 * t);
+      };
+      for (let i = from; i < S.p.length; i += 3) {
+        const x = Math.abs(S.p[i]) / h,
+          y = (S.p[i + 1] - shY) / h,
+          z = S.p[i + 2] / h,
+          X = shX / h,
+          k = ease(0.03, 0.06, x) * ease(-0.1, -0.05, y) * (1 - ease(X, X + 0.02, x)),
+          to = [Math.sign(S.p[i]) * Math.max(0, x - X + 0.02), Math.max(0, y + 0.02), z],
+          l = Math.hypot(...to) || 1,
+          n = to.map((v, j) => S.n[i + j] * (1 - k) + (v / l) * k),
+          m = Math.hypot(...n) || 1;
+        n.forEach((v, j) => (S.n[i + j] = v / m));
+      }
+    };
   {
     const y0 = at(hem),
       y1 = at(1.09),
-      loose = kind === 'dress' || wear.tuck ? 0 : 0.009;
+      hangs = !puff && !long && !wear.tuck && kind !== 'dress',
+      loose = hangs ? 0.005 : long ? 0.009 : 0,
+      // a shirt hangs from the chest and does not follow the waist, nor curl in under the hips
+      chest = ringAt(at(0.67)),
+      falls = fem ? 0.7 : 1,
+      hung = (y, more) => {
+        const r = ringAt(hangs ? Math.max(y, at(-0.02)) : y, more);
+        if (hangs && r.t < 0.67)
+          for (const k of ['x', 'z']) r[k] = Math.max(r[k], r[k] + (chest[k] + more - r[k]) * falls);
+        return { ...r, y, t: (y - hipY) / T };
+      };
     if (puff && fine)
       for (let i = 0, n = Math.round((y1 - y0) / 0.085); i <= n * 2; i++) {
         const y = y0 + ((y1 - y0) * i) / (n * 2),
@@ -280,17 +318,24 @@ export function build(p, season, fine) {
         body.push({ ...r, dark: i % 2 ? 1 : 0.87 });
       }
     else {
-      body.push(ringAt(y0, (pad + loose) * h));
+      body.push(hung(y0, (pad + loose) * h));
       for (const r of prof)
         if (r.y > y0 + 0.03 * h && r.t < 1.06 && (fine || (r.t > 0.6 && r.t !== 0.84) || r.t === 0.34))
-          body.push(ringAt(r.y, (pad + (r.t < 0.5 ? loose : 0)) * h));
+          body.push(hung(r.y, (pad + (r.t < 0.5 ? loose : 0)) * h));
       body.push(ringAt(y1, (pad * 0.5 + 0.002) * h));
     }
+    const from = S.p.length;
     S.on(TORSO).tube(body.map(bend), side, {
       color: over,
-      lid: 'b',
+      lid: hangs ? '' : 'b',
       tint: (a, r, c) => shade(c, (r.dark || 1) * (0.93 + 0.07 * Math.min(1, Math.max(0, (r.t || 0) + 0.2)))),
     });
+    yoke(from);
+    // the open hem, seen from below
+    if (hangs && fine)
+      S.tube([{ ...body[0], y: y0 + 0.02 * h, x: body[0].x * 0.8, z: body[0].z * 0.8 }, body[0]].map(bend), side, {
+        color: dusk(over, 0.5),
+      });
     if (long) drape(long, over, kind === 'coat' ? 1.16 : 1.08, pad * h);
   }
   const strip = (x, half, y0, y1, c, lift = 0.0025, back = false, tilt = 0) => {
@@ -351,6 +396,12 @@ export function build(p, season, fine) {
       r = (y, x, z, a, b, m) => ({ y, x: x * h, z: z * h, cx: cx + s * (shY - y) * 0.02, w: [J, a, b, 0], ...m }),
       upto = shY - (shY - elY) * wear.sleeve,
       full = wear.sleeve >= 1,
+      // over the shoulder the rings tip inwards, and the last ones lie inside the body: one slope from neck to arm.
+      // `tip` is how far out and `y` how high above the shoulder joint the outer edge of the ring lies
+      more = (thick - 0.034) * h,
+      lift = pad * 0.6,
+      over1 = (tilt, tip, y, a, b, turn, m) =>
+        r(shY + y * h, thick * a, thick * b, turn, 0, { tilt: tilt * deg, tip, ...m }),
       glove = cold && wear.gloves;
     if (!full)
       S.tube(
@@ -374,14 +425,27 @@ export function build(p, season, fine) {
         r(elY, thick - 0.003, thick - 0.002, 1, 0.5),
         r(elY + 0.035 * h, thick - 0.002, thick - 0.001, 1, 0.08, { e: 1 }),
       );
-    } else sl.push(r(upto, thick * 1.06, thick * 1.12, 1, 0));
+    } else sl.push(r(upto, thick * 1.03, thick * 1.1, 1, 0));
     sl.push(
       r(shY - 0.045 * h, thick, thick * 1.08, 1, 0),
-      r(shY - 0.01 * h, thick * 0.96, thick * 1.05, 0.9, 0),
-      r(shY + 0.004 * h, thick * 0.8, thick * 0.9, 0.7, 0, { e: 1, cx: cx - s * 0.007 * h }),
-      r(shY + 0.014 * h, thick * 0.4, thick * 0.55, 0.5, 0, { cx: cx - s * 0.02 * h }),
+      over1(35, shX + 0.029 * h + more, -0.012, 1, 1.08, 0.9, { e: 1 }),
+      over1(65, shX + 0.011 * h + more * 0.6, 0.004 + lift * 0.5, 1, 1.12, 0.6),
+      over1(82, shX * 0.8, 0.0135 + lift, 1, 1.2, 0.25, { e: 1 }),
+      over1(90, shX * 0.54, 0.0225 + lift, 1.05, 1.25, 0),
+      over1(90, shX * 0.3, 0.02 + lift, 0.95, 1.05, 0, { e: 1 }),
     );
-    S.tube(sl, limb, { color: over, lid: 'bt', pow: 2.1 });
+    const from = S.p.length;
+    S.tube(sl, limb, {
+      color: over,
+      lid: 'b',
+      pow: 2.1,
+      at: (a, q) => {
+        if (q.tip === undefined) return null;
+        const u = round(Math.sin(a), 2.1) * s * q.x - q.x; // from the outer edge inwards
+        return [s * (q.tip + u * Math.cos(q.tilt)), q.y + u * Math.sin(q.tilt), round(Math.cos(a), 2.1) * q.z];
+      },
+    });
+    yoke(from);
     const hc = glove ? rgb(wear.gloves) : skin,
       g = glove ? 0.002 : 0;
     S.on(J, 1, 1, 0).tube(
@@ -740,21 +804,24 @@ export function build(p, season, fine) {
     const x = -(shX + 0.012 * h),
       y = at(0.18);
     S.box(x, y, -0.012 * h, 0.05 * h, 0.12 * h, 0.17 * h, bag);
-    const a = y + 0.055 * h,
-      b = shY + 0.012 * h;
-    if (fine)
-      for (const z of [-0.05, 0.035])
-        S.box(
-          x + 0.012 * h,
-          (a + b) / 2,
-          z * h,
-          0.006 * h,
-          b - a,
-          0.01 * h,
-          shade(bag, 0.8),
-          0,
-          (-0.012 * h - z * h) / (b - a),
-        );
+    if (fine) {
+      // the strap: up in front of the shoulder, over it and down behind
+      const d = thick * 1.22 + 0.006,
+        up = 0.018 + pad * 0.6,
+        line =
+          [[0.05, 0], [d, -0.03], [d * 0.88, 0.002], [d * 0.35, up], [-d * 0.35, up], [-d * 0.88, 0.002], [-d, -0.03], [-0.06, 0]] // prettier-ignore
+            .map(([z, v], i, l) => {
+              const low = !i || i === l.length - 1;
+              return [low ? x : -shX + 0.012 * h, low ? y + 0.055 * h : shY + v * h, z * h];
+            });
+      for (let i = 1; i < line.length; i++) {
+        const [A, B] = [line[i - 1], line[i]],
+          side = (q, k) => [q[0] + k * 0.006 * h, q[1] - k * 0.001 * h, q[2]],
+          out = [0, Math.max(0, (A[1] + B[1]) / 2 - shY + 0.02 * h), (A[2] + B[2]) / 2];
+        for (const e of [1, -1])
+          S.flat([side(A, -1), side(A, 1), side(B, 1), side(B, -1)], shade(bag, 0.8), out.map((v) => v * e)); // prettier-ignore
+      }
+    }
   } else if (p.bag === 'cross') {
     S.box(0.075 * h, at(0.1), skinZ(body, 0.07 * h, at(0.12)) + 0.018 * h, 0.1 * h, 0.075 * h, 0.035 * h, bag, 0.5);
     strip(0.07 * h, 0.007 * h, at(0.16), at(1.02), shade(bag, 0.8), 0.004, false, -0.125 * h);
@@ -778,27 +845,52 @@ export function build(p, season, fine) {
       0.037 * h,
       rgb('#15161a'),
     );
-  if (p.pram) pram(S, h, rgb(p.bagC), fine);
+  if (p.pram) pram(S, p, fine);
   return S;
 }
 
 /* a pram, pushed at arm's length; it rolls on the ground, so it takes no part in the walk */
-function pram(S, h, c, fine) {
+function pram(S, p, fine) {
   S.on(GROUND, 0, 0, 0);
   const z = 0.92,
     n = fine ? 12 : 7,
     w = 0.21,
+    h = p.h,
+    c = rgb(p.bagC),
+    lining = mix(c, rgb('#b9b4aa'), 0.45),
+    blanket = rgb(['#d9cfb9', '#a9bccb', '#d3aeb0', '#b4c2a4', '#e4e0d6'][p.seed % 5]),
     metal = rgb('#3a3d41');
   S.tube(
     [
       { y: 0.5, x: w * 0.8, z: 0.27, cz: z },
       { y: 0.56, x: w * 0.95, z: 0.34, cz: z },
       { y: 0.76, x: w, z: 0.4, cz: z },
-      { y: 0.78, x: w * 0.9, z: 0.37, cz: z, c: shade(c, 0.6) },
-      { y: 0.72, x: 0.02, z: 0.04, cz: z },
+      { y: 0.78, x: w * 0.9, z: 0.37, cz: z, c: lining },
+      { y: 0.66, x: w * 0.82, z: 0.33, cz: z },
     ],
     n,
-    { color: c, lid: 'b', pow: 3 },
+    { color: c, lid: 'bt', pow: 3 },
+  );
+  // a sleeping baby: a small shape under a blanket, the head in a bonnet under the hood
+  S.tube(
+    [
+      { y: 0.65, x: w * 0.84, z: 0.25, cz: z + 0.075 },
+      { y: 0.7, x: w * 0.78, z: 0.235, cz: z + 0.07 },
+      { y: 0.745, x: w * 0.5, z: 0.19, cz: z + 0.04, dome: 0.018 },
+    ],
+    n,
+    { color: blanket, lid: 't', pow: 2.6, tint: (a, r, k) => shade(k, r.y < 0.68 ? 0.82 : 1) },
+  );
+  const bonnet = mix(blanket, rgb('#f4f1ea'), 0.65),
+    H = [[-0.285, 0.022], [-0.262, 0.05], [-0.22, 0.066], [-0.185, 0.067, rgb(p.skin)], [-0.145, 0.055], [-0.115, 0.03]]; // prettier-ignore
+  S.tube(
+    H.filter((q, i) => fine || i !== 1).map(([y, r, k]) => ({ y, r, c: k })),
+    fine ? 10 : 6,
+    {
+      color: bonnet,
+      lid: 'bt',
+      at: (a, q) => [Math.sin(a) * q.r, 0.745 - Math.cos(a) * q.r, z + q.y],
+    },
   );
   // folding hood over the end nearer to the walker, open towards the far end
   const R = [];

@@ -37,7 +37,7 @@ void person(inout vec3 p, inout vec3 n) {
       float f = smoothstep(-.07, .07, p.z), s = smoothstep(-.09, .09, p.x),
         a = mix(mix(min(l.x, r.x), max(l.x, r.x), f), mix(r.x, l.x, s), .35),
         k = mix(min(l.y, r.y), mix(r.y, l.y, s), .6 - .6 * f),
-        sit = smoothstep(.8, 1.2, min(l.x, r.x));
+        sit = smoothstep(.6, .9, min(l.x, r.x));
       vec2 lap = J.z * vec2(2.25, 1.3);
       p.xz = mix(p.xz, clamp(p.xz, -lap, lap), sit * w.z);
       turnX(p, n, J.y, mix(k, mix(r.y, l.y, s), sit) * w.y);

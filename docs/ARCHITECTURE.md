@@ -66,11 +66,13 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - **People** (`src/people/`): about 90 walkers (62 on phones) plus people at stops, on benches and on board, each a
   unique figure, all in one mesh: one draw call, one for shadows, one for the soft spots underfoot. The CPU writes 8
   numbers x 4 per person into a small texture; the vertex shader bends the joints. Only the index list changes when
-  someone comes nearer than 12.5 m (about 2,200 triangles) or leaves (about 550). Steps follow the distance walked, so
+  someone comes nearer than 12.5 m (about 2,200 triangles in summer, 2,800 in winter) or leaves (about 550, 700). Steps follow the distance walked, so
   feet do not slide. They wait for red before crossing, and cars and trams stop for people on the road
   (`crossing` in `streets.js`). `BUSY` in `index.js` says how full a place is, how closely people gather there and
   whether it stays full on summer nights (all estimated). A skirt or long coat has its own joint: loose while walking,
-  flat on the lap when seated; the leg under it is left out, so nothing can show through. To add a place to sit, push `[x, z, yaw, seat height]` to `W.seats` (`world.js`), or
+  flat on the lap when seated; the leg under it is left out, so nothing can show through. Seated thighs slope as far as
+  the soles need to reach the floor (`thigh` in `pose.js`), for seats up to about 0.5 m. Sleeves run over the shoulder
+  into the body and share its light there (`yoke` in `body.js`); loose shirts hang from the chest. To add a place to sit, push `[x, z, yaw, seat height]` to `W.seats` (`world.js`), or
   give a landmark `seats`. A vehicle's `userData.riders` are empty marks where a passenger may be seated.
   Look at them with `parade([ids], { far, gap, yaw, walk, sit })` in `tools/look.py`.
 - **The gondola** (`koktobe.js`): cabins on one closed loop, slow through stations, the player walks
