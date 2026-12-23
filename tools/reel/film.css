@@ -1,0 +1,5 @@
+#ov{position:fixed;inset:0;z-index:9;pointer-events:none}
+.cap{position:absolute;left:0;top:300px;background:#b92c22;color:#fff6e4;font:800 72px/1.12 Unbounded;padding:34px 48px 40px 72px;border-radius:0 26px 26px 0;border-bottom:10px solid #fffaf0;letter-spacing:-.02em;white-space:pre}
+.end{position:absolute;left:0;right:0;top:210px;background:#b92c22;color:#fff6e4;padding:70px 72px 76px;border-top:12px solid #fffaf0;border-bottom:12px solid #fffaf0}
+.end h2{font:800 124px/1.02 Unbounded;margin:0;letter-spacing:-.03em}.end p{font:600 54px/1.2 "Golos Text";margin:30px 0 44px}
+.end b{display:inline-block;background:#f2b632;color:#2a1a08;font:700 50px/1 "Golos Text";padding:30px 44px;border-radius:22px}

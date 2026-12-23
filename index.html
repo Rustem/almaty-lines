@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Almaty Lines</title>
+    <meta
+      name="claude:search"
+      content="First-person 3D browser game set in the centre of Almaty. Walk the Golden Square, Dostyk (Lenina), Tole Bi, the Vesnovka embankment and Bukhar Zhyrau Boulevard, and walk around inside or drive an old tram, trolleybus and bus. A gondola climbs from the Palace of the Republic to a park on Kok-Tobe hill. Sunny pastel facades, tree-lined streets and snowy mountains, with day, night and winter. A city explorer and transport driving simulator."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Unbounded:wght@600;800&display=swap"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="c" aria-label="Street view of Almaty"></canvas>
+
+    <section id="title">
+      <div>
+        <div class="in">
+          <div>
+            <h1>Almaty Lines</h1>
+            <p>
+              Walk the Golden Square, follow the Vesnovka to Bukhar Zhyrau, and ride the old tram, trolleybus and bus.
+              Then take the gondola up Kok-Tobe and see it all from above.
+            </p>
+            <p class="help" id="touchhelp">
+              Left thumb walks, right thumb looks. When a tram opens its doors, walk in, move about, sit by a window,
+              and step off anywhere.
+            </p>
+            <p class="help" id="keys">
+              WASD to walk or drive, mouse to look, Shift to run. Walk in through open doors. E waves down or stops a
+              tram, C sits, F drives, G doors, V outside view, M map.
+            </p>
+          </div>
+          <div>
+            <button id="go" disabled>Laying the tracks…</button>
+            <div id="load"><div id="bar"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="hud" hidden>
+      <div id="stick"><div id="knob"></div></div>
+      <div id="tl">
+        <div id="plate">
+          <div id="st">Tole Bi St</div>
+          <div id="st2">once Komsomolskaya</div>
+        </div>
+        <div id="opts">
+          <button id="tod">Afternoon</button><button id="snow" aria-pressed="false">Snow</button
+          ><button id="snd">Sound on</button>
+        </div>
+      </div>
+      <div id="tr">
+        <canvas id="mini" width="224" height="224" role="button" aria-label="Open the city map"></canvas>
+        <div id="score"><span id="cnt"></span><span id="fare"></span></div>
+      </div>
+      <div id="toast" role="status">
+        <div id="tA"></div>
+        <div id="tB"></div>
+      </div>
+      <div id="br">
+        <div id="board" hidden></div>
+        <div id="tt" hidden aria-label="Next departures">
+          <div id="tth">
+            <b id="ttn">4</b>
+            <div>
+              <div id="tts"></div>
+              <div id="ttd"></div>
+            </div>
+          </div>
+          <p id="tr0"><span>Next</span><strong id="tw0"></strong></p>
+          <p id="tr1"><span>Then</span><strong id="tw1"></strong></p>
+          <p id="tr2"><span>Later</span><strong id="tw2"></strong></p>
+          <div id="tte"></div>
+        </div>
+        <div id="cab" hidden>
+          <div id="spd">0 km/h</div>
+          <button id="dr">Doors</button><button id="bl">Bell</button><button id="brake">Brake</button
+          ><button id="gas">Go</button><button id="rev" hidden>Reverse</button>
+        </div>
+        <div id="row">
+          <button id="a3" hidden></button><button id="a2" hidden>View</button><button id="a1" hidden></button
+          ><button id="a0" hidden></button>
+        </div>
+        <button id="jump" hidden>Jump</button>
+      </div>
+    </div>
+
+    <section id="map" hidden aria-label="City map">
+      <header>
+        <h2>City map</h2>
+        <button id="mapx">Close</button>
+      </header>
+      <div id="mw">
+        <div>
+          <canvas id="mapc"></canvas>
+          <p id="key">
+            <span><b style="background: #c0322a"></b>Tram 4</span
+            ><span><b style="background: #2b6fb0"></b>Trolleybus 9</span
+            ><span><b style="background: #d99a1c"></b>Bus 2</span><span>Mountains are at the bottom, to the south</span>
+          </p>
+        </div>
+        <div id="places"></div>
+      </div>
+    </section>
+
+    <script type="module" src="/src/game.js"></script>
+  </body>
+</html>

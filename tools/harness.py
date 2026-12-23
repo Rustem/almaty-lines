@@ -1,0 +1,71 @@
+"""Opens the game in headless Chromium for tests and screenshots.
+
+The page's animation loop is stopped (G.stop = true) and tests advance the game themselves with
+G.step(dt), so every run is deterministic. Rendering uses a software GPU: fine for correctness and
+for counting draw calls, meaningless for frame rate.
+
+Tests run against the built game in dist/, so run `npm run build` first (`npm test` does). Set GAME=poc to run
+them against the original prototype instead, to tell a regression from something that was always so.
+Set OFFLINE=1 to block the web fonts as well (text falls back to a system font).
+"""
+import contextlib, http.server, os, pathlib, threading
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+GAME = ROOT / os.environ.get('GAME', 'dist')
+OUT = ROOT / 'tools' / 'out'
+MODULES = ROOT / 'node_modules'
+THREE = MODULES / 'three' / 'build' / 'three.min.js'
+GPU = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+
+HELPERS = """
+G.stop = true;
+window.adv = (n, dt = .05) => { for (let i = 0; i < n; i++) G.step(dt); };
+window.key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
+window.tap = id => document.getElementById(id).click();
+window.quiet = () => document.getElementById('toast').classList.remove('on');
+window.draw = () => { quiet(); G.visible(); G.undergrowth(); G.reflect(); G.hud(); G.render(); };
+"""
+
+
+def serve():
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *a, **k): super().__init__(*a, directory=str(GAME), **k)
+        def log_message(self, *a): pass
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Quiet)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+@contextlib.contextmanager
+def browser():
+    with sync_playwright() as p:
+        try: b = p.chromium.launch(args=GPU)
+        except Exception: b = p.chromium.launch(args=GPU, channel='chrome')   # no bundled browser: use installed Chrome
+        try: yield b
+        finally: b.close()
+
+
+def open_game(b, url, width=1000, height=600, mobile=False, start=True):
+    """Returns a page with the game loaded, its loop stopped and the helpers above installed."""
+    ctx = b.new_context(viewport={'width': width, 'height': height}, has_touch=mobile, is_mobile=mobile)
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: print('PAGE ERROR', (e.stack or str(e))[:800], flush=True))
+    if THREE.exists():
+        page.route('**/three.min.js', lambda r: r.fulfill(path=str(THREE), content_type='text/javascript'))
+    if os.environ.get('OFFLINE'):
+        page.route('**/fonts.g*/**', lambda r: r.abort())
+    page.goto(url)
+    page.wait_for_function('window.G && G.ready', timeout=180000)
+    page.evaluate(HELPERS + ';0')
+    if start:
+        page.evaluate("G.start(); document.getElementById('title').hidden = true; adv(4)")
+    return page
+
+
+@contextlib.contextmanager
+def game(**kw):
+    srv = serve()
+    with browser() as b:
+        yield open_game(b, f'http://127.0.0.1:{srv.server_address[1]}/index.html?test', **kw)
+    srv.shutdown()

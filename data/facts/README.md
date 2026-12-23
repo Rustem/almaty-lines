@@ -1,0 +1,11 @@
+# Facts
+
+Corrections and local knowledge that map data does not have: a building's real height, a historical street name,
+a tram stop that no longer exists. One JSON file per subject. Every entry has:
+
+- `osm`: the OpenStreetMap id it applies to, where there is one
+- `value`: what is true
+- `status`: `verified` (a source says so), `owner` (the owner remembers it) or `estimated`
+- `source`: a link, or who said it and when
+
+These override map data when `public/data/` is built. Fix a wrong building here, not in the generated files.
