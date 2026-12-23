@@ -7,7 +7,6 @@ import { col, Batch, canvasTex, dress, solid } from './city.js';
 import { H as ground, KERB, level, map, net } from './map.js';
 import { W as here } from './world.js';
 import { lightTower } from './light.js';
-import { CLOTH, SKIN, HAIR } from './transport.js';
 import { YEAR } from './era.js';
 import { OLD, build1967, ropeY, shuttle, supports1967, top1967 } from './cable1967.js';
 
@@ -908,46 +907,7 @@ function buildKokTobe(C) {
         B.box('plain', px, T + 0.42, pz, 0.42, 0.05, 0.42, '#4a5a58');
         B.box('plain', px + Math.sin(a) * 0.2, T + 0.44, pz + Math.cos(a) * 0.2, 0.4, 0.46, 0.4 * 0.15, '#4a5a58');
         for (const s of [-0.17, 0.17]) B.box('plain', px + s, T, pz, 0.04, 0.42, 0.3, '#333');
-        if ((i * 3 + k) % 4 < 2) {
-          const cl = CLOTH[(i + k * 3) % CLOTH.length];
-          B.lathe(
-            'plain',
-            px,
-            pz,
-            [
-              [0.19, T + 0.47],
-              [0.22, T + 0.85],
-              [0.08, T + 1.05],
-            ],
-            8,
-            cl,
-          );
-          B.lathe(
-            'plain',
-            px,
-            pz,
-            [
-              [0.06, T + 1.03],
-              [0.12, T + 1.17],
-              [0.11, T + 1.28],
-              [0, T + 1.34],
-            ],
-            8,
-            SKIN[(i + k) % 4],
-          );
-          B.lathe(
-            'plain',
-            px + Math.sin(a) * 0.03,
-            pz + Math.cos(a) * 0.03,
-            [
-              [0.13, T + 1.2],
-              [0.11, T + 1.33],
-              [0, T + 1.37],
-            ],
-            8,
-            HAIR[(i + k) % 5],
-          );
-        }
+        here.seats.push([px, pz, a + Math.PI, 0.47]);
       }
       solid(x - 0.4, z - 0.4, x + 0.4, z + 0.4);
     }
@@ -970,6 +930,13 @@ function buildKokTobe(C) {
       [966, 1070, 0],
     ]) {
       B.box('plain', x, T + 0.42, z, r ? 0.5 : 1.8, 0.07, r ? 1.8 : 0.5, '#a8743f');
+      for (const s of [-0.45, 0.45])
+        here.seats.push([
+          x + (r ? 0 : s),
+          z + (r ? s : 0),
+          r ? (x < KT.cx ? 1.57 : -1.57) : z < KT.cz ? 0 : Math.PI,
+          0.49,
+        ]);
       for (const s of [-0.7, 0.7]) B.box('plain', x + (r ? 0 : s), T, z + (r ? s : 0), 0.08, 0.42, 0.08, '#3c4644');
     }
     for (const [x, z] of [

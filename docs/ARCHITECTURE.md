@@ -16,7 +16,8 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/era.js` | `YEAR`, `stands()`, `THEN` (how many cars, lamps, kiosks), and what `public/data/eras.json` changes. See "The year". |
 | `src/cars-then.js`, `src/kiosks.js`, `src/nameplates.js`, `src/cable1967.js` | Only for earlier years: boxy cars, kiosks, corner name plates, the first Kok-Tobe cable car. |
 | `src/world.js` | What you stand on and walk into: `groundAt`, `on('road' / 'water' / 'grass')`, `pushOut`, `solid`. |
-| `src/streets.js` | Cars and walkers on the network; lamps, parked cars and signals per chunk (`furnish`). |
+| `src/streets.js` | Cars on the network, pavements beside streets (`pavement`); lamps, parked cars and signals per chunk (`furnish`). |
+| `src/people/` | The people. `index.js` who is out and what they do, `walk.js` routes and crossings, `paths.js` real footpaths, `look.js` age, face and clothes, `body.js` and `shape.js` the figures, `pose.js` walking and sitting, `crowd.js` drawing. |
 | `src/places.js` | The sights: position, where you arrive, text. |
 | `src/landmarks/` | Places modelled by hand, one file each (`kbtu.js` is the example); `index.js` explains the format. |
 | `src/transport.js` | Lines, stops, rails and wires, `Vehicle` (how they move, bend and are boarded), arrival prediction. |
@@ -30,6 +31,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
 | `tools/osm/` | `fetch.mjs` (downloads, once); `bake.py` (city.json and chunks) with `streetscape.py` (pavements, aryks, crossings, paint), `styles.py` (type, colour, shops of a building) and `roofs.py`; then `net.py` (net.json; reads the chunks, so run it after every bake) with `clear.py` (room beside the lines) and `verge.py` (where wire poles and lamps stand); `fetch-range.mjs` and `skyline.py` (range.*, the mountains). |
 | `tools/osm/eras.py` | eras.json; run it after `bake.py` or after editing `data/facts/eras.json`. |
+| `tools/osm/walk.py` | walk.json, the footpaths people use; run it after `net.py`. |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -107,6 +109,7 @@ is right without knowing about years.
 - **Rules, not survey** (`tools/osm/streetscape.py`): pavements where none is mapped, 487 km of aryk, which aryks carry
   water, slab bridges, tree rows, lane lines on untagged main streets, channel depth and steps, weir height, looks of all
   fences, lamps, signals and benches. No bus bays are mapped, so there are none.
+- **Footpaths** (`walk.json`): real, including 1,449 crossings. How strongly each kind of path draws people is estimated.
 - Lines are edited in `data/facts/lines.json`; run `tools/osm/net.py`, then `tools/calibrate.py`.
 
 ## Ordinary buildings
@@ -178,6 +181,18 @@ is right without knowing about years.
   The three constants per line were fitted by `tools/calibrate.py` against the simulation. Refit
   them whenever routes, speeds or signals change.
 - **Time of day and snow** are a small table of light settings that every material follows.
+- **People** (`src/people/`): about 90 walkers (62 on phones) plus people at stops, on benches and on board, each a
+  unique figure, all in one mesh: one draw call, one for shadows, one for the soft spots underfoot. The CPU writes 8
+  numbers x 4 per person into a small texture; the vertex shader bends the joints. Only the index list changes when
+  someone comes nearer than 12.5 m (about 2,200 triangles in summer, 2,800 in winter) or leaves (about 550, 700). Steps follow the distance walked, so
+  feet do not slide. They wait for red before crossing, and cars and trams stop for people on the road
+  (`crossing` in `streets.js`). `BUSY` in `index.js` says how full a place is, how closely people gather there and
+  whether it stays full on summer nights (all estimated). A skirt or long coat has its own joint: loose while walking,
+  flat on the lap when seated; the leg under it is left out, so nothing can show through. Seated thighs slope as far as
+  the soles need to reach the floor (`thigh` in `pose.js`), for seats up to about 0.5 m. Sleeves run over the shoulder
+  into the body and share its light there (`yoke` in `body.js`); loose shirts hang from the chest. To add a place to sit, push `[x, z, yaw, seat height]` to `W.seats` (`world.js`), or
+  give a landmark `seats`. A vehicle's `userData.riders` are empty marks where a passenger may be seated.
+  Look at them with `parade([ids], { far, gap, yaw, walk, sit })` in `tools/look.py`.
 - **The gondola** (`koktobe.js`): cabins on one closed loop, slow through stations, the player walks
   in and out.
 
@@ -186,10 +201,11 @@ is right without knowing about years.
 - A near chunk is built on the main thread in one go; a slower phone may hitch. Moving it to a worker is the next step.
 - Start-up is now spread over ground textures, shader compiling and the first chunks. Measured on a desktop chip slowed
   five times, phone shape: ready in 2.6 s (was 3.9), first picture in 3.6 s (was 4.3). A real phone has not been measured.
-- Cars at junctions without signals give way only roughly. Walkers cross without waiting for the light.
+- Cars at junctions without signals give way only roughly.
 - Walkers cross at corners, not on the painted crossings. Kerbs are not lowered at crossings and driveways.
 - Lane paint follows the map's lane tags; cars use their own lanes, so on odd lane counts they may straddle a line.
-- People are box figures.
+- How busy each place is, and what people wear, are estimates from `docs/research/people.md`. No dogs, umbrellas,
+  street sellers or musicians yet.
 
 ## Performance, as measured
 

@@ -306,6 +306,8 @@ export default {
     w1458055608: { mat: 'gh', bay: 3.9, tile: 21, color: '#fff', far: '#cdb591', cornice: STONE, teeth: TRIM, h: 21 },
     w1458055747: { mat: 'gh', bay: 3.9, tile: 21, color: '#fff', far: '#cdb591', cornice: STONE, teeth: TRIM },
   },
+  // on the dark red benches, facing the square
+  seats: [-34.5, -30.5, -26.5, 26.5, 30.5, 34.5].flatMap((x) => [-0.8, 0.7].map((d) => [x + d, 6.38, 0, 0.5])),
   floors: [
     { x0: -38, x1: 38, z0: -8, z1: 3.5, h0: T, h1: T },
     { x0: -23, x1: 23, z0: 3.5, z1: 7.4, h0: T, h1: 0 },

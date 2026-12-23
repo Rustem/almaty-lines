@@ -1,13 +1,12 @@
-/* Almaty Lines - rails, wires, stops, vehicles, cars and walkers */
+/* Almaty Lines - rails, wires, stops, vehicles and cars */
 import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
 import { H, KERB, map, nearestRoad, net } from './map.js';
 import { groundAt, hold, on, pushOut } from './world.js';
-import { buildCars as carsOn, carMesh, cars, updateCars as moveCars, walkOn } from './streets.js';
+import { buildCars as carsOn, carMesh, cars, crossing, updateCars as moveCars } from './streets.js';
 import { rnd, rr, pick, Batch, canvasTex, solid } from './city.js';
 import { stands } from './era.js';
 import { CLOTH, HAIR, MAXPAX, SKIN, showCrowd, slideDoors, vehicleMesh, VMat } from './vehicles.js';
-import { TOPWALK } from './koktobe.js';
 import { YEAR } from './era.js';
 import { carThen, paintWhite } from './cars-then.js';
 
@@ -445,7 +444,11 @@ class Vehicle {
   showPax() {
     const U = this.g.userData,
       h = this.hide;
-    showCrowd(U, this.pax, h ? U.seats.findIndex((q) => Math.hypot(q[0] - h[0], q[1] - h[1]) < 0.1) : -1, !this.driver);
+    const skip = h ? U.seats.findIndex((q) => Math.hypot(q[0] - h[0], q[1] - h[1]) < 0.1) : -1;
+    // near the player real figures from people/index.js sit in the marked seats instead (`peopled`)
+    U.marks ||= U.seats.slice(0, MAXPAX).map((seat) => ({ userData: { seat }, visible: false }));
+    U.marks.forEach((m, i) => (m.visible = i < this.pax && i !== skip));
+    showCrowd(U, this.peopled ? 0 : this.pax, skip, !this.driver);
   }
   place(dt = 0) {
     const J = this.S.joint;
@@ -641,6 +644,7 @@ class Vehicle {
       for (const o of cars)
         if (Math.abs(o.x - this.x) + Math.abs(o.z - this.z) < 45 && Math.cos(o.yaw - this.yaw) > 0.6)
           chk(o.x, o.z, 1.2);
+      for (const w of crossing) if (G.time - w.t < 0.3 && Math.abs(w.x - this.x) < 40) chk(w.x, w.z, 0.3);
       if (this.door > 0.02) lim = 0;
       this.v = this.v < lim ? Math.min(lim, this.v + this.S.acc * dt) : Math.max(lim, this.v - 3.2 * dt);
       this.s = (this.s + this.v * dt) % p.len;
@@ -763,135 +767,9 @@ function buildCars(world, n) {
   if (YEAR < 2010) paintWhite(VMat.car);
   carsOn(world, carGeo, VMat.car, n, carGeo2);
 }
-const _m = new THREE.Matrix4(),
-  _q = new THREE.Quaternion(),
-  _v = new THREE.Vector3(),
-  _s = new THREE.Vector3(),
-  _up = new THREE.Vector3(0, 1, 0);
 const updateCars = (dt, G) => moveCars(dt, G, fleet, signalGreen);
 
-/* ---------- people on the pavements ---------- */
-const peds = [];
-let pedM;
-function buildPeds(world, n) {
-  const mk = (f) => {
-    const B = new Batch(false),
-      g = new THREE.Group();
-    f(B);
-    return B.build(VMat, g)[0].geometry;
-  };
-  const torso = mk((B) => {
-      B.lathe(
-        'v',
-        0,
-        0,
-        [
-          [0.2, 0.78],
-          [0.19, 1.0],
-          [0.24, 1.34],
-          [0.17, 1.44],
-          [0.07, 1.47],
-        ],
-        8,
-        '#fff',
-      );
-      for (const s of [-1, 1]) B.box('v', s * 0.27, 0.82, 0, 0.1, 0.58, 0.13, '#fff');
-    }),
-    head = mk((B) => {
-      B.lathe(
-        'v',
-        0,
-        0,
-        [
-          [0.05, 1.44],
-          [0.1, 1.5],
-          [0.115, 1.6],
-          [0.09, 1.7],
-          [0, 1.73],
-        ],
-        8,
-        '#fff',
-      );
-    }),
-    hair = mk((B) => {
-      B.lathe(
-        'v',
-        0,
-        -0.02,
-        [
-          [0.125, 1.6],
-          [0.115, 1.7],
-          [0, 1.77],
-        ],
-        8,
-        '#fff',
-      );
-      B.box('v', 0, 1.5, -0.08, 0.2, 0.18, 0.08, '#fff');
-    }),
-    leg = mk((B) => {
-      B.box('v', 0, -0.8, 0, 0.14, 0.82, 0.17, '#fff');
-      B.box('v', 0, -0.8, 0.05, 0.14, 0.08, 0.27, '#444');
-    });
-  pedM = [torso, head, hair, leg, leg].map((g, i) => {
-    const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), n);
-    m.frustumCulled = false;
-    m.castShadow = i !== 2;
-    world.add(m);
-    return m;
-  });
-  const C = new THREE.Color();
-  for (let i = 0; i < n; i++) {
-    peds.push({ x: 0, z: 0, yaw: 0, line: null, s: 0, j: rnd(), v: rr(0.9, 1.6), k: rr(0.9, 1.06), ph: rnd() * 6 });
-    const t = pick(['#2d3440', '#3f3a35', '#6b6252', '#23272b', '#5a6c80']);
-    [pick(CLOTH), pick(SKIN), pick(HAIR), t, t].forEach((c, j) => pedM[j].setColorAt(i, C.set(c)));
-  }
-}
-function updatePeds(dt, G) {
-  peds.forEach((p, i) => {
-    const stop = Math.hypot(p.x - G.p.x, p.z - G.p.z) < 1.3 && !G.ride && !G.gon;
-    if (G.p.top) {
-      // the park's own walkers stroll from one spot to another
-      const [x0, z0, x1, z1] = TOPWALK;
-      if (!p.top || Math.hypot(p.tx - p.x, p.tz - p.z) < 0.6) {
-        if (!p.top) Object.assign(p, { x: rr(x0, x1), z: rr(z0, z1), top: true, line: null });
-        p.tx = rr(x0, x1);
-        p.tz = rr(z0, z1);
-      }
-      const y = Math.atan2(p.tx - p.x, p.tz - p.z);
-      p.yaw += Math.atan2(Math.sin(y - p.yaw), Math.cos(y - p.yaw)) * Math.min(1, dt * 4);
-      if (!stop) {
-        p.x += Math.sin(p.yaw) * p.v * dt;
-        p.z += Math.cos(p.yaw) * p.v * dt;
-      }
-    } else {
-      if (p.top) Object.assign(p, { top: false, line: null, x: 0 });
-      if (!stop) walkOn(p, dt, G.p);
-    }
-    p.y = p.yaw;
-    if (!stop) p.ph += p.v * dt * 4.4;
-    const sw = stop ? 0 : Math.sin(p.ph) * 0.5,
-      bob = Math.abs(Math.cos(p.ph)) * 0.03;
-    _q.setFromAxisAngle(_up, p.y);
-    _s.set(p.k, p.k, p.k);
-    const up = groundAt(p.x, p.z), // people step over an aryk, not into it
-      gy = p.line || p.top ? H(p.x, p.z) + (up < 0 ? KERB : up) : -99;
-    _m.compose(_v.set(p.x, gy + bob, p.z), _q, _s);
-    for (let j = 0; j < 3; j++) pedM[j].setMatrixAt(i, _m);
-    for (const s of [-1, 1]) {
-      const q2 = _q2.setFromAxisAngle(_xx, sw * s).premultiply(_q),
-        c = Math.cos(p.y),
-        n = Math.sin(p.y);
-      _m.compose(_v.set(p.x + c * s * 0.1, gy + 0.8 * p.k + bob, p.z - n * s * 0.1), q2, _s);
-      pedM[s < 0 ? 3 : 4].setMatrixAt(i, _m);
-    }
-  });
-  for (const m of pedM) m.instanceMatrix.needsUpdate = true;
-}
-const _q2 = new THREE.Quaternion(),
-  _xx = new THREE.Vector3(1, 0, 0);
-
 export {
-  peds,
   LINES,
   paths,
   stops,
@@ -901,9 +779,6 @@ export {
   waitText,
   towards,
   VMat,
-  CLOTH,
-  SKIN,
-  HAIR,
   fleet,
   signalGreen,
   Vehicle,
@@ -913,6 +788,4 @@ export {
   carMesh,
   buildCars,
   updateCars,
-  buildPeds,
-  updatePeds,
 };

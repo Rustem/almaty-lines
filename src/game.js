@@ -48,10 +48,8 @@ import {
   carMesh,
   buildCars,
   updateCars,
-  buildPeds,
-  updatePeds,
-  peds,
 } from './transport.js';
+import { buildPeds, parade, peds, updatePeds } from './people/index.js';
 import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
 import { kioskLight, kiosks, placeKiosks, planKiosks } from './kiosks.js';
 import { placePlates, planPlates, plates } from './nameplates.js';
@@ -2962,7 +2960,7 @@ const LANDMARKS = placesThen(PLACES);
       buildCars(world, Math.round((touch ? 60 : 100) * THEN.cars));
       buildShade();
       buildPools();
-      buildPeds(world, touch ? 55 : 90);
+      buildPeds(world, touch, shadeKit[1]);
       drops = weather(touch ? 800 : 1500);
       scene.add(drops.rain, drops.snow);
     },
@@ -3096,6 +3094,8 @@ const LANDMARKS = placesThen(PLACES);
       cars,
       pools,
       peds,
+      parade,
+      updatePeds,
       arrivals,
       updateCars,
       nearestRoad,

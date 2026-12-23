@@ -5,6 +5,7 @@ import { pushOut as pushBoxes, solid } from './city.js';
 export const W = {
   city: null, // the City of chunks.js, once it exists
   floors: [], // steps and terraces of the landmarks, see landmarks/index.js
+  seats: [], // [x, z, yaw, seat height above the ground] places to sit outdoors; people/index.js fills some
   pad: null, // [x0, z0, x1, z1, height] a built platform above the ground: the park on Kok-Tobe
 };
 export { solid };
