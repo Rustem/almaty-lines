@@ -1,25 +1,18 @@
 # Almaty Lines
 
-A first-person 3D browser game set in the centre of Almaty. Walk the Golden Square, ride or drive the old
-tram, trolleybus and bus, and take the gondola up Kok-Tobe.
+Walk the centre of Almaty in your browser: real streets at real scale, on foot, by bicycle, scooter, tram, trolleybus,
+bus, metro, and the gondola up Kok-Tobe. Switch between today, 2000 and 1990–95.
+
+![Ascension Cathedral in the game](docs/milestone-1/cathedral.jpg)
+
+## Run it
 
 ```sh
 npm install
-npm run dev      # dev server with reload
-npm run build    # static site in dist/, ready to upload to any static host
-npm run preview  # serve dist/ locally
-npm run format   # Prettier
+npm run dev
 ```
 
-Tests and screenshots need Python; the one-time setup is in [CLAUDE.md](CLAUDE.md).
-
-| Where | What |
-|---|---|
-| `src/` | The game |
-| `docs/` | Roadmap, architecture, data, sources, open-source projects to learn from |
-| `reference/`, `assets/`, `data/`, `public/` | Photos, originals, facts and shipped files: see `assets/README.md` |
-| `tools/` | Playtest, screenshots, promo video |
-| `poc/` | The original prototype, unmodified |
+How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). What comes next: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Support
 
@@ -27,10 +20,7 @@ If you enjoy Almaty Lines:
 - ⭐ **Star this repo** to show your support
 - ☕ **[Buy me a coffee](https://buymeacoffee.com/rkamun)** to fuel development
 
-Your support helps keep this project maintained and improved!
-
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The photos in `reference/` belong to
-their authors; names and licences are in the `CREDITS.md` beside them. Everything else is listed in
-[docs/REFERENCES.md](docs/REFERENCES.md).
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Photo authors and licences: `CREDITS.md`
+in each folder of `reference/`. Everything else: [docs/REFERENCES.md](docs/REFERENCES.md).
