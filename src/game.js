@@ -7,7 +7,8 @@ import { City, hash } from './chunks.js';
 import { W, groundAt, hold as keepIn, on, pushOut, solid } from './world.js';
 import { furnish } from './streets.js';
 import { facades, placeLandmarks, settleLandmarks } from './landmarks/index.js';
-import { PLACES as LANDMARKS } from './places.js';
+import { PLACES } from './places.js';
+import { ERA, ERAS, THEN, YEAR, arrive, eraButtons, placesThen } from './era.js';
 import {
   paths,
   stops,
@@ -21,6 +22,7 @@ import {
   signalGreen,
   Vehicle,
   carGeo,
+  carGeo2,
   cars,
   carMesh,
   buildCars,
@@ -29,8 +31,12 @@ import {
   updatePeds,
   peds,
 } from './transport.js';
+import { kioskLight, kiosks, placeKiosks, planKiosks } from './kiosks.js';
+import { placePlates, planPlates, plates } from './nameplates.js';
+import { second } from './cars-then.js';
 import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
 
+const LANDMARKS = placesThen(PLACES);
 {
   const $ = (id) => document.getElementById(id),
     touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -690,7 +696,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     mtU.snow.value = w;
     mtU.hz.value = c.hz;
     const n = clamp((c.night - 0.1) / 0.6, 0, 1);
-    for (const m of M.facades) m.emissiveIntensity = n * 1.25;
+    for (const m of M.facades) m.emissiveIntensity = n * 1.25 * THEN.windows;
     M.lamp.color.set(n > 0.3 ? 0xfff0d0 : 0xcfd2cc);
     VMat.beam.opacity = n * 0.5;
     VMat.inlamp.color.set(n > 0.2 ? 0xfff2c8 : 0xcfccc0);
@@ -700,9 +706,10 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     M.gold.emissive.set(n > 0.3 ? 0xb87414 : 0x2a1a00);
     M.strip.color.set(n > 0.15 ? 0xffd98a : 0xcdb98e);
     if (KC.H) KC.H.bulb.color.set(n > 0.15 ? 0xffd890 : 0xd5d8d6);
-    if (glow) glow.material.opacity = n;
-    poolM.opacity = n * 0.8;
+    if (glow) glow.material.opacity = n * THEN.light;
+    poolM.opacity = n * 0.8 * THEN.light;
     poolM.visible = n > 0.02;
+    kioskLight(n);
     snowMix(w);
     for (const m of M.facades) m.reflectivity = lerp(0.68, 0.18, n);
     envDirty = true;
@@ -1199,7 +1206,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     nearC = null;
     p.mx = p.mz = 0;
     toast(
-      'Kok-Tobe gondola',
+      `Kok-Tobe ${KT.name}`,
       c.o.end === 'A'
         ? 'Up to the hill. Turn round to see the city open up.'
         : 'Down to Lenina and the Palace of the Republic.',
@@ -1214,8 +1221,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       k = Math.cos(o.yaw);
     G.gon = null;
     Object.assign(p, {
-      x: o.x - 2.5 * k,
-      z: o.z + 2.5 * s,
+      x: o.x - KT.exit * k,
+      z: o.z + KT.exit * s,
       top: o.end === 'B',
       vy: 0,
       yaw: o.yaw - Math.PI / 2,
@@ -1233,8 +1240,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     if (Math.abs(I.x) + Math.abs(I.y) > 0.05) {
       const fx = Math.sin(r.yaw),
         fz = Math.cos(r.yaw);
-      r.lx = clamp(r.lx + (fx * I.y - fz * I.x) * dt * 1.2, -0.55, 0.55);
-      r.lz = clamp(r.lz + (fz * I.y + fx * I.x) * dt * 1.2, -0.42, 0.42);
+      r.lx = clamp(r.lx + (fx * I.y - fz * I.x) * dt * 1.2, -KT.room[0], KT.room[0]);
+      r.lz = clamp(r.lz + (fz * I.y + fx * I.x) * dt * 1.2, -KT.room[1], KT.room[1]);
     }
     const t = [r.lx, 1.6 - KT.HANG, r.lz],
       e = r.eye;
@@ -1848,10 +1855,10 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       r = G.ride;
     if (p.top || G.gon) {
       txt('st', 'Kök-Töbe');
-      txt('st2', G.gon ? 'gondola' : 'park above the city');
+      txt('st2', G.gon ? KT.name : 'park above the city');
     } else if (s) {
       txt('st', s.en);
-      txt('st2', s.old ? `once ${s.old}` : '');
+      txt('st2', s.now ? `today ${s.now}` : s.old ? `once ${s.old}` : '');
     }
     nearV = null;
     if (!r && !G.gon && !p.top) {
@@ -1890,7 +1897,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     }
     if (G.gon) a0 = G.gon.c.o.end ? 'Step out' : '';
     else if (!r && nearC) {
-      a0 = 'Board gondola';
+      a0 = `Board ${KT.name}`;
       a1 = '';
     }
     txt('a0', a0);
@@ -1932,13 +1939,13 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       if (r.drive && !v.free && v.served === v.next && v.doorT === 0 && v.v > 1) v.pickNext(14);
     } else if (G.gon) {
       const o = G.gon.c.o,
-        up = o.yaw === KT.yaw,
+        up = o.up ?? o.yaw === KT.yaw,
         left = Math.max(0, up ? KT.L - o.w : o.w);
       board = o.end
         ? o.end === 'B'
           ? 'Kok-Tobe station'
           : 'Lower station'
-        : `${up ? 'Kok-Tobe' : 'Lenina'} in ${Math.round((left / 8 + 12) / 5) * 5} s · ${Math.round(cam.position.y - H(...KT.A))} m up`;
+        : `${up ? 'Kok-Tobe' : 'Lenina'} in ${Math.round((left / KT.speed + 12) / 5) * 5} s · ${Math.round(cam.position.y - H(...KT.A))} m up`;
     } else {
       let m = 18,
         q;
@@ -2465,7 +2472,9 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     $('title').classList.add('off');
     setTimeout(() => ($('title').hidden = true), 700);
     $('hud').hidden = false;
-    toast('KBTU · Old Square', 'Trams run along Tole Bi behind you. When the doors open at a stop, walk right in.');
+    if (YEAR < ERAS[0].year) toast(`Almaty, ${ERA.label}`, ERA.t);
+    else
+      toast('KBTU · Old Square', 'Trams run along Tole Bi behind you. When the doors open at a stop, walk right in.');
     hud();
   }
   G.start = start;
@@ -2541,9 +2550,22 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     const P = near && props.get(c.k);
     if (!P) return;
     put(P.lamps, kit.lamp[0], barkM, -999, 200);
-    put(P.lamps, kit.lamp[1], nightMat, -999, 260);
-    put(P.lamps, kit.lamp[2], poolM, -999, 200);
-    put(P.parked, carGeo, VMat.car, -999, 190, true);
+    const lit =
+      THEN.lit < 1 ? P.lamps.filter((l) => hash('lit' + l[0].toFixed(1) + l[1].toFixed(1)) < THEN.lit) : P.lamps;
+    put(lit, kit.lamp[1], nightMat, -999, 260);
+    put(lit, kit.lamp[2], poolM, -999, 200);
+    const other = (_, i) => !!carGeo2 && second(i);
+    put(
+      P.parked.filter((t, i) => !other(t, i)),
+      carGeo,
+      VMat.car,
+      -999,
+      190,
+      true,
+    );
+    put(P.parked.filter(other), carGeo2, VMat.car, -999, 190, true);
+    placeKiosks(c, put, M, city);
+    placePlates(c, g, M);
     put(
       P.parked.map((t) => t.slice(0, 5)),
       shadeKit[0],
@@ -2557,9 +2579,9 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
         const m = put(P.signals[i], kit.disc[j], sigM[i * 2 + j], -999, 200);
         if (m) m.receiveShadow = false;
       }
-    if (P.lamps.length) {
+    if (lit.length) {
       const a = [];
-      for (const l of P.lamps) a.push(l[0] + Math.sin(l[2]) * 1.4, H(l[0], l[1]) + 6.45, l[1] + Math.cos(l[2]) * 1.4);
+      for (const l of lit) a.push(l[0] + Math.sin(l[2]) * 1.4, H(l[0], l[1]) + 6.45, l[1] + Math.cos(l[2]) * 1.4);
       const q = new THREE.BufferGeometry();
       q.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
       g.add(new THREE.Points(q, kit.glow));
@@ -2603,6 +2625,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     () => {
       buildPaths();
       buildLineside(world, M);
+      planKiosks(stops);
+      planPlates();
     },
     () => {
       kit.high = [0, 1, 2].map((k) => crown(k, [touch ? 34 : 46, touch ? 30 : 40, touch ? 36 : 45][k]));
@@ -2648,7 +2672,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       buildKokTobe(KC);
     },
     () => {
-      buildCars(world, touch ? 60 : 100);
+      buildCars(world, Math.round((touch ? 60 : 100) * THEN.cars));
       buildShade();
       buildPeds(world, touch ? 55 : 90);
       const f = new Float32Array(2700).map((_, i) => (i % 3 === 1 ? rr(-6, 12) : rr(-16, 16))),
@@ -2703,6 +2727,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       d = null;
     }
     load(d);
+    const s = arrive(); // came here from the same place in another year
+    if (s) Object.assign(G.p, { x: s[0], z: s[1], yaw: s[2] });
     let i = 0;
     const next = () => {
       if (i < jobs.length) {
@@ -2714,7 +2740,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
         undergrowth();
         G.ready = true;
         $('go').disabled = false;
-        $('go').textContent = d ? 'Back to the city' : 'Walk out onto Tole Bi';
+        $('go').textContent = d ? 'Back to the city' : `Walk out onto ${YEAR < 1993 ? 'Komsomolskaya' : 'Tole Bi'}`;
         $('load').hidden = true;
         requestAnimationFrame((t) => {
           last = t;
@@ -2744,6 +2770,16 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     G.mute = !G.mute;
     $('snd').textContent = G.mute ? 'Sound off' : 'Sound on';
   };
+  const spot = () => [G.p.x, G.p.z, G.p.yaw];
+  eraButtons($('when'));
+  eraButtons($('erab'), () => (G.p.top ? null : spot()));
+  $('whent').textContent = ERA.t;
+  $('era').textContent = ERA.label;
+  $('era').classList.toggle('then', ERA !== ERAS[0]);
+  $('era').onclick = () => {
+    $('eras').hidden = !$('eras').hidden;
+    $('era').setAttribute('aria-expanded', !$('eras').hidden);
+  };
   $('keys').hidden = touch;
   $('touchhelp').hidden = !touch;
   const h = window.claude?.hot;
@@ -2762,6 +2798,9 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       map,
       net,
       W,
+      YEAR,
+      kiosks,
+      plates,
       moveKokTobe,
       paths,
       stops,

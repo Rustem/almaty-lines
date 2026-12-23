@@ -35,6 +35,14 @@ Re-check anything the game states to players; these were gathered quickly from w
   (https://kz.kursiv.media/en/2026-07-15/engk-nknk-almaty-plans-lrt-launch-in-late-2027/) and as 2029
   (https://kz.kursiv.media/en/2026-02-25/engk-nknk-almaty-lrt-set-to-launch-in-2029/).
 
+## Earlier years (1990-95 and 2000)
+
+Every date and its source is in `data/facts/eras.json`, explained in `docs/research/eras.md`. Main sources: Russian
+Wikipedia articles on Almaty's streets, monuments, tallest buildings and the cable car; vernoye-almaty.kz (old and new
+street names); informburo.kz articles on the 1990s; Wikimedia Commons street photos of 1995 to 2001 and of the old cable
+car, looked at for modelling only, not copied into the game. Cars, kiosks, name plates, the statue on the old square and
+the cable car are our own models in code.
+
 ## Assets
 
 Everything in the prototype is generated in code: all textures are painted on canvases at load

@@ -1,0 +1,792 @@
+{
+ "rule_year": 2003,
+ "rules": [
+  "First: a dated fact in this file. Second: start_date in OpenStreetMap. Third, for buildings with neither (all estimated):",
+  "13 floors or more: built after 2000. The Soviet city built up to 12 in the earthquake zone, apart from the towers listed above.",
+  "Mostly glass walls (building:material=glass): after 2000.",
+  "Offices, shops and hotels of 5 floors or more, or named as a business centre, mall or plaza: after 2000.",
+  "Flats of 5 floors or more inside a named housing estate (a \"ZhK\" area), or numbered as a block of one: after 2000.",
+  "Filling stations, car washes, malls and fast-food pavilions: after 2000.",
+  "Everything else is taken to have stood since before 1990. Plots left empty get a few trees (estimated)."
+ ],
+ "buildings": [
+  {
+   "name": "Hotel Kazakhstan",
+   "within": [
+    1184,
+    1203,
+    45
+   ],
+   "from": 1977,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Проспект_Достык_(Алма-Ата)"
+  },
+  {
+   "name": "Television tower on Kok-Tobe",
+   "within": [
+    2701,
+    3003,
+    40
+   ],
+   "from": 1983,
+   "status": "estimated",
+   "source": "Completed in the early 1980s; exact year not checked. Listed so that the floor rule does not remove it."
+  },
+  {
+   "name": "Old television mast west of Republic Square",
+   "within": [
+    -245,
+    1886,
+    14
+   ],
+   "from": 1970,
+   "status": "estimated",
+   "source": "Believed Soviet; listed so that the floor rule does not remove it. Ask the owner."
+  },
+  {
+   "name": "Two towers and bent blocks north of Republic Square",
+   "within": [
+    170,
+    1800,
+    110
+   ],
+   "from": 1980,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Площадь_Республики_(Алма-Ата) (square and its ensemble, State Prize 1982)"
+  },
+  {
+   "name": "Central Mosque (today's building)",
+   "within": [
+    812,
+    -1396,
+    62
+   ],
+   "from": 1999,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Центральная_мечеть_(Алма-Ата): foundation 1993, finished 1999, on the site of the old mosque"
+  },
+  {
+   "name": "Independence Monument",
+   "within": [
+    186,
+    1909,
+    40
+   ],
+   "from": 1996,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Памятники_Алма-Аты; docs/sights/republic-square.md (16 December 1996)"
+  },
+  {
+   "name": "Rahat Palace hotel",
+   "within": [
+    -2155,
+    2064,
+    25
+   ],
+   "from": 1995,
+   "status": "verified",
+   "source": "https://www.businesstraveller.com/business-travel/2018/06/25/hyatt-hotels-to-reopen-hyatt-regency-almaty-rahat-palace/"
+  },
+  {
+   "name": "Almaty Towers",
+   "within": [
+    -2240,
+    2075,
+    48
+   ],
+   "from": 2008,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_самых_высоких_зданий_Алма-Аты (100 m, 25 floors, 2008)"
+  },
+  {
+   "name": "InterContinental hotel (opened under another name)",
+   "osm": [
+    "w42648513"
+   ],
+   "from": 1996,
+   "status": "verified",
+   "source": "https://www.breakingtravelnews.com/focus/article/intercontinental-almaty-kazakhstan-has-it-all (opened December 1996, from a search extract); that w42648513 is this building is estimated from the hotel node 36 m away"
+  },
+  {
+   "name": "Shopping mall in Samal-2 (first modern mall, 1999)",
+   "within": [
+    620,
+    2520,
+    62
+   ],
+   "from": 1999,
+   "status": "estimated",
+   "source": "Opened 14 May 1999: https://informburo.kz/special/v-ramstore-all-in-raspolozhitsya-golovnoy-ofis-alfa-bank-kazahstan.html (search extract). That today's Samal Mall is the same place is our reading of the address; its look was changed 2016-2018."
+  },
+  {
+   "name": "Nurly Tau business centre",
+   "within": [
+    236,
+    2790,
+    175
+   ],
+   "from": 2008,
+   "minFloors": 3,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_самых_высоких_зданий_Алма-Аты gives 2010, OSM w141608484 also 2010; parts opened from about 2008 (estimated)"
+  },
+  {
+   "name": "Park View tower",
+   "osm": [
+    "w250146242"
+   ],
+   "from": 2009,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Улица_Кунаева_(Алма-Ата)"
+  },
+  {
+   "name": "Stolichny Tsentr flats",
+   "osm": [
+    "w51008101"
+   ],
+   "from": 2004,
+   "was": {
+    "h": 13,
+    "l": 3,
+    "s": 5,
+    "c": "#dcc79a",
+    "note": "The youth theatre stood here (a cinema from 1936, theatre from 1944) and burned down in the 1990s. Height and colour estimated."
+   },
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Улица_Кабанбай_батыра_(Алма-Ата)"
+  },
+  {
+   "name": "Hotel on the site of the Pioneers' Palace",
+   "osm": [
+    "w1163361513",
+    "w50878560"
+   ],
+   "from": 2007,
+   "was": {
+    "h": 12,
+    "l": 3,
+    "s": 1,
+    "c": "#dcc79a",
+    "note": "Pioneers' Palace; look and height estimated"
+   },
+   "status": "estimated",
+   "source": "Palace demolished 2006: https://ru.wikipedia.org/wiki/Улица_Кабанбай_батыра_(Алма-Ата). Which footprint is the hotel is estimated."
+  },
+  {
+   "name": "Dostyk Plaza",
+   "within": [
+    1112,
+    2455,
+    75
+   ],
+   "from": 2014,
+   "was": {
+    "until": 2003,
+    "h": 14,
+    "l": 3,
+    "s": 7,
+    "c": "#a7a49b",
+    "note": "An almost finished sports and concert complex stood frozen here in the 1990s and was demolished in the 2000s (verified). Bare concrete on today's footprint, height and year of demolition estimated."
+   },
+   "status": "estimated",
+   "source": "Opening year from memory. Before it: https://tengrinews.kz/article/oschuschenie-chego-to-ne-hvataet-almatyi-kotoryiy-nevozmojno-1894/"
+  },
+  {
+   "name": "Novotel",
+   "within": [
+    1236,
+    1502,
+    24
+   ],
+   "from": 2017,
+   "status": "estimated",
+   "source": "Not there in the photo of the lower station being built (2015); year estimated"
+  },
+  {
+   "name": "New Kok-Tobe lower station",
+   "osm": [
+    "w51155893"
+   ],
+   "from": 2016,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Канатная_дорога_на_Кок-Тобе"
+  },
+  {
+   "name": "New Kok-Tobe upper station",
+   "osm": [
+    "w125728941"
+   ],
+   "from": 2016,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Канатная_дорога_на_Кок-Тобе"
+  },
+  {
+   "name": "Glass fountain dome and mall entrances on Republic Square",
+   "within": [
+    195,
+    1994,
+    45
+   ],
+   "from": 2012,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Площадь_Республики_(Алма-Ата): mall built 2007-2012"
+  },
+  {
+   "name": "President's Residence",
+   "osm": [
+    "w1457521813",
+    "w1457521814",
+    "w1457521815"
+   ],
+   "from": 1995,
+   "was": {
+    "h": 16,
+    "l": 4,
+    "s": 7,
+    "c": "#b5b0a4",
+    "note": "The unfinished Lenin museum. Verified that a 90 % finished building stood here; its look is estimated."
+   },
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Проспект_Назарбаева_(Алма-Ата): begun as a Lenin museum, stopped at 90 % in 1986, finished 1995; the 1995 building is gone since 2022, today's shape is a rebuild"
+  },
+  {
+   "name": "White Tower, Forum and other malls",
+   "osm": [
+    "w1481096255",
+    "w634582643"
+   ],
+   "from": 2019,
+   "status": "estimated",
+   "source": "Newer than 2000 by common knowledge; exact years not checked"
+  },
+  {
+   "name": "Afghan war memorial",
+   "osm": [
+    "w1458041582"
+   ],
+   "from": 2003,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Памятники_Алма-Аты (15 February 2003)"
+  }
+ ],
+ "streets": [
+  {
+   "now": "улица Толе би",
+   "until": 1993,
+   "ru": "улица Комсомольская",
+   "en": "Komsomolskaya Street",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997. One mirror of Wikipedia says 1991."
+  },
+  {
+   "now": "проспект Абылай Хана",
+   "until": 1993,
+   "ru": "проспект Коммунистический",
+   "en": "Kommunistichesky Avenue",
+   "status": "estimated",
+   "source": "https://ru.wikipedia.org/wiki/Проспект_Абылай_хана_(Алма-Ата) says early 1990s; year estimated"
+  },
+  {
+   "now": "улица Желтоксан",
+   "until": 1993,
+   "ru": "улица Мира",
+   "en": "Mira Street",
+   "status": "estimated",
+   "source": "https://ru.wikipedia.org/wiki/Улица_Желтоксан_(Алма-Ата) says the 1990s; year estimated"
+  },
+  {
+   "now": "улица Наурызбай Батыра",
+   "until": 1993,
+   "ru": "улица Дзержинского",
+   "en": "Dzerzhinsky Street",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997."
+  },
+  {
+   "now": "улица Карасай Батыра",
+   "until": 1993,
+   "ru": "улица Виноградова",
+   "en": "Vinogradov Street",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997."
+  },
+  {
+   "now": "улица Айтеке Би",
+   "until": 1993,
+   "ru": "улица Октябрьская",
+   "en": "Oktyabrskaya Street",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997."
+  },
+  {
+   "now": "улица Богенбай Батыра",
+   "until": 1991,
+   "ru": "улица Кирова",
+   "en": "Kirov Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Улица_Богенбай_батыра_(Алма-Ата)"
+  },
+  {
+   "now": "улица Кабанбай Батыра",
+   "until": 1991,
+   "ru": "улица Калинина",
+   "en": "Kalinin Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Улица_Кабанбай_батыра_(Алма-Ата)"
+  },
+  {
+   "now": "проспект Жибек Жолы",
+   "until": 1991,
+   "ru": "улица Горького",
+   "en": "Gorky Street",
+   "status": "verified",
+   "source": "https://forbes.kz/articles/prospekt-zhibek-zholy-kak-menyalas-znamenitaya-ulitsa-almaty-d5c9d8"
+  },
+  {
+   "now": "улица Казыбек Би",
+   "until": 1992,
+   "ru": "улица Советская",
+   "en": "Sovetskaya Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты"
+  },
+  {
+   "now": "улица Байтурсынова",
+   "until": 1993,
+   "ru": "улица Космонавтов",
+   "en": "Kosmonavtov Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Улица_Байтурсынова_(Алма-Ата) (18 February 1993)"
+  },
+  {
+   "now": "улица Кунаева",
+   "until": 1994,
+   "ru": "улица Карла Маркса",
+   "en": "Karl Marx Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Улица_Кунаева_(Алма-Ата) (February 1994)"
+  },
+  {
+   "now": "проспект Достык",
+   "until": 1995,
+   "ru": "проспект Ленина",
+   "en": "Lenin Avenue",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Проспект_Достык_(Алма-Ата) (autumn 1995)"
+  },
+  {
+   "now": "проспект Назарбаева",
+   "until": 2017,
+   "ru": "улица Фурманова",
+   "en": "Furmanov Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Проспект_Назарбаева_(Алма-Ата) (30 November 2017)"
+  },
+  {
+   "now": "проспект Райымбека",
+   "until": 1993,
+   "ru": "проспект 50 лет Октября",
+   "en": "50 Let Oktyabrya Avenue",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997."
+  },
+  {
+   "now": "улица Манаса",
+   "until": 1995,
+   "ru": "улица Чапаева",
+   "en": "Chapaev Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты"
+  },
+  {
+   "now": "улица Калдаякова",
+   "until": 1997,
+   "ru": "улица 8 Марта",
+   "en": "8 Marta Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты"
+  },
+  {
+   "now": "улица Каирбекова",
+   "until": 1997,
+   "ru": "улица Талгарская",
+   "en": "Talgarskaya Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты"
+  },
+  {
+   "now": "улица Торекулова",
+   "until": 1997,
+   "ru": "улица Седова",
+   "en": "Sedov Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты"
+  },
+  {
+   "now": "улица Есенова",
+   "until": 1996,
+   "ru": "улица Ильича",
+   "en": "Ilyich Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты"
+  },
+  {
+   "now": "улица Мауленова",
+   "until": 1994,
+   "ru": "улица Интернациональная",
+   "en": "Internatsionalnaya Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты"
+  },
+  {
+   "now": "улица Каратаева Мухамеджана",
+   "until": 1997,
+   "ru": "4-я Кирпичнозаводская улица",
+   "en": "4th Kirpichnozavodskaya Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты"
+  },
+  {
+   "now": "улица Зеина Шашкина",
+   "until": 1997,
+   "ru": "улица Университетская",
+   "en": "Universitetskaya Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты"
+  },
+  {
+   "now": "улица Бокейхана",
+   "until": 1997,
+   "ru": "улица Аэродромная",
+   "en": "Aerodromnaya Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты"
+  },
+  {
+   "now": "улица Максима Зверева",
+   "until": 1997,
+   "ru": "улица Грушовая",
+   "en": "Grushovaya Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты"
+  },
+  {
+   "now": "улица Ашимбаева",
+   "until": 1997,
+   "ru": "улица Кавалерийская",
+   "en": "Kavaleriyskaya Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты"
+  },
+  {
+   "now": "улица Абдуллиных",
+   "until": 1998,
+   "ru": "улица Емелева",
+   "en": "Emelev Street",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты"
+  },
+  {
+   "now": "улица Шокана Валиханова",
+   "until": 1993,
+   "ru": "улица Красина",
+   "en": "Krasin Street",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997."
+  },
+  {
+   "now": "улица Досмухамедова",
+   "until": 1993,
+   "ru": "улица Мичурина",
+   "en": "Michurin Street",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997."
+  },
+  {
+   "now": "улица Ади Шарипова",
+   "until": 1993,
+   "ru": "улица Мечникова",
+   "en": "Mechnikov Street",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997. https://ru.wikipedia.org/wiki/Список_улиц_Алма-Аты also gives 1977 for a Sharipov street, so this one is doubtful."
+  },
+  {
+   "now": "улица Алимжанова",
+   "until": 1995,
+   "ru": "улица Юных Коммунаров",
+   "en": "Yunykh Kommunarov Street",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997."
+  },
+  {
+   "now": "улица Базарбаева",
+   "until": 1997,
+   "ru": "улица Гражданская",
+   "en": "Grazhdanskaya Street",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997."
+  },
+  {
+   "now": "улица Елебекова",
+   "until": 1997,
+   "ru": "улица Заводская",
+   "en": "Zavodskaya Street",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997."
+  },
+  {
+   "now": "Молдагуловой улица",
+   "until": 1995,
+   "ru": "улица Слободская",
+   "en": "Slobodskaya Street",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997."
+  },
+  {
+   "now": "бульвар Бухар Жырау",
+   "until": 1995,
+   "ru": "Ботанический бульвар",
+   "en": "Botanichesky Boulevard",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997."
+  },
+  {
+   "now": "улица Курмангалиева",
+   "until": 1997,
+   "ru": "улица Мельничная",
+   "en": "Melnichnaya Street",
+   "status": "estimated",
+   "source": "Old name: https://vernoye-almaty.kz/others/newnames.shtml. The year is estimated: sources only say early or mid 1990s, a first wave in 1991-1995 and a second in 1997."
+  }
+ ],
+ "places": [
+  {
+   "id": "kbtu",
+   "until": 2001,
+   "name": "Old Square, former Government House",
+   "text": "Parliament sat here; independence was voted in this building in 1991. Lenin stood across the road until 1997.",
+   "status": "verified",
+   "source": "docs/sights/kbtu.md; https://informburo.kz/stati/bylo-stalo-kak-izmenilsya-almaty-za-poslednie-100-let"
+  },
+  {
+   "id": "cathedral",
+   "until": 1995,
+   "name": "Ascension Cathedral",
+   "text": "A concert hall and exhibition rooms for now: the cathedral was given back to the church in May 1995.",
+   "status": "verified",
+   "source": "https://informburo.kz/stati/bylo-stalo-kak-izmenilsya-almaty-za-poslednie-100-let"
+  },
+  {
+   "id": "mosque",
+   "until": 1999,
+   "gone": true,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Центральная_мечеть_(Алма-Ата)"
+  },
+  {
+   "id": "akimat",
+   "until": 1994,
+   "name": "Republic Square and the President's offices",
+   "text": "The former Central Committee building, the president's residence from 1991 to 1994.",
+   "status": "verified",
+   "source": "docs/sights/republic-square.md"
+  },
+  {
+   "id": "gondola",
+   "until": 2015,
+   "sx": 1275.8,
+   "sz": 1467.2,
+   "yaw": 0.979,
+   "name": "Kok-Tobe cable car, lower station",
+   "text": "Two big cabins go up and down in turn. Wait for one and walk in.",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Канатная_дорога_на_Кок-Тобе"
+  }
+ ],
+ "look": [
+  {
+   "subject": "kiosks",
+   "years": [
+    1992,
+    1996
+   ],
+   "value": "Hundreds of alike metal kiosks and thousands of street sellers filled the city; around 1990-91 there were none yet.",
+   "status": "verified",
+   "source": "https://informburo.kz/stati/optovka-baraholka-v-almaty-v-seredine-90-h.html"
+  },
+  {
+   "subject": "kiosks, form",
+   "years": [
+    1992,
+    2000
+   ],
+   "value": "Box about 2.6 x 2.1 x 2.4 m, sheet metal, one barred window with goods, small canopy. Brown sheet-metal kiosks and pale corrugated sheds stand by the bazaar in 1995.",
+   "status": "estimated",
+   "source": "https://commons.wikimedia.org/wiki/File:Market_parking_lot_01_(Almaty,_1995).jpg"
+  },
+  {
+   "subject": "cars",
+   "years": [
+    1990,
+    1995
+   ],
+   "value": "Few cars in the street, petrol was short. By 1995 mostly boxy saloons and estates, a few rounder foreign cars.",
+   "status": "verified",
+   "source": "https://informburo.kz/stati/vremya-kogda-alma-ata-vyglyadela-pritihshey-priunyvshey-i-obrechyonnoy.html; https://commons.wikimedia.org/wiki/File:Market_parking_lot_02_(Almaty,_1995).jpg"
+  },
+  {
+   "subject": "cars",
+   "years": [
+    1998,
+    2001
+   ],
+   "value": "Boxy saloons and used foreign cars about half and half; white, grey, dark blue, brown, some red. Yellow small buses.",
+   "status": "verified",
+   "source": "https://commons.wikimedia.org/wiki/File:Tole_Bi_Street_(Almaty,_1998).jpg; https://commons.wikimedia.org/wiki/File:Astana_Square_(Almaty,_1999).jpg"
+  },
+  {
+   "subject": "street light",
+   "years": [
+    1992,
+    1996
+   ],
+   "value": "Rolling power cuts left whole blocks dark; streets empty after ten in the evening.",
+   "status": "verified",
+   "source": "https://informburo.kz/stati/chem-zhili-i-o-chyom-mechtali-kazahstancy-v-lihie-devyanostye.html"
+  },
+  {
+   "subject": "street light",
+   "years": [
+    2001,
+    2001
+   ],
+   "value": "Strong yellow-orange lamps on arms, trees on both sides, banners hung across the street.",
+   "status": "verified",
+   "source": "https://commons.wikimedia.org/wiki/File:Street_at_night_(Almaty,_2001).jpg"
+  },
+  {
+   "subject": "flag",
+   "years": [
+    1992
+   ],
+   "value": "The sky-blue flag of Kazakhstan was adopted on 4 June 1992; the red-and-blue Soviet flag before.",
+   "status": "verified",
+   "source": "Law of 4 June 1992 (general knowledge, not looked up)"
+  },
+  {
+   "subject": "billboards",
+   "years": [
+    1998,
+    1999
+   ],
+   "value": "A large painted patriotic billboard stood beside the old Government House.",
+   "status": "verified",
+   "source": "https://commons.wikimedia.org/wiki/File:Astana_Square_(Almaty,_1999).jpg"
+  },
+  {
+   "subject": "clothes",
+   "years": [
+    1990,
+    1995
+   ],
+   "value": "Plain Soviet clothes being worn out, checked shirts, dark jackets; plastic carrier bags as a fashion item.",
+   "status": "verified",
+   "source": "https://informburo.kz/stati/vremya-kogda-alma-ata-vyglyadela-pritihshey-priunyvshey-i-obrechyonnoy.html; https://commons.wikimedia.org/wiki/File:Market_parking_lot_01_(Almaty,_1995).jpg"
+  },
+  {
+   "subject": "firs on Furmanov Street",
+   "years": [
+    2010,
+    2011
+   ],
+   "value": "Many broadleaved trees were cut and firs planted instead.",
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Проспект_Назарбаева_(Алма-Ата)"
+  }
+ ],
+ "other_changes": [
+  {
+   "what": "Lenin monument on the old square",
+   "to": 1997,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Памятники_Алма-Аты (12 m, bronze on red granite, opened 7 November 1957, moved 1997)"
+  },
+  {
+   "what": "Monument to Manshuk Mametova and Aliya Moldagulova",
+   "from": 1997,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Памятники_Алма-Аты (25 October 1997)"
+  },
+  {
+   "what": "New monument to Zhambyl on Dostyk",
+   "from": 1996,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Памятники_Алма-Аты"
+  },
+  {
+   "what": "Satpaev monument",
+   "from": 1999,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Памятники_Алма-Аты"
+  },
+  {
+   "what": "Shevchenko monument",
+   "from": 2000,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Памятники_Алма-Аты"
+  },
+  {
+   "what": "Abylai Khan monument at Almaty-2 station; Kalinin stood there until about 2000",
+   "from": 2000,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Памятники_Алма-Аты"
+  },
+  {
+   "what": "Cinema Oktyabr on Furmanov at Mametova",
+   "to": 2012,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Проспект_Назарбаева_(Алма-Ата)"
+  },
+  {
+   "what": "Cinema Alatau on Tole Bi",
+   "to": 2015,
+   "status": "verified",
+   "source": "https://www.caravan.kz/news/kinoteatr-alatau-snesli-v-almaty-355935/ (Wikipedia says 2016)"
+  },
+  {
+   "what": "Interchange at Furmanov and Al-Farabi",
+   "from": 2007,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Проспект_Назарбаева_(Алма-Ата)"
+  },
+  {
+   "what": "Tole Bi east of Kairbekov to the bypass",
+   "from": 2016,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Улица_Толе_би_(Алма-Ата)"
+  },
+  {
+   "what": "Kok-Tobe hilltop park; the hill was closed after 2004",
+   "from": 2006,
+   "status": "verified",
+   "source": "docs/sights/koktobe.md"
+  }
+ ],
+ "cable_car": {
+  "years": [
+   1967,
+   2014
+  ],
+  "length_m": 1727,
+  "cabins": 2,
+  "capacity": 25,
+  "towers": 3,
+  "speed_ms": 6.2,
+  "ride_min": 6,
+  "rise_m": 250,
+  "longest_span_m": "almost 1000",
+  "status": "verified",
+  "source": "https://ru.wikipedia.org/wiki/Канатная_дорога_на_Кок-Тобе; capacity from https://yvision.kz/post/kanatnaya-doroga-na-kok-tobe-682559 (search extract)",
+  "note": "Other sources give 1620 and 1672 m; the game uses the mapped line. Places and heights of the towers, cabin sizes and the colours in the 1990s are estimated from photos of 2007-2012: https://commons.wikimedia.org/wiki/File:Канатная_дорога_на_Кок-Тобе_2007_1.jpg"
+ }
+}

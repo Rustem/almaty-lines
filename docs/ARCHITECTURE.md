@@ -9,6 +9,8 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/main.js` | Loads the map and the network, then the game. Everything else may assume they are there. |
 | `src/map.js` | `H(x, z)` ground height, streets and their names, the network (`net`). |
 | `src/chunks.js` | `City`: streams 256 m squares; near ones get facades, kerbs and collision, far ones one coloured mesh. |
+| `src/era.js` | `YEAR`, `stands()`, `THEN` (how many cars, lamps, kiosks), and what `public/data/eras.json` changes. See "The year". |
+| `src/cars-then.js`, `src/kiosks.js`, `src/nameplates.js`, `src/cable1967.js` | Only for earlier years: boxy cars, kiosks, corner name plates, the first Kok-Tobe cable car. |
 | `src/world.js` | What you stand on and walk into: `groundAt`, `on('road' / 'water' / 'grass')`, `pushOut`, `solid`. |
 | `src/streets.js` | Cars and walkers on the network; lamps, parked cars and signals per chunk (`furnish`). |
 | `src/places.js` | The sights: position, where you arrive, text. |
@@ -18,7 +20,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
-| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json). |
+| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json), `eras.py` (eras.json; run it after `bake.py` or after editing `data/facts/eras.json`). |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -33,6 +35,20 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
   why there are no cracks, and why `H` must stay exactly this simple.
 - `Batch.lift = H` raises a finished mesh onto the ground; `Batch.at(x, z, yaw)` draws in a turned local frame.
 - `level()` flattens the grid under Kok-Tobe's park before anything is built.
+
+## The year
+
+`?year=1992` or `2000` shows the city of that year; the title screen and the last button in the game set it and reload,
+and `travel()` / `arrive()` bring the player back to the same spot. `main.js` waits for `loadEra()`, which reads
+`eras.json` (only for earlier years) and renames `map.names` and the stops once, so everything that shows a street name
+is right without knowing about years.
+
+- **Buildings:** `chunks.js` hands each chunk to `buildingsThen()` as it arrives. A footprint left out there has no
+  walls, no collision and no far shape. Some get what stood there before instead. A landmark model goes when all
+  footprints in its `skins` are gone; one without footprints uses `from` / `to`.
+- **Baked chunks know nothing about years**, so re-baking them is safe.
+- **Cars:** a second instanced mesh, `carGeo2`, is there only in earlier years. White parts of a car take its paint.
+- **Kok-Tobe:** `KT.old` (before 2015) swaps the supports, stations, cabins and hilltop. Cabins then carry `o.up`.
 
 ## What is real, estimated or placeholder
 

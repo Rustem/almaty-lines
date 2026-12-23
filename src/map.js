@@ -82,10 +82,10 @@ const named = (s) => s.s >= 0;
 export function streetName(x, z) {
   const q = nearestRoad(x, z, 90, named);
   if (!q) return null;
-  const [kk, ru, en, old] = map.names[q.road.s];
+  const [kk, ru, en, old, now] = map.names[q.road.s]; // now: today's name, when an earlier year is shown
   // tags list every former name; numbered ones ("16th Kalinina") mean nothing to a walker today
   const once = (old || '').split(';').find((n) => n && !/\d/.test(n)) || '';
-  return { kk, ru, en, old: once.trim() };
+  return { kk, ru, en, old: once.trim(), now };
 }
 
 /* ---------- the network: streets as a graph, signals, transit lines, metro (public/data/net.json) ---------- */

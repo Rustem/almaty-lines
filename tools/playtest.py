@@ -1,13 +1,13 @@
 """Plays the parts of the game that must keep working, and fails loudly if one breaks.
 
     python3 tools/playtest.py            # everything, sections in parallel
-    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic
+    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic, eras
 
 It drives the real game through its own controls (walk key, HUD buttons) wherever it can, so a
 passing run means a player can do these things, not only that the functions exist.
 """
 import subprocess, sys
-from harness import game
+from harness import HELPERS, game, open_game
 
 FAILED = []
 def check(ok, what, detail=''):
@@ -101,7 +101,57 @@ def traffic(page):
     check(r['cars'] < .4, 'cars are not gridlocked', f"{r['cars'] * 100:.0f}% stopped")
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic}
+def eras(page):
+    """The city in 2000 and in 1990-95: names, buildings, cars, kiosks, choosing a period, the first cable car."""
+    look = """() => ({
+        name: map.names.filter(n => /Комсомольская|Толе би/i.test(n[1])).map(n => n[2])[0], furm: map.names.filter(n => /Фурманова|Назарбаева/.test(n[1])).map(n => n[2])[0],
+        cars: cars.length, kiosks: kiosks().length, plates: plates().length, places: LANDMARKS.map(l => l.id), cabins: cabins.length, year: document.getElementById('era').textContent })"""
+    # is there a wall within 15 m, going east or south
+    hit = """async ([x, z]) => { G.go({sx: x, sz: z, yaw: 0}); await G.settle();
+      for (let d = -15; d < 15; d += .5) for (const p of [{x: x + d, z}, {x, z: z + d}]) if (W.city.pushOut(p, .5)) return true; return false; }"""
+    tower, mosque = [-2215, 2086], [801, -1396]
+    now = page.evaluate(look)
+    check(now['name'] == 'Tole Bi Street' and now['kiosks'] == 0 and now['plates'] == 0 and now['cabins'] == 34, 'the city of today is left alone', now['name'])
+    check(page.evaluate(hit, tower) and page.evaluate(hit, mosque), 'today the towers on Al-Farabi and the mosque stand')
+    b, url = page.context.browser, page.url
+    p = open_game(b, url + '&year=2000')
+    y = p.evaluate(look)
+    check(y['name'] == 'Tole Bi Street' and y['furm'] == 'Furmanov Street', '2000: Tole Bi has its new name, Furmanov Street still the old one', y['furm'])
+    check(y['cars'] < now['cars'] and y['cabins'] == 2 and 'mosque' in y['places'], '2000: fewer cars, the old cable car, the new mosque', y['cars'])
+    check(not p.evaluate(hit, tower), '2000: the towers of 2008 are gone, and nothing invisible is left to bump into')
+    p.close()
+    p = open_game(b, url + '&year=1992')
+    z = p.evaluate(look)
+    check(z['name'] == 'Komsomolskaya Street' and z['year'] == '1990–95', '1990-95: Komsomolskaya Street, and the period shows on the button', z['name'])
+    check(z['cars'] < y['cars'] and z['kiosks'] > y['kiosks'] > 0 and z['plates'] > 50, '1990-95: fewer cars still, more kiosks, name plates at corners', f"{z['cars']} cars, {z['kiosks']} kiosks")
+    r = p.evaluate("""() => { const s = stops.find(s => s.name == 'Komsomolskaya'); G.go({sx: s.sx, sz: s.sz, yaw: 1}); adv(2); return [!!s, G.p.x, G.p.z]; }""")
+    check(r[0], 'stops carry the names of the time')
+    p.evaluate("tap('era')")
+    check(p.evaluate("!document.getElementById('eras').hidden && document.querySelector('#erab button').offsetHeight >= 44"), 'the button in the game opens the choice, with thumb-sized buttons')
+    with p.expect_navigation(timeout=90000): p.evaluate("""() => document.querySelector('#erab [data-year="2026"]').click()""")
+    check('year=' not in p.url and 'test' in p.url, 'choosing Now reloads the page without a year, keeping the rest of the address', p.url.split('/')[-1])
+    p.wait_for_function('window.G && G.ready', timeout=60000)
+    q = p.evaluate('() => [G.p.x, G.p.z, map.names.some(n => n[2] == "Komsomolskaya Street")]')
+    check(abs(q[0] - r[1]) < 1.5 and abs(q[1] - r[2]) < 1.5 and not q[2], 'the player stands on the same spot in the other year')
+    with p.expect_navigation(timeout=90000): p.evaluate("""() => document.querySelector('#when [data-year="1992"]').click()""")
+    check('year=1992' in p.url, 'the title screen offers the same choice')
+    p.wait_for_function('window.G && G.ready && location.search.includes("1992")', timeout=60000)
+    p.evaluate(HELPERS + "G.start(); document.getElementById('title').hidden = true; adv(4)")
+    check('mosque' not in z['places'] and not p.evaluate(hit, mosque), '1990-95: the mosque of 1999 does not stand yet')
+    r = p.evaluate("""async () => { const q = [...kiosks()].sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]))[0]; G.go({sx: q[0] + Math.sin(q[2]) * 4, sz: q[1] + Math.cos(q[2]) * 4, yaw: q[2] + Math.PI}); await G.settle();
+      key('KeyW', 1); adv(60, .05); key('KeyW', 0); return Math.hypot(G.p.x - q[0], G.p.z - q[1]); }""")
+    check(1 < r < 3, 'a kiosk stops the player at its counter', f'{r:.1f} m from the middle')
+    r = p.evaluate("""() => { let lo = 99; for (let w = 0; w <= KT.L; w++) for (const e of [-3.3, 3.3]) lo = Math.min(lo, cableY(w) - KT.HANG - .1 - H(KT.A[0] + KT.d[0] * w + KT.r[0] * e, KT.A[1] + KT.d[1] * w + KT.r[1] * e)); return lo; }""")
+    check(r > 0, 'the two big cabins clear the ground along the whole line', f'{r:.2f} m')
+    r = p.evaluate("""async () => { G.go(LANDMARKS.find(l => l.id == 'gondola')); await G.settle(); adv(4); const p = G.p; let n = 0; key('KeyW', 1);
+      while (!G.gon && n < 14000) { const c = cabins.find(c => c.o.end == 'A' && c.open > .8);
+        if (!c) { key('KeyW', 0); } else { key('KeyW', 1); p.yaw = Math.atan2(c.o.x - p.x, c.o.z - p.z); } G.step(.05); n++; } key('KeyW', 0);
+      if (!G.gon) return [0, p.x, p.z, p.y]; const t0 = n; n = 0; while (G.gon.c.o.end != 'B' && n < 12000) { G.step(.05); n++; } adv(60); G.hud();
+      const label = document.getElementById('a0').textContent; tap('a0'); adv(20); return [1, n * .05, label, p.top, p.y - KT.TOP]; }""")
+    check(r[0] and r[2] == 'Step out' and r[3] and abs(r[4]) < .1, 'walk up the steps into the old cable car, ride to the top, step out', r)
+
+
+SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'eras': eras}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     runs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in names]

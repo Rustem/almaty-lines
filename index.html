@@ -35,6 +35,8 @@
             </p>
           </div>
           <div>
+            <div id="when" class="when" role="group" aria-label="Which year?"></div>
+            <p id="whent"></p>
             <button id="go" disabled>Laying the tracks…</button>
             <div id="load"><div id="bar"></div></div>
             <p class="credit">
@@ -57,7 +59,12 @@
         </div>
         <div id="opts">
           <button id="tod">Afternoon</button><button id="snow" aria-pressed="false">Snow</button
-          ><button id="snd">Sound on</button>
+          ><button id="snd">Sound on</button
+          ><button id="era" aria-expanded="false" aria-label="Change the year">Now</button>
+          <div id="eras" hidden>
+            <p>See this spot in another year</p>
+            <div id="erab" class="when" role="group" aria-label="Which year?"></div>
+          </div>
         </div>
       </div>
       <div id="tr">

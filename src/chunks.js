@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { H, KERB, map } from './map.js';
 import { col } from './city.js';
 import { farOut, skins } from './landmarks/index.js';
+import { buildingsThen } from './era.js';
 
 const SURF = {
   // material, colour, height above the carriageway, colour from afar
@@ -148,7 +149,7 @@ function ledge(out, a, e, nx, nz, l, top, gy, skin) {
   bar(-0.9, l + 0.9, 0.95, top - 0.6, top + 0.1, skin.cornice);
 }
 function building(q, ox, oz, near, out, solids) {
-  const skin = skins.get(q.id); // a landmark's own dress; null: modelled by hand
+  const skin = q.was ? undefined : skins.get(q.id); // a landmark's own dress; null: modelled by hand
   if (skin === null && (near || farOut.has(q.id))) return;
   const rings = [q.p, ...(q.o || [])].map((r) => {
     const a = [];
@@ -280,6 +281,7 @@ export class City {
       const r = await fetch(`data/c/${c.k}.json`);
       if (!r.ok) throw new Error(r.status);
       c.d = await r.json();
+      buildingsThen(c.d);
       c.d.buildings = c.d.buildings.filter(
         (q) => !this.replaced.has(q.id) && !this.clear?.(c.x + q.p[0] / 10, c.z + q.p[1] / 10),
       );

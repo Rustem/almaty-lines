@@ -7,11 +7,26 @@ import { col, Batch, canvasTex, dress, solid } from './city.js';
 import { H as ground, KERB, level, map, net } from './map.js';
 import { W as here } from './world.js';
 import { CLOTH, SKIN, HAIR } from './transport.js';
+import { YEAR } from './era.js';
+import { OLD, build1967, ropeY, shuttle, supports1967, top1967 } from './cable1967.js';
 
 /* PARK is the frame the hilltop was modelled in; KT is where everything is in the city. */
 const PARK = { cx: 968, cz: 1036, hx: 62, hz: 52, B: [932, 1008] };
 const line = net.gondola[0].map((v) => v / 10),
-  KT = { hx: 62, hz: 52, A: line.slice(0, 2), B: line.slice(-2), R: 2.9, N: 34, HANG: 4.35 };
+  KT = {
+    hx: 62,
+    hz: 52,
+    A: line.slice(0, 2),
+    B: line.slice(-2),
+    R: 2.9,
+    N: 34,
+    HANG: 4.35,
+    room: [0.55, 0.42],
+    exit: 2.5,
+    speed: 8,
+    name: 'gondola',
+  };
+if (YEAR < 2015) Object.assign(KT, OLD, { old: true }); // the first cable car, 1967 to 2014
 if (ground(...KT.A) > ground(...KT.B)) [KT.A, KT.B] = [KT.B, KT.A];
 const DX = KT.B[0] - PARK.B[0],
   DZ = KT.B[1] - PARK.B[1];
@@ -42,11 +57,13 @@ const cableSup = (() => {
     ),
     y0 = floor + KERB + 0.1 + KT.HANG,
     y1 = KT.BASE + KT.TOP + 0.06 + KT.HANG,
+    old = KT.old && supports1967(L, g, y0, y1),
     n = Math.round((L - 100) / 165),
     S = [
       [-30, y0],
       [11, y0],
     ];
+  if (old) return old;
   for (let i = 0; i <= n; i++) {
     const w = 52 + ((L - 118) * i) / n;
     S.push([w, g(w) + (i && i < n ? 19 : 15)]);
@@ -70,6 +87,7 @@ const cableSup = (() => {
   return S;
 })();
 function cableY(w) {
+  if (KT.old) return ropeY(cableSup, w);
   let i = 0;
   while (i < cableSup.length - 2 && w > cableSup[i + 1][0]) i++;
   const [a, p] = cableSup[i],
@@ -279,6 +297,12 @@ function buildKokTobe(C) {
     tower.scale.setScalar(372 / 159);
     tower.position.set(TV[0], ground(...TV), TV[1]);
     g.add(tower);
+  }
+
+  if (KT.old) {
+    build1967({ KT, put, g, S: cableSup, cableY, cabins, T });
+    top1967({ KT, put, T });
+    return g;
   }
 
   /* ---- a station: white vault over the wheel; built along local z (uphill) ---- */
@@ -1055,7 +1079,7 @@ function buildKokTobe(C) {
 const TOPWALK = [KT.cx - KT.hx + 48, KT.cz - KT.hz + 14, KT.cx + KT.hx - 4, KT.cz + KT.hz - 14, KT.TOP];
 function moveKokTobe(time, C) {
   for (const c of cabins) {
-    const o = gondolaAt(gondolaS(time + (c.i * GT.T) / KT.N), c.o),
+    const o = KT.old ? shuttle(time, c.i, KT, cableY, c.o) : gondolaAt(gondolaS(time + (c.i * GT.T) / KT.N), c.o),
       f = G.gon || G.p.top ? 1 : clamp(Math.hypot(o.x - G.p.x, o.z - G.p.z) / 130, 1, 2.3);
     c.g.scale.setScalar(f);
     /* a little larger from far away, so they read against the hill */ c.g.position.set(o.x, o.y, o.z);
