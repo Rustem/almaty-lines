@@ -5,7 +5,7 @@ bus, metro, and the gondola up Kok-Tobe. Switch between today, 2000 and 1990–9
 
 **[Play it in your browser](https://rkamun-almaty-lines.netlify.app/)**, on a phone or a computer. Free.
 
-![Ascension Cathedral in the game](docs/milestone-1/cathedral.jpg)
+![Views from the game: KBTU, trams, the Cathedral, the metro, Hotel Kazakhstan, Kok-Tobe](docs/views.jpg)
 
 ## Run it
 

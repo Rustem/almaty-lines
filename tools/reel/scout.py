@@ -32,7 +32,7 @@ VIEWS = {
     'kbtutrol': ('Trolleybus 5 at KBTU corner', None, "await C(-148,96,-120,30,{f:60,pitch:.06}); V('trolley',0,-137,58,null)"),
     'tramkun':  ('Tram 4 on Kunaev', None, "await C(601,180,584,120,{f:52,pitch:.07}); V('tram',0,589,150,null)"),
     'tramshev': ('Tram on Shevchenko', None, "await C(338,1041,380,1026,{f:56,pitch:.06}); V('tram',0,356,1032,null)"),
-    'trambait': ('Tram on Baitursynuly, mountains', None, "await C(-1433,-16,-1412,240,{f:44,pitch:.07}); V('tram',0,-1437,24,null)"),
+    'trambait': ('Tram on Baitursynuly', None, "await C(-1433,-16,-1412,240,{f:44,pitch:.07}); V('tram',0,-1437,24,null)"),
     'trambaz':  ('Tram by the Green Bazaar', None, "await C(916,-978,960,-992,{f:56,pitch:.07}); V('tram',0,934,-988,null)"),
     'tram92':   ('Tram on Tole Bi, 1992', 1992, "await C(736,47,660,58,{f:50,pitch:.06}); V('tram',0,712,52,null)"),
     'tramin':   ('Inside the tram', None, "await C(588,300,588,200,{f:70}); const v=V('tram',0,596,300,null,8); G.boardV(v); G.ride.ease=0; Object.assign(G.ride,{lx:0,lz:-4,yaw:0,pitch:-.04}); adv(20); G.ride.yaw=0"),
