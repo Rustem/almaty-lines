@@ -1029,6 +1029,7 @@ const updateCars = (dt, G) => moveCars(dt, G, fleet, signalGreen);
 
 export {
   LINES,
+  RATE,
   paths,
   stops,
   buildPaths,

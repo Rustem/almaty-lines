@@ -1,0 +1,20 @@
+{
+  "about": "The ends of the surface lines as written in `ends` of lines.json: `en` is the name shown to the player, `toward` a point in game metres on the side of the map where that end lies. tools/osm/guide.py finds the metre of the line nearest to it: that is where the line turns round, so that `towards Medeu` can be said at every stop.",
+  "ends": {
+    "Көк базар": { "en": "Green Bazaar", "toward": [1477, -700], "status": "verified", "source": "the end named in OpenStreetMap relations 14448769, 14449309" },
+    "Рысқұлов д.": { "en": "Ryskulov", "toward": [-2520, 1755], "status": "estimated", "source": "the west end of the line on the map; the real end lies beyond it" },
+    "Алматы-2": { "en": "Almaty-2", "toward": [-250, -1848], "status": "verified", "source": "the railway station" },
+    "Ақсай-3": { "en": "Aksai-3", "toward": [-3189, 1800], "status": "verified", "source": "west, beyond the map" },
+    "Мәдениет саябағы": { "en": "Culture Park", "toward": [1780, -560], "status": "verified", "source": "the park at the east end of Gogol Street" },
+    "Қожабеков к.": { "en": "Kozhabekov", "toward": [-3045, 3366], "status": "verified", "source": "south-west end of OpenStreetMap relation 18433031" },
+    "Медеу": { "en": "Medeu", "toward": [1777, 3532], "status": "verified", "source": "south-east, beyond the map" },
+    "Райымбек батыр": { "en": "Raiymbek Batyr", "toward": [150, -1645], "status": "verified", "source": "the metro station at the north end" },
+    "Алматы-1": { "en": "Almaty-1", "toward": [150, -1645], "status": "verified", "source": "the railway station, north, beyond the map" },
+    "Горный Гигант": { "en": "Gorny Gigant", "toward": [1045, 3555], "status": "verified", "source": "south, beyond the map" },
+    "Ақсай": { "en": "Aksai", "toward": [-3138, 380], "status": "verified", "source": "docs/research/tram-history.md, route 4" },
+    "Орбита": { "en": "Orbita", "toward": [-3236, 1369], "status": "verified", "source": "docs/research/tram-history.md, route 6" },
+    "Жетісу": { "en": "Zhetysu", "toward": [1500, -1688], "status": "verified", "source": "docs/research/tram-history.md, the terminal loop" },
+    "10А ы/а": { "en": "District 10A", "toward": [-3138, 380], "status": "verified", "source": "docs/research/tram-history.md, route 1" },
+    "Талғар к.": { "en": "Talgarskaya", "toward": [1529, -60], "status": "verified", "source": "docs/research/tram-history.md, the east end until 1997" }
+  }
+}
