@@ -114,7 +114,7 @@ def prompts(page):
         out.push([label, Math.round(G.time - on), gap]); } return out; }""")
     check(all('·' in x[0] and 'it stops anywhere' in x[0] and 6 <= x[1] <= 40 for x in r) and sorted(x[1] for x in r)[3] <= 22, 'the wave button comes up about 15 s ahead and counts down', r)
     check(all(x[2] == 0 for x in r), 'and stays until the vehicle is there')
-    r = page.evaluate("""() => { let seen = '', wrong = 0; for (const L of paths) for (let s = 40; s < L.len && !seen; s += 170) { const q = nearestRoad(...L.p[s], 16), side = L.kerb(s) - (q ? q.road.w : 0) - 1.5; if (!q || side > -14.5 || side < -26) continue;
+    r = page.evaluate("""() => { let seen = '', tried = 0; for (const L of paths) for (let s = 40; s < L.len && !seen && tried < 8; s += 170) { const q = nearestRoad(...L.p[s], 16), side = L.kerb(s) - (q ? q.road.w : 0) - 1.5; if (!q || side > -14.5 || side < -26) continue; tried++;
           standAt(L, s, side); for (let i = 0; i < 2400 && !seen; i++) { roll(); if (tip().includes('other side of the street')) seen = tip(); } } return seen; }""")
     check('·' in r, 'from the far side of a wide street the player is told that it runs on the other side', r)
     r = page.evaluate("""() => { const s = stops.filter(s => s.path.line == 'trolley' && !(s.group?.length > 1))[4]; Object.assign(G.p, {x: s.sx, z: s.sz, mx: 0, mz: 0}); G.hud(); let said = '', wave = '', v; const no = 'trolleybus ' + s.path.S.no + ' ';
