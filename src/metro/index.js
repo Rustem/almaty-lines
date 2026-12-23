@@ -773,21 +773,6 @@ export const METRO = (window.METRO = {
       g.restore();
     }
   },
-  /* buttons under the list of places: arrive in front of an entrance */
-  buttons(go) {
-    if (!OPEN) return [];
-    return LINE.stations.map((st) => {
-      const b = document.createElement('button'),
-        n = document.createElement('i'),
-        t = document.createElement('span');
-      n.textContent = 'M';
-      n.style.background = '#c8232c';
-      t.textContent = `Metro ${st.n.en}`;
-      b.append(n, t);
-      b.onclick = () => go(before(WAYS.find((w) => w.st === st)));
-      return b;
-    });
-  },
   nearWay,
   before,
   /* for tools: stand in station k at x, z (its own axes), looking along yaw */

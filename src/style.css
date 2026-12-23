@@ -277,6 +277,23 @@ h1 {
   cursor: pointer;
   background: #d9d2bf;
 }
+/* sits on the lower rim of the small map, which opens the same way */
+#mapo {
+  position: relative;
+  display: block;
+  min-height: 30px;
+  margin: -17px auto 0;
+  padding: 3px 14px;
+  font-size: 14px;
+  border-radius: 15px;
+  box-shadow: 0 2px 6px #0004;
+}
+/* a finger may land a little beside it */
+#mapo::after {
+  content: '';
+  position: absolute;
+  inset: -4px -10px -10px;
+}
 #score {
   margin-top: 6px;
   background: #fffaf0e0;
@@ -522,97 +539,355 @@ h1 {
   }
 }
 
+/* the city map: the drawing fills the screen, search and filters lie over it, or beside it on a wide screen */
 #map {
   position: fixed;
   inset: 0;
   z-index: 4;
-  background: #fbf7ec;
-  overflow: auto;
-  touch-action: pan-y;
-  padding: calc(12px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
-    calc(24px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-}
-#map header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  max-width: 1240px;
-  margin: 0 auto 10px;
-}
-#map h2 {
-  font:
-    800 24px/1.1 Unbounded,
-    Arial,
-    sans-serif;
-  margin: 0;
-}
-#mapx {
-  background: var(--red);
-  color: #fff;
-}
-#mw {
-  display: grid;
-  gap: 16px;
-  max-width: 1240px;
-  margin: auto;
+  background: #e6dcc6;
+  overflow: hidden;
+  --l: max(10px, env(safe-area-inset-left));
+  --r: max(10px, env(safe-area-inset-right));
+  --t: calc(10px + env(safe-area-inset-top));
+  --b: calc(10px + env(safe-area-inset-bottom));
 }
 #mapc {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
   display: block;
-  border-radius: 12px;
+  touch-action: none;
+  cursor: grab;
 }
-#key {
+#mapc:active {
+  cursor: grabbing;
+}
+#mapp {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  max-height: 100%;
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 8px 0 0;
-  font-size: 14px;
+  flex-direction: column;
+  pointer-events: none;
 }
-#key b {
-  display: inline-block;
-  width: 22px;
-  height: 6px;
-  border-radius: 3px;
-  margin-right: 6px;
-  vertical-align: middle;
+#mapp > * {
+  pointer-events: auto;
 }
-#places {
-  display: grid;
-  gap: 7px;
-  align-content: start;
-}
-#places button {
+#maph {
   display: flex;
-  gap: 11px;
-  align-items: center;
-  text-align: left;
-  background: #eee3cb;
+  gap: 8px;
+  padding: var(--t) var(--r) 0 var(--l);
 }
-#places i {
-  font-style: normal;
+#mapx {
   flex: none;
-  width: 27px;
-  height: 27px;
-  border-radius: 50%;
-  background: #1f2a30;
-  color: #fff;
+  width: 48px;
+  height: 48px;
+  padding: 0;
   display: grid;
   place-items: center;
-  font-size: 14px;
+  border-radius: 14px;
+  background: var(--red);
+  color: #fff;
+  box-shadow: 0 2px 9px #0004;
 }
-#places .got i {
-  background: #2f7d5b;
+#mapq {
+  flex: 1;
+  height: 48px;
+  border: 0;
+  border-radius: 14px;
+  padding: 0 14px;
+  font:
+    500 16px/1.2 'Golos Text',
+    system-ui,
+    sans-serif;
+  color: inherit;
+  background: #fff;
+  box-shadow: 0 2px 9px #0004;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#mapq::placeholder {
+  color: #5d666b;
+  opacity: 1;
+}
+#mapq:focus-visible {
+  outline: 3px solid var(--sun);
+}
+#mapf {
+  display: flex;
+  gap: 7px;
+  padding: 9px var(--r) 12px var(--l);
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+#mapf::-webkit-scrollbar {
+  display: none;
+}
+#mapf button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 13px 0 3px;
+  font-size: 14px;
+  background: #fff;
+  color: #4c565b;
+  box-shadow: 0 1px 6px #0003;
+}
+#mapf canvas {
+  opacity: 0.55;
+  margin: 0 -2px;
+}
+#mapf button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+#mapf button[aria-pressed='true'] canvas {
+  opacity: 1;
+}
+#mapr {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#mapr p {
+  margin: 6px;
+}
+#map.finding #mapr {
+  display: flex;
+  margin: 8px var(--r) 0 var(--l);
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 4px 18px #0004;
+}
+#map.finding #mapf {
+  display: none;
+}
+#map .pt {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 54px;
+  padding: 4px 10px 4px 4px;
+  text-align: left;
+  background: #f1e7d2;
+}
+#map .pt canvas,
+#map .pt i {
+  flex: none;
+}
+#map .pt i {
+  width: 30px;
+  height: 8px;
+  margin: 0 4px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #c9bb9b;
+}
+#map .pt b,
+#map .pt small {
+  display: block;
+}
+#map .pt small {
+  font-weight: 500;
+  font-size: 13px;
+  color: #4c565b;
+}
+#mapb {
+  position: absolute;
+  right: var(--r);
+  bottom: calc(var(--b) + 26px);
+  display: grid;
+  gap: 8px;
+}
+#mapb button {
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 9px #0004;
+}
+#mapin,
+#mapout {
+  font-size: 24px;
+}
+#mapme {
+  color: #1257c4;
+}
+@media (pointer: coarse) {
+  #mapin,
+  #mapout {
+    display: none;
+  }
+}
+#mapn {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 2px 8px calc(2px + env(safe-area-inset-bottom)) var(--l);
+  font-size: 12px;
+  line-height: 1.5;
+  background: #fbf7eccc;
+  border-radius: 0 8px 0 0;
+}
+#mapn span + span {
+  margin-left: 10px;
+}
+#mapn a {
+  color: inherit;
+}
+#mapcard {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 60%;
+  overflow-y: auto;
+  touch-action: pan-y;
+  display: grid;
+  gap: 8px;
+  padding: 14px var(--r) calc(var(--b) + 26px) var(--l);
+  background: var(--paper);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -4px 18px #0004;
+}
+#map.carded #mapn {
+  z-index: 1;
+  background: none;
+}
+#map.carded #mapb {
+  bottom: 240px;
+}
+#mapcard .head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#mapcard .head canvas {
+  flex: none;
+}
+#mapcard h3 {
+  margin: 0;
+  font:
+    600 18px/1.2 Unbounded,
+    Arial,
+    sans-serif;
+}
+#mapcard p {
+  margin: 2px 0 0;
+  font-size: 15px;
+}
+#mapcard .two {
+  display: flex;
+  gap: 9px;
+  margin-top: 4px;
+}
+#mapcard .two button {
+  flex: 1;
+  min-height: 52px;
+  font-size: 16px;
+  background: #e9dfc9;
+}
+#mapcard .two .pri {
+  background: var(--sun);
+  color: #2a1a08;
 }
 @media (min-width: 820px) {
-  #mw {
-    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
-  }
   #mapc {
-    max-height: 82vh;
-    width: auto;
-    max-width: 100%;
+    left: 340px;
+    width: calc(100% - 340px);
   }
+  #mapp {
+    right: auto;
+    width: 340px;
+    bottom: 0;
+    background: #fbf7ec;
+    box-shadow: 2px 0 12px #0003;
+  }
+  #mapf {
+    flex-wrap: wrap;
+  }
+  #mapr,
+  #map.finding #mapr {
+    display: flex;
+    flex: 1;
+    margin: 0;
+    padding: 4px 10px 10px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  #map.finding #mapr {
+    margin-top: 10px;
+  }
+  #mapn {
+    left: 340px;
+    padding-left: 10px;
+  }
+  #mapcard {
+    left: 356px;
+    right: auto;
+    bottom: 40px;
+    width: 360px;
+    padding: 14px;
+    border-radius: 16px;
+    box-shadow: 0 4px 22px #0005;
+  }
+  #map.carded #mapn {
+    background: #fbf7eccc;
+  }
+  #map.carded #mapb {
+    bottom: calc(var(--b) + 26px);
+  }
+}
+@media (max-height: 480px) and (max-width: 819px) {
+  #mapcard {
+    right: auto;
+    width: 340px;
+    max-height: 100%;
+    border-radius: 0 18px 0 0;
+  }
+  #map.carded #mapb {
+    bottom: calc(var(--b) + 26px);
+  }
+}
+/* over the picture while the streets at the other end of a jump load */
+#veil {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  background: #1d262b;
+  color: #fff6e4;
+  font:
+    600 20px/1.3 Unbounded,
+    Arial,
+    sans-serif;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s;
+}
+#veil.on {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .credit {
@@ -620,7 +895,6 @@ h1 {
   font-size: 12px;
   opacity: 0.8;
 }
-.credit a,
-#key a {
+.credit a {
   color: inherit;
 }

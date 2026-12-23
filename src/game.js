@@ -30,6 +30,7 @@ import { facades, pavedOver, placeLandmarks, settleLandmarks } from './landmarks
 import { PLACES } from './places.js';
 import { ERA, ERAS, THEN, YEAR, arrive, eraButtons, placesThen } from './era.js';
 import {
+  linePoles,
   paths,
   stops,
   buildPaths,
@@ -49,7 +50,6 @@ import {
   updateCars,
 } from './transport.js';
 import {
-  bikeKey,
   buildBikes,
   leave as leaveBike,
   mapBikes,
@@ -71,6 +71,8 @@ import { placePlates, planPlates, plates } from './nameplates.js';
 import { second } from './cars-then.js';
 import { sound } from './sound.js';
 import './sound-more.js';
+import { arriveAt, connectArrivals, faultAt } from './arrive.js';
+import { TRAVEL, points } from './travelmap.js';
 
 const LANDMARKS = placesThen(PLACES);
 {
@@ -939,7 +941,8 @@ const LANDMARKS = placesThen(PLACES);
       if (e.code === 'Enter') start();
       return;
     }
-    if (e.repeat) return;
+    if (TRAVEL.isOpen) return TRAVEL.key(e); // nothing in the city hears a key while the map covers it
+    if (e.repeat || G.arriving) return;
     keys[e.code] = 1;
     if (e.code === 'KeyE') act(0);
     if (e.code === 'KeyF') act(1);
@@ -947,21 +950,21 @@ const LANDMARKS = placesThen(PLACES);
     if (e.code === 'KeyC') act(3);
     if (e.code === 'KeyG') doors();
     if (e.code === 'KeyB') bell();
-    if (e.code === 'KeyM') toggleMap();
+    if (e.code === 'KeyM') TRAVEL.open();
     if (e.code === 'KeyT') setTod((G.tod + 1) % 4);
     if (e.code === 'Space') {
       jump();
       e.preventDefault();
     }
-    if (e.code === 'Escape') closeMap();
   });
   addEventListener('keyup', (e) => {
     keys[e.code] = 0;
   });
-  addEventListener('blur', () => {
+  const letGo = () => {
     for (const k in keys) keys[k] = 0;
     hold.gas = hold.brake = hold.rev = false;
-  });
+  };
+  addEventListener('blur', letGo);
   const cv = $('c'),
     hold = { gas: false, brake: false, rev: false };
   function turn(dx, dy, k) {
@@ -1660,8 +1663,6 @@ const LANDMARKS = placesThen(PLACES);
     rain: G.rain,
     p: [G.p.x, G.p.z, G.p.yaw],
   });
-  const mapX = (x) => mx(clamp(x, map.x0 + 40, map.x1 - 40)),
-    mapZ = (z) => mz(clamp(z, map.z0 + 40, map.z1 - 40));
   function save() {
     try {
       localStorage.setItem(SAVE, JSON.stringify(state()));
@@ -1701,15 +1702,16 @@ const LANDMARKS = placesThen(PLACES);
     for (const [k, c] of [
       ['green', '#a9cb86'],
       ['water', '#5fb3cf'],
-    ])
+    ]) {
+      g.fillStyle = c;
+      g.beginPath();
       for (const p of map[k] || []) {
-        g.fillStyle = c;
-        trace(
-          p.map((v) => v / 10),
-          true,
-        );
-        g.fill();
+        for (let i = 0; i < p.length; i += 2)
+          i ? g.lineTo(mx(p[i] / 10), mz(p[i + 1] / 10)) : g.moveTo(mx(p[0] / 10), mz(p[1] / 10));
+        g.closePath();
       }
+      g.fill('evenodd'); // a ring inside another is a hole
+    }
     g.lineCap = g.lineJoin = 'round';
     for (const [grow, c] of [
       [3, '#cdbf9f'],
@@ -1744,6 +1746,15 @@ const LANDMARKS = placesThen(PLACES);
       g.stroke();
     }
   }
+  /* which way the player looks, as an angle on the map */
+  const facing = () =>
+    METRO.inside
+      ? METRO.yaw
+      : G.gon
+        ? G.gon.c.o.yaw + G.gon.yaw
+        : G.ride
+          ? G.ride.v.yaw + (G.ride.out ? 0 : G.ride.yaw)
+          : G.p.yaw;
   function mini() {
     const c = $('mini'),
       g = c.getContext('2d'),
@@ -1757,13 +1768,7 @@ const LANDMARKS = placesThen(PLACES);
     g.fillStyle = '#d9d2bf';
     g.fillRect(0, 0, w, w);
     g.translate(w / 2, w / 2);
-    const yaw = METRO.inside
-      ? METRO.yaw
-      : G.gon
-        ? G.gon.c.o.yaw + G.gon.yaw
-        : G.ride
-          ? G.ride.v.yaw + (G.ride.out ? 0 : G.ride.yaw)
-          : G.p.yaw;
+    const yaw = facing();
     g.rotate(yaw - Math.PI);
     g.scale(k, k);
     g.drawImage(mapC, -mx(G.p.x), -mz(G.p.z));
@@ -1798,105 +1803,8 @@ const LANDMARKS = placesThen(PLACES);
     g.stroke();
     g.fill();
   }
-  function bigMap() {
-    $('lines').replaceChildren(
-      ...[...paths, ...bikeKey].map((p) => {
-        const e = document.createElement('span'),
-          b = document.createElement('b');
-        b.style.background = p.S.color;
-        e.append(b, p.name);
-        return e;
-      }),
-    );
-    const c = $('mapc');
-    c.width = mapC.width;
-    c.height = mapC.height;
-    const g = c.getContext('2d');
-    g.drawImage(mapC, 0, 0);
-    const sm = innerWidth < 820,
-      F = sm ? 44 : 24;
-    METRO.signs(g, mx, mz, sm ? 17 : 11);
-    g.font = `600 ${F}px "Golos Text",Arial`;
-    g.textAlign = 'center';
-    // name the longest streets once each, along the street, where no other name is
-    const by = new Map(),
-      taken = [];
-    for (const r of map.roads) {
-      if (r.s < 0) continue;
-      let l = 0;
-      for (let i = 0; i + 3 < r.p.length; i += 2) l += Math.hypot(r.p[i + 2] - r.p[i], r.p[i + 3] - r.p[i + 1]);
-      const q = by.get(r.s) || by.set(r.s, { l: 0, r: [] }).get(r.s);
-      q.l += l;
-      q.r.push(r);
-    }
-    for (const [id, q] of [...by].sort((a, b) => b[1].l - a[1].l).slice(0, sm ? 16 : 44)) {
-      const t = map.names[id][2].replace(/ (Street|street|Avenue|avenue|boulevard|Boulevard)$/, ''),
-        w = g.measureText(t).width / 2,
-        spots = [];
-      for (const r of q.r)
-        for (let i = 0; i + 3 < r.p.length; i += 2)
-          spots.push([r.p[i], r.p[i + 1], r.p[i + 2] - r.p[i], r.p[i + 3] - r.p[i + 1]]);
-      spots.sort((a, b) => Math.hypot(a[0], a[1] - 700) - Math.hypot(b[0], b[1] - 700));
-      for (const [x, z, dx, dz] of spots) {
-        if (Math.hypot(dx, dz) < 15) continue;
-        let a = Math.atan2(dz, dx);
-        if (a > Math.PI / 2 - 0.2) a -= Math.PI;
-        if (a < -Math.PI / 2 - 0.2) a += Math.PI;
-        const pts = [-1, -0.5, 0, 0.5, 1].map((u) => [mx(x) + Math.cos(a) * w * u, mz(z) + Math.sin(a) * w * u]);
-        if (pts.some((p) => taken.some((o) => Math.hypot(o[0] - p[0], o[1] - p[1]) < F * 1.5))) continue;
-        taken.push(...pts);
-        g.save();
-        g.translate(mx(x), mz(z));
-        g.rotate(a);
-        g.lineWidth = F / 4;
-        g.strokeStyle = '#fbf7ec';
-        g.strokeText(t, 0, F / 3);
-        g.fillStyle = '#2b3338';
-        g.fillText(t, 0, F / 3);
-        g.restore();
-        break;
-      }
-    }
-    for (const v of fleet) {
-      g.fillStyle = v.S.color;
-      g.strokeStyle = '#fff';
-      g.lineWidth = 3;
-      g.beginPath();
-      g.arc(mx(v.x), mz(v.z), 10, 0, 7);
-      g.fill();
-      g.stroke();
-    }
-    LANDMARKS.forEach((l, i) => {
-      g.fillStyle = G.stamps[l.id] ? '#2f7d5b' : '#1f2a30';
-      g.beginPath();
-      g.arc(mapX(l.x), mapZ(l.z), sm ? 36 : 19, 0, 7);
-      g.fill();
-      g.fillStyle = '#fff';
-      g.font = `700 ${sm ? 42 : 22}px "Golos Text",Arial`;
-      g.fillText(i + 1, mapX(l.x), mapZ(l.z) + (sm ? 15 : 8));
-    });
-    g.fillStyle = '#d2261c';
-    g.strokeStyle = '#fff';
-    g.lineWidth = 5;
-    g.beginPath();
-    g.arc(mapX(G.p.x), mapZ(G.p.z), sm ? 26 : 14, 0, 7);
-    g.stroke();
-    g.fill();
-    $('places').replaceChildren(
-      ...LANDMARKS.map((l, i) => {
-        const b = document.createElement('button');
-        b.className = G.stamps[l.id] ? 'got' : '';
-        const n = document.createElement('i'),
-          t = document.createElement('span');
-        n.textContent = i + 1;
-        t.textContent = l.n;
-        b.append(n, t);
-        b.onclick = () => go(l);
-        return b;
-      }),
-      ...METRO.buttons(go),
-    );
-  }
+  /* Puts the player down at an exact place, whatever is there: for tools and tests. In the game every jump goes through
+     arriveAt() in arrive.js, which first finds a place where one can stand, and then calls this. */
   function go(l) {
     leaveBike(G, false);
     if (G.ride) {
@@ -1919,16 +1827,31 @@ const LANDMARKS = placesThen(PLACES);
       mx: 0,
       mz: 0,
     });
+    cam.position.set(l.sx, H(l.sx, l.sz) + G.p.y + 1.68, l.sz);
     settle();
     pushOut(G.p, 0.4);
-    closeMap();
   }
-  function toggleMap() {
-    $('map').hidden ? (bigMap(), ($('map').hidden = false), document.exitPointerLock?.()) : closeMap();
+  /* posts and trunks near a place, as [x, z, radius]: the player neither lands in one nor looks at its back */
+  function sticks(x, z, r) {
+    const out = [];
+    for (const [n, w] of [
+      ['trunk0', 0.35],
+      ['trunk1', 0.35],
+      ['trunk2', 0.35],
+      ['lamp', 0.15],
+      ['lantern', 0.15],
+      ['signal', 0.15],
+      ['bin', 0.3],
+    ])
+      for (const l of pools.all[n].lists.values())
+        for (let i = 12; i < l.n * 16; i += 16)
+          if (Math.abs(l.m[i] - x) < r && Math.abs(l.m[i + 2] - z) < r) out.push([l.m[i], l.m[i + 2], w]);
+    for (const q of [...linePoles, ...plates()])
+      if (Math.abs(q[0] - x) < r && Math.abs(q[1] - z) < r) out.push([q[0], q[1], 0.12]);
+    return out;
   }
-  function closeMap() {
-    $('map').hidden = true;
-  }
+  G.travel = TRAVEL;
+  G.arriveAt = arriveAt;
 
   /* ---------- HUD ---------- */
   const show = (id, on) => {
@@ -2062,7 +1985,7 @@ const LANDMARKS = placesThen(PLACES);
     if (r || G.gon || G.bike) timetable(null);
     txt('board', board);
     show('board', !!board);
-    if (G.started)
+    if (G.started && !(G.time < G.told))
       for (const l of LANDMARKS)
         if (
           !G.stamps[l.id] &&
@@ -2577,7 +2500,7 @@ const LANDMARKS = placesThen(PLACES);
       real = (t - last) / 1000;
     last = t;
     if (document.hidden) return;
-    if (!$('map').hidden) return;
+    if (TRAVEL.isOpen || G.arriving) return;
     step(dt);
     G.render();
     fpsT += real;
@@ -2609,6 +2532,8 @@ const LANDMARKS = placesThen(PLACES);
         'KBTU · Old Square',
         'Trams run along Kunaev Street, ten minutes east. Trolleybus 5 passes one block west, on Abylai Khan.',
       );
+    // a house or a kiosk may have stood here then
+    if (came) arriveAt({ x: came[0], z: came[1], sx: came[0], sz: came[1], yaw: came[2] });
     hud();
   }
   G.start = start;
@@ -2832,14 +2757,17 @@ const LANDMARKS = placesThen(PLACES);
   }
   /* load everything near the player before showing it: at the start and after a jump across the map */
   let settling = 0;
-  async function settle(far = FAR) {
+  /* With `at`, another place is made ready while the player stays where they are: resolves to true as soon as the squares
+     around it can be stood on, or to false if something else was asked for meanwhile. */
+  async function settle(far = FAR, at) {
     const id = ++settling;
     do {
-      const q = G.started ? G.p : cam.position;
+      const q = at || (G.started ? G.p : cam.position);
       city.update(q.x, q.z, 4, far);
+      if (at && [...city.c.values()].every((c) => c.nearG || city.dist(c, at.x, at.z) > 130)) return true;
       await new Promise((r) => setTimeout(r, 4));
-    } while (id === settling && (city.pending || city.jobs));
-    if (id !== settling) return;
+    } while (id === settling && (city.pending || city.jobs || at));
+    if (id !== settling) return false;
     if (G.started && !G.ride && !G.gon && !G.bike && !METRO.inside)
       cam.position.set(G.p.x, H(G.p.x, G.p.z) + G.p.y + 1.68, G.p.z);
     ux = 1e9;
@@ -2868,6 +2796,8 @@ const LANDMARKS = placesThen(PLACES);
         touch,
         ground: (p) => (p.y = groundAt(p.x, p.z, p.y)),
       });
+      connectArrivals({ G, go, settle, toast, sticks });
+      TRAVEL.init({ G, sights: LANDMARKS, facing, still: letGo });
       props = furnish(solid);
       lamps = lampPoints(props, range.userData.lights);
       scene.add(lamps);
@@ -2973,6 +2903,7 @@ const LANDMARKS = placesThen(PLACES);
     },
     () => settle(),
   ];
+  let came;
   function boot(d) {
     try {
       d = d && d.stamps ? d : JSON.parse(localStorage.getItem(SAVE) || 'null');
@@ -2980,8 +2911,8 @@ const LANDMARKS = placesThen(PLACES);
       d = null;
     }
     load(d);
-    const s = arrive(); // came here from the same place in another year
-    if (s) Object.assign(G.p, { x: s[0], z: s[1], yaw: s[2] });
+    came = arrive(); // from the same place in another year
+    if (came) Object.assign(G.p, { x: came[0], z: came[1], yaw: came[2] });
     let i = 0;
     const next = () => {
       if (i < jobs.length) {
@@ -3008,8 +2939,7 @@ const LANDMARKS = placesThen(PLACES);
   $('dr').onclick = doors;
   $('bl').onclick = bell;
   $('jump').onclick = jump;
-  $('mini').onclick = toggleMap;
-  $('mapx').onclick = closeMap;
+  $('mini').onclick = $('mapo').onclick = () => TRAVEL.open();
   $('tod').onclick = () => {
     setTod((G.tod + 1) % 4);
     save();
@@ -3045,6 +2975,7 @@ const LANDMARKS = placesThen(PLACES);
     $('hud').classList.toggle('choosing', !$('eras').hidden);
   };
   $('keys').hidden = touch;
+  if (!touch) $('mapo').textContent = 'Map · M';
   $('touchhelp').hidden = !touch;
   const h = window.claude?.hot;
   h?.snapshot?.(state);
@@ -3054,6 +2985,8 @@ const LANDMARKS = placesThen(PLACES);
   if (new URLSearchParams(location.search).has('test'))
     Object.assign(window, {
       pushOut,
+      points,
+      faultAt,
       LANDMARKS,
       KT,
       KCX: KC,

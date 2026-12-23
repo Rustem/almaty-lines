@@ -669,7 +669,49 @@ def places(page):
     check(lawn > 100 and arbat < lawn, 'grass grows on lawns', [lawn, arbat])
 
 
+ARRIVE = """
+  // judged without the rule of arrive.js: the game's own ground, walls, vehicles and cars, and the player's own legs
+  window.inHouse = (x, z) => [...W.city.c.values()].some(c => c.d && Math.abs(c.x + 128 - x) < 300 && Math.abs(c.z + 128 - z) < 300 && c.d.buildings.some(q => { if (q.s === 15) return false;
+    let i = false; const p = q.p, X = (x - c.x) * 10, Z = (z - c.z) * 10; for (let a = 0, b = p.length - 2; a < p.length; b = a, a += 2) if (p[a + 1] > Z !== p[b + 1] > Z && X < (p[b] - p[a]) * (Z - p[a + 1]) / (p[b + 1] - p[a + 1]) + p[a]) i = !i; return i; }));
+  window.hitBy = () => { const p = G.p; for (const v of fleet) { const [a, b] = v.toLocal(p.x, p.z); if (Math.abs(a) < v.S.hw + .1 && Math.abs(b) < v.S.L / 2) return v.kind; }
+    return cars.some(c => c.on && Math.hypot(c.x - p.x, c.z - p.z) < 1.2) ? 'car' : ''; };
+  window.standing_ = () => { const p = G.p, bad = [], q = {x: p.x, z: p.z}, C = W.city;
+    if (!p.top) { if (C.on('road', p.x, p.z)) bad.push('on a road'); if (C.on('water', p.x, p.z) || C.on('river', p.x, p.z)) bad.push('in water'); if (C.on('aryk', p.x, p.z) && C.groundAt(p.x, p.z) < .1) bad.push('in a ditch');
+      if (METRO.clear(p.x, p.z)) bad.push('on the metro stairs'); if (inHouse(p.x, p.z)) bad.push('inside a house'); if (paths.some(l => l.p.some(o => Math.hypot(o[0] - p.x, o[1] - p.z) < 1.9))) bad.push('on a line');
+      for (const n of ['trunk0', 'trunk1', 'trunk2', 'lamp', 'signal']) for (const l of pools.all[n].lists.values()) for (let i = 12; i < l.n * 16; i += 16) if (Math.hypot(l.m[i] - p.x, l.m[i + 2] - p.z) < .4) bad.push('in a ' + n); }
+    pushOut(q, .4); if (Math.hypot(q.x - p.x, q.z - p.z) > .05) bad.push('in a wall'); if (hitBy()) bad.push('under a ' + hitBy());
+    if (peds.some(w => w.on && w.mode != 'ride' && Math.hypot(w.x - p.x, w.z - p.z) < .6)) bad.push('in somebody'); return bad; };
+  window.visit = async p => { if (METRO.inside) METRO.quit(); const ok = await G.arriveAt(p); if (!ok) return ['no place found']; const bad = standing_(), P = G.p, x = P.x, z = P.z, yaw = P.yaw, said = document.getElementById('tA').textContent;
+    if (said != p.name) bad.push('its name is not shown: ' + said);
+    const at = p.row ? [...standing.values()].flat().filter(o => o.ride && Math.hypot(o.x - x, o.z - z) < 2) : [p];   // a bicycle of the row, not its middle
+    const off = Math.min(9, ...at.map(o => Math.atan2(o.x - x, o.z - z) - yaw).map(t => Math.abs(Math.atan2(Math.sin(t), Math.cos(t))))), far = Math.hypot(p.x - x, p.z - z); if (off > (p.sx === undefined ? .8 : .75)) bad.push('looks away by ' + off.toFixed(2)); if (p.sx === undefined && far > 15) bad.push(far.toFixed(0) + ' m off');
+    if (p.row) { G.hud(); if (!/scooter|bicycle/.test(document.getElementById('a0').hidden ? '' : document.getElementById('a0').textContent)) bad.push('nothing to take'); }
+    for (let i = 0; i < 8; i++) { G.step(.05); if (hitBy()) { bad.push('run over by a ' + hitBy()); break; } } if (G.ride || G.gon || METRO.inside) bad.push('carried off'); if (Math.hypot(P.x - x, P.z - z) > .5) bad.push('pushed away');
+    let away = 0; key('KeyW', 1); for (const t of [Math.PI, 1.6, -1.6, 2.4, -2.4, .8, -.8, 0]) { Object.assign(P, {x, z, yaw: yaw + t, mx: 0, mz: 0}); for (let i = 0; i < 26 && away < 3; i++) { G.step(.05); if (METRO.inside || G.ride) break; away = Math.max(away, Math.hypot(P.x - x, P.z - z)); } if (away >= 3) break; } key('KeyW', 0);
+    if (away < 3) bad.push('cannot walk away'); return bad; };
+  window.PT = points().map((p, i) => [p, Math.floor(p.x / 256), Math.floor(p.z / 256), i]).sort((a, b) => a[1] - b[1] || (a[1] % 2 ? b[2] - a[2] : a[2] - b[2]) || a[3] - b[3]).map(q => q[0]); PT.length"""
+
+
+def arrive(part, parts):
+    """Jump to every point of the city map and stand there: `part` of `parts`, neighbours together"""
+    def run(page):
+        n = page.evaluate(ARRIVE)
+        a, b, bad, kinds = n * part // parts, n * (part + 1) // parts, {}, {}
+        for i in range(a, b):
+            r = page.evaluate("async i => [PT[i].kind, PT[i].id + ' ' + PT[i].name, await visit(PT[i])]", i)
+            kinds[r[0]] = kinds.get(r[0], 0) + 1
+            if r[2]: bad[r[1]] = r[2]
+        for k, v in bad.items(): print('       ', k, v)
+        check(b > a and not bad, 'at every point the player stands clear, faces it, reads its name and can walk away', f'{b - a} of {n}: {kinds}, {len(bad)} bad')
+    return run
+
+
 SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'sound': sound}
+YEARS = {'metro-before': 2000}      # sections that need another year
+for year, parts in ((2026, 6), (2000, 2), (1992, 2)):      # about a minute each
+    for i in range(parts):
+        SECTIONS[f'arrive-{year}-{i + 1}'] = arrive(i, parts)
+        if year != 2026: YEARS[f'arrive-{year}-{i + 1}'] = year
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     from concurrent.futures import ThreadPoolExecutor
@@ -683,7 +725,7 @@ if len(sys.argv) != 2:      # several sections: one process each, side by side
     sys.exit(1 if bad else 0)
 for name in sys.argv[1:]:
     print('\n== ' + name)
-    with game(**({'year': 2000} if name == 'metro-before' else {})) as page:      # a fresh game for each section
+    with game(year=YEARS.get(name)) as page:      # a fresh game for each section
         SECTIONS[name](page)
 print('\n' + (f'{len(FAILED)} FAILED: ' + '; '.join(FAILED) if FAILED else 'all passed'))
 sys.exit(1 if FAILED else 0)

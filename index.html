@@ -60,8 +60,7 @@
         </div>
         <div id="opts">
           <button id="tod">Afternoon</button><button id="snow" aria-pressed="false">Snow</button
-          ><button id="rain" aria-pressed="false">Rain</button
-          ><button id="snd">Sound on</button
+          ><button id="rain" aria-pressed="false">Rain</button><button id="snd">Sound on</button
           ><button id="era" aria-expanded="false" aria-label="Change the year">Now</button>
           <div id="eras" hidden>
             <p>See this spot in another year</p>
@@ -71,6 +70,7 @@
       </div>
       <div id="tr">
         <canvas id="mini" width="224" height="224" role="button" aria-label="Open the city map"></canvas>
+        <button id="mapo" aria-label="Open the city map">Map</button>
         <div id="score"><span id="cnt"></span><span id="fare"></span></div>
       </div>
       <div id="toast" role="status">
@@ -106,26 +106,44 @@
     </div>
 
     <section id="map" hidden aria-label="City map">
-      <header>
-        <h2>City map</h2>
-        <button id="mapx">Close</button>
-      </header>
-      <div id="mw">
-        <div>
-          <canvas id="mapc"></canvas>
-          <p id="key">
-            <span id="lines"></span><span>Mountains are at the bottom, to the south</span
-            ><span
-              >Map data ©
-              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
-                >OpenStreetMap contributors</a
-              ></span
-            >
-          </p>
+      <canvas id="mapc" aria-label="Map of the centre of Almaty"></canvas>
+      <div id="mapp">
+        <div id="maph">
+          <button id="mapx" aria-label="Close the map">
+            <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+              <path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+            </svg>
+          </button>
+          <input
+            id="mapq"
+            type="search"
+            placeholder="Find a place or stop"
+            aria-label="Find a place, street or stop, by today's name or an old one"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            enterkeyhint="search"
+          />
         </div>
-        <div id="places"></div>
+        <div id="mapf" role="group" aria-label="What to show"></div>
+        <div id="mapr"></div>
       </div>
+      <div id="mapb">
+        <button id="mapin" aria-label="Closer">+</button><button id="mapout" aria-label="Farther">−</button
+        ><button id="mapme">Me</button>
+      </div>
+      <div id="mapcard" role="group" aria-label="The chosen place" hidden></div>
+      <p id="mapn">
+        <span
+          >©
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+            >OpenStreetMap contributors</a
+          ></span
+        >
+        <span>Mountains: south, below</span>
+      </p>
     </section>
+    <div id="veil" role="status"></div>
 
     <script type="module" src="/src/main.js"></script>
   </body>
