@@ -27,7 +27,7 @@ import {
   towerLight,
   weather,
 } from './light.js';
-import { facades, placeLandmarks, settleLandmarks } from './landmarks/index.js';
+import { bare, facades, placeLandmarks, settleLandmarks } from './landmarks/index.js';
 import { PLACES } from './places.js';
 import { ERA, ERAS, THEN, YEAR, arrive, eraButtons, placesThen } from './era.js';
 import {
@@ -2262,7 +2262,7 @@ const LANDMARKS = placesThen(PLACES);
           x = (i + h) * C,
           z = (j + hash2(j, i)) * C,
           d = Math.hypot(x - px, z - pz);
-        if (d > R || hash2(x, z) > thin || !on('grass', x, z) || hill(x, z, H(x, z)) > 0.4) continue;
+        if (d > R || hash2(x, z) > thin || !on('grass', x, z) || bare(x, z) || hill(x, z, H(x, z)) > 0.4) continue;
         const s = (LEAFLESS ? 0.5 : 1) * (0.55 + h * 0.75) * clamp((R - d) / 4, 0.05, 1);
         blades.setMatrixAt(
           n++,

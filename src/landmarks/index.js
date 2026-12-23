@@ -2,6 +2,7 @@
    A model: { x, z, yaw } its frame (local x to the right along the front, z out of the front, seen from inside),
    skins: { osm id: how the streamed footprint is dressed near by, or null to leave it out },
    floors: steps and terraces you can stand on, walls: lines you bump into,
+   bare: (x, z) => true where its own paving covers a lawn of the map (local metres): no grass grows there,
    seats: [x, z, yaw, height above the floor] where people may sit,
    facades: { name: (g, e, W, H) => paint } extra wall textures, used as skins[].mat or a Batch material,
    build(B, api): the model near by; far(B, api): optional cheap silhouette from about 300 m on (then every skin that is
@@ -46,6 +47,19 @@ export function settleLandmarks() {
       }
     }
   }
+}
+/* does a landmark's paving cover this place? */
+const paved = MODELS.filter((m) => m.bare);
+export function bare(x, z) {
+  for (const m of paved) {
+    const dx = x - m.x,
+      dz = z - m.z;
+    if (Math.abs(dx) > 160 || Math.abs(dz) > 160) continue;
+    const c = Math.cos(m.yaw),
+      s = Math.sin(m.yaw);
+    if (m.bare(dx * c - dz * s, dx * s + dz * c)) return true;
+  }
+  return false;
 }
 /* called when a chunk is built */
 export function placeLandmarks(c, g, mats, near) {
