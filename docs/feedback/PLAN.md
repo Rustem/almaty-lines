@@ -4,7 +4,15 @@ Sketches: `docs/plan-feedback/index.html`. Causes: the reports in this folder; `
 Order: getting around with the travel map, then names, then buildings. The taxi waits for the owner's word.
 
 Decided (the owner can overrule): M opens the map, G keeps the doors. Every point is open from the start. Vehicles run about
-twice as often as before. In the 1990-95 view every street has its Soviet name, without a modern name beside it.
+twice as often as before. In the 1990-95 view every street has its Soviet name.
+
+Decided by the owner on 23 December 2026:
+
+- Old and new names are shown together, in every year: the name of the chosen year large, the other small ("once Lenin Avenue"
+  today, "today Dostyk Avenue" in 1990-95). This replaces the earlier wish for no modern name in the old years.
+- Spelling: Abylai, Kunaev, Kabanbai. Lermontov and Auezov stay as they are, with today's official titles.
+- The taxi is wanted, after guidance and map: a plain yellow car without a brand.
+- Buildings: Abylai Khan 91 and 135 first.
 
 ## How the parts of "getting around" meet
 
