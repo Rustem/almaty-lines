@@ -551,7 +551,7 @@ def bikes(page):
         worst = Math.max(worst, Math.hypot(p.x - x, p.z - z)); const q = {x: p.x, z: p.z}; if (W.city.pushOut(q, .2) && Math.hypot(q.x - p.x, q.z - p.z) > .25) stuck++; }
       key('KeyW', 0); return {worst, stuck, there: !!G.bike}; }""")
     check(r['there'] and r['stuck'] == 0, 'four minutes of riding into things never ends inside a wall', f"{r['stuck']} steps inside")
-    r = page.evaluate("""async () => { await track(60); const b = G.bike, p = G.p, fx = Math.sin(b.head), fz = Math.cos(b.head), w = peds.find(w => w.on && w.mode == 'walk' && w.group && w.group.length == 1); b.v = 5; key('KeyW', 1); key('KeyB', 1); key('KeyB', 0); const rang = G.time - b.ring < .2; let near = 9;
+    r = page.evaluate("""async () => { await track(60); adv(2); const b = G.bike, p = G.p, fx = Math.sin(b.head), fz = Math.cos(b.head), w = peds.find(w => w.on && w.mode == 'walk' && w.group && w.group.length == 1); b.v = 5; key('KeyW', 1); key('KeyB', 1); key('KeyB', 0); const rang = G.time - b.ring < .2; let near = 9;
       w.x = p.x + fx * 9 + fz * .2; w.z = p.z + fz * 9 - fx * .2; Object.assign(w, {on: true, mode: 'stop', pause: 60, group: [w]}); for (let i = 0; i < 60; i++) { G.step(.04); near = Math.min(near, Math.hypot(w.x - p.x, w.z - p.z)); } key('KeyW', 0); return {rang, near}; }""")
     check(r['rang'] and .75 < r['near'] < 3, 'the bell rings and a walker steps aside', f"{r['near']:.2f} m")
     r = page.evaluate("""async () => { const b = G.bike, p = G.p; let gap = 99, seen = 0;
