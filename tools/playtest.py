@@ -1,7 +1,7 @@
 """Plays the parts of the game that must keep working, and fails loudly if one breaks.
 
     python3 tools/playtest.py            # everything, sections in parallel
-    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic
+    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic, streets
 
 It drives the real game through its own controls (walk key, HUD buttons) wherever it can, so a
 passing run means a player can do these things, not only that the functions exist.
@@ -101,7 +101,38 @@ def traffic(page):
     check(r['cars'] < .4, 'cars are not gridlocked', f"{r['cars'] * 100:.0f}% stopped")
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic}
+def streets(page):
+    """Aryks, river banks, pavements and the shared pools of trees and lamps."""
+    page.evaluate("() => { window.goto = async (x, z) => { G.go({sx: x, sz: z, yaw: 0}); await G.settle(); adv(3); }; }")
+    r = page.evaluate("""async () => { await goto(-122, 285); const c = city().at(-122, 285), q = c.d.aryks.reduce((a, b) => b.length > a.length ? b : a);
+      // the middle of its longest straight piece without a slab
+      let best = null; for (let i = 2; i + 3 < q.length; i += 2) for (let t = .1; t < .95; t += .05) {
+        const x = c.x + (q[i] + (q[i + 2] - q[i]) * t) / 10, z = c.z + (q[i + 1] + (q[i + 3] - q[i + 1]) * t) / 10; if (W.city.groundAt(x, z) < 0) best = [x, z, q[i + 2] - q[i], q[i + 3] - q[i + 1]]; }
+      const [x, z, u, v] = best, l = Math.hypot(u, v), p = G.p; Object.assign(p, {x: x - v / l * 2, z: z + u / l * 2, y: .14, mx: 0, mz: 0, yaw: Math.atan2(v, -u)}); adv(3);
+      let lo = 9; key('KeyW', 1); for (let i = 0; i < 60; i++) { G.step(.05); lo = Math.min(lo, p.y); } key('KeyW', 0); adv(10);
+      return {lo, y: p.y, far: Math.hypot(p.x - x, p.z - z)}; }""")
+    check(r['lo'] < 0 and r['y'] >= 0 and r['far'] > 1.5, 'an aryk is a real channel: you step down into it and out again', f"{r['lo']:.2f} m")
+    r = page.evaluate("""async () => { await goto(-1945, 1250); const p = G.p, bad = []; let n = 0;
+      for (const c of W.city.c.values()) if (c.nearG) for (const q of c.d.rail || []) for (let i = 1; i + 3 < q.length; i += 2) {
+        const ax = c.x + q[i] / 10, az = c.z + q[i + 1] / 10, bx = c.x + q[i + 2] / 10, bz = c.z + q[i + 3] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 3) continue;
+        const nx = (bz - az) / l, nz = (ax - bx) / l; Object.assign(p, {x: (ax + bx) / 2 + nx, z: (az + bz) / 2 + nz, y: .14, mx: 0, mz: 0, yaw: Math.atan2(-nx, -nz)});
+        key('KeyW', 1); for (let k = 0; k < 25; k++) G.step(.05); key('KeyW', 0); n++; if (W.city.on('river', p.x, p.z)) bad.push([p.x, p.z]); if (n > 60) return [n, bad]; }
+      return [n, bad]; }""")
+    check(r[0] > 20 and not r[1], 'railings keep the walker out of the Esentai, on banks and bridges', f'{r[0]} places tried')
+    r = page.evaluate("""() => { let n = 0, on = 0; for (const e of net.edges) { if (e.k > 4 || e.len < 30) continue; for (const s of e.one ? [0] : [0, 1]) { n++; on += e.f[s] > 0; } } return on / n; }""")
+    check(r > .9, 'people have a place to walk beside the main streets', f'{r * 100:.0f}%')
+    r = page.evaluate("""async () => { await goto(-105, 506); let n = 0, road = 0, median = 0; for (let i = 0; i < 1200; i++) { G.step(.05); if (i % 40) continue;
+      for (const p of peds) if (p.line?.o?.e) { n++; road += W.city.on('road', p.x, p.z); const l = p.line; median += !l.o.e.f[(l.side > 0) === !!l.d ? 0 : 1]; } } return [n, road / n, median]; }""")
+    check(r[0] > 200 and r[1] < .25 and not r[2], 'walkers keep to the pavements except to cross', f'{r[1] * 100:.0f}% on the road')
+    r = page.evaluate("""async () => { await goto(-105, 506); draw(); const a = {}; for (const n in pools.all) a[n] = pools.all[n].mesh.count; const near = [...W.city.c.values()].filter(c => c.nearG).length;
+      const keys = new Set(Object.values(pools.all).flatMap(p => [...p.lists.keys()])); await goto(600, 1486); draw(); await goto(-105, 506); draw();
+      const same = Object.keys(a).filter(n => pools.all[n].mesh.count !== a[n]); let stray = 0; for (const p of Object.values(pools.all)) for (const k of p.lists.keys()) { const c = W.city.c.get(k.replace('n', '')); if (!c || !(c.nearG || c.farG)) stray++; }
+      return {trees: a.high0 + a.low0 + a.far0, lamps: a.lamp, near, same, stray}; }""")
+    check(r['trees'] > 50 and r['lamps'] > 3, 'street trees and lamps are there', f"{r['trees']} trees, {r['lamps']} lamps in view")
+    check(not r['same'] and not r['stray'], 'going away and coming back leaves the same trees and lamps, and none left over', r['same'])
+
+
+SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     runs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in names]

@@ -33,7 +33,7 @@ export function groundAt(x, z) {
   }
   return W.city?.at(x, z)?.low ? W.city.groundAt(x, z) : KERB;
 }
-export const on = (n, x, z) => !!W.city?.on(n, x, z);
+export const on = (n, x, z) => !!W.city?.on(n, x, z) || (n === 'water' && !!W.city?.on('river', x, z));
 /* Keep `p` inside the map; true if it was outside. */
 export function hold(p, map, m = 30) {
   const x = Math.min(map.x1 - m, Math.max(map.x0 + m, p.x)),

@@ -252,7 +252,9 @@ function updateCars(dt, G, fleet, green) {
 }
 
 /* ---------- people: they follow pavements, turn at corners and cross ---------- */
-const FAST = 1.7; // metres from the kerb to the walking line
+const FAST = 4; // metres from the kerb to the walking line where net.json does not say (e.f)
+/* metres from the middle of the street to its walking line; 0 where there is none, as between two carriageways */
+const walkway = (e, side, d) => (e.f ? e.f[side > 0 === !!d ? 0 : 1] / 10 : e.w / 2 + FAST);
 function pavement(o, side, d, j) {
   if (o.foot) {
     const w = Math.max(1, o.foot.w / 2 - 1.5);
@@ -260,11 +262,14 @@ function pavement(o, side, d, j) {
   }
   const e = o.e,
     cut = (q) => Math.min(e.len * 0.4, net.nodes[q].w / 2 + FAST);
-  return Object.assign(shift(e.p, d, side * (e.w / 2 + FAST + j * 1.3), cut(d ? e.a : e.b), cut(d ? e.b : e.a)), {
-    o,
-    side,
-    d,
-  });
+  return Object.assign(
+    shift(e.p, d, side * ((walkway(e, side, d) || e.w / 2 + 1) + j * 0.8), cut(d ? e.a : e.b), cut(d ? e.b : e.a)),
+    {
+      o,
+      side,
+      d,
+    },
+  );
 }
 /* where a walker goes next; `w` keeps x, z, yaw, line, s */
 function stroll(w, p, first) {
@@ -280,8 +285,9 @@ function stroll(w, p, first) {
       opts = [];
     for (const f of new Set([...n.out.map((q) => net.edges[q[0]]), e]))
       for (const side of [-1, 1]) {
-        const d = net.nodes[f.a] === n ? 1 : 0,
-          l = pavement({ e: f }, side, d, w.j),
+        const d = net.nodes[f.a] === n ? 1 : 0;
+        if (!walkway(f, side, d)) continue;
+        const l = pavement({ e: f }, side, d, w.j),
           r = Math.hypot(l.p[0][0] - w.x, l.p[0][1] - w.z);
         if (f === e && side === -old.side * 1 && opts.length) continue;
         opts.push([r, l]);
@@ -299,7 +305,10 @@ function stroll(w, p, first) {
   for (let t = 0; t < 14 && all.length; t++) {
     const feet = all.filter((o) => o.foot),
       o = feet.length && rnd() < 0.55 ? feet[(rnd() * feet.length) | 0] : all[(rnd() * all.length) | 0],
-      l = pavement(o, rnd() < 0.5 ? 1 : -1, rnd() < 0.5 ? 1 : 0, w.j),
+      side = rnd() < 0.5 ? 1 : -1,
+      d = rnd() < 0.5 ? 1 : 0;
+    if (o.e && !walkway(o.e, side, d)) continue;
+    const l = pavement(o, side, d, w.j),
       s = rnd() * l.len,
       q = point(l, s),
       r = Math.hypot(q[0] - p.x, q[1] - p.z);
@@ -336,7 +345,7 @@ function furnish(solid) {
     add = (n, x, z, ...r) => {
       const k = Math.floor(x / S) + '_' + Math.floor(z / S);
       let b = by.get(k);
-      if (!b) by.set(k, (b = { lamps: [], parked: [], poles: [], signals: [[], []] }));
+      if (!b) by.set(k, (b = { lamps: [], lanterns: [], parked: [], poles: [], signals: [[], []] }));
       (n === 0 || n === 1 ? b.signals[n] : b[n]).push([x, z, ...r]);
     };
   const paint = ['#e4e2da', '#f3f2ee', '#c9ccce', '#8f9699', '#2c3035', '#17191c', '#8c2f28', '#31546f'];
@@ -350,10 +359,10 @@ function furnish(solid) {
         return [q[0] - Math.cos(q[2]) * off, q[1] + Math.sin(q[2]) * off, q[2]];
       };
     if (e.k < 7)
-      for (let s = 16, i = 0; s < e.len - 8; s += 17, i++) {
+      for (let s = 16, i = 0; s < e.len - 8; s += e.k < 5 ? 15 : 21, i++) {
         const side = e.one && e.w > 9 ? 1 : i % 2 ? 1 : -1;
         if (side > 0 && e.one && i % 2) continue;
-        const q = at(s, side * (e.w / 2 + 0.8));
+        const q = at(s, side * (e.w / 2 + 0.36)); // between the kerb and the aryk
         add('lamps', q[0], q[1], q[2] + (side > 0 ? Math.PI / 2 : -Math.PI / 2));
       }
     if ((e.k === 6 || e.k === 5) && e.w > 6.4)
@@ -371,9 +380,19 @@ function furnish(solid) {
     ]) {
       if (e.g[k] < 0 || (k && e.one)) continue;
       const s = end ? e.len - Math.min(e.len * 0.4, n.w / 2 + 3.2) : Math.min(e.len * 0.4, n.w / 2 + 3.2),
-        q = at(s, (end ? 1 : -1) * (e.w / 2 + 0.7));
-      add('poles', q[0], q[1], 0);
+        q = at(s, (end ? 1 : -1) * (e.w / 2 + 0.4));
+      add('poles', q[0], q[1], q[2] + (end ? Math.PI : 0));
       add(e.g[k], q[0], q[1], q[2] + (end ? Math.PI : 0)); // the lamps face the traffic they stop
+    }
+  }
+  // hanging lanterns along the pedestrian streets
+  for (const s of map.roads) {
+    if (s.k !== 'pedestrian') continue;
+    const l = measure(Array.from({ length: s.p.length / 2 }, (_, i) => [s.p[i * 2], s.p[i * 2 + 1]]));
+    for (let d = 9, i = 0; d < l.len - 4; d += 20, i++) {
+      const q = point(l, d),
+        o = (i % 2 ? 1 : -1) * (s.w / 2 + 0.3);
+      add('lanterns', q[0] - Math.cos(q[2]) * o, q[1] + Math.sin(q[2]) * o, q[2]);
     }
   }
   return by;

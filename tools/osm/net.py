@@ -1,9 +1,10 @@
-"""Turns data/raw/ and data/facts/lines.json into public/data/net.json: what moves, and along what.
+"""Turns data/raw/, data/facts/lines.json and what bake.py made into public/data/net.json: what moves, and along what.
 
     .venv/bin/python tools/osm/net.py [--preview]     # preview: tools/out/net.png
 
 nodes      [x, z, junction] in whole decimetres
 edges      street pieces between junctions: a, b (nodes), p (points, a to b, dm), w width m, k class, one, s street name, l lanes,
+           f [right, left]: dm from the middle to where people walk on each side, going from a to b; 0: nowhere, as in a median
            g [phase at b, phase at a]: which half of the signal cycle lets you through, -1 for no signal
 junctions  [x, z, radius m, signalled]
 lines      closed loops on the right side of the road: mode, no, status, p (dm), stops [name id or text, s metres], gates [s, phase]
@@ -12,8 +13,9 @@ Data (c) OpenStreetMap contributors, ODbL 1.0.
 """
 import collections, heapq, json, math, re, sys
 import numpy as np
+import shapely
 from shapely import STRtree
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, Polygon
 from geo import RAW, ROOT, xz
 
 city = json.loads((ROOT / 'public/data/city.json').read_text())
@@ -262,13 +264,32 @@ metro = dict(tracks=[dict(p=dm(line(e)), layer=int(number((e['tags'].get('layer'
              stations=[dict(n=[e['tags'].get(k, e['tags'].get('name', '')) for k in ('name:kk', 'name:ru', 'name:en')], p=dm([xz(e['lat'], e['lon'])])) for e in T if e['type'] == 'node' and e['tags'].get('railway') == 'station' and inside(xz(e['lat'], e['lon']))],
              entrances=[dm([xz(e['lat'], e['lon'])]) for e in T if e['type'] == 'node' and e['tags'].get('railway') == 'subway_entrance' and inside(xz(e['lat'], e['lon']))])
 gondola = [dm(line(e)) for e in T if e['type'] == 'way' and e['tags'].get('aerialway') == 'gondola']
+# ---------------------------------------------------------------- where people walk beside each street
+walks, blocked = [], []
+for f in sorted((ROOT / 'public/data/c').glob('*.json')):
+    c = json.loads(f.read_text()); ox, oz = (int(v) * CH for v in f.stem.split('_'))
+    for kind, to in [(k, walks) for k in ('path', 'plaza', 'walk', 'worn')] + [('aryk', blocked), ('water', blocked), ('river', blocked)]:
+        q = np.array(c['ground'].get(kind, [])).reshape(-1, 3, 2) / 10 + (ox, oz)
+        if len(q): to += list(shapely.polygons(q))
+    blocked += [Polygon((np.array(b['p']).reshape(-1, 2) / 10 + (ox, oz))) for b in c['buildings'] if not b.get('b')]
+walks, blocked = STRtree(walks), STRtree(blocked)
+def stroll(e):
+    L = LineString(e['p']); n = max(2, min(24, int(L.length / 6))); s = L.length * (np.arange(n) + .5) / n
+    P = np.array([L.interpolate(v).coords[0] for v in s]); T = np.array([L.interpolate(min(v + 1, L.length)).coords[0] for v in s]) - P; T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9
+    N = np.stack([-T[:, 1], T[:, 0]], 1); o = e['w'] / 2 + np.arange(.9, 10, .4); out = []
+    for side in (1, -1):
+        q = shapely.points((P[:, None] + N[:, None] * side * o[None, :, None]).reshape(-1, 2)); a, b = np.zeros(len(q)), np.zeros(len(q))
+        a[walks.query(q, predicate='intersects')[0]] = 1; b[blocked.query(q, predicate='intersects')[0]] = 1
+        v = (a - 1.5 * b).reshape(n, -1).mean(0); v = np.convolve(np.r_[v[:1], v, v[-1:]], (.25, .5, .25), 'valid') - .01 * np.arange(len(o))
+        out.append(round(float(o[v.argmax()]) * 10) if v.max() > .2 else 0)
+    return out
 nid = {}
 nodes = []
 for e in edges:
     for n in (e['n'][0], e['n'][-1]):
         if n not in nid: nid[n] = len(nodes); nodes.append([*dm([pos[n]]), jof[n]])
 net = dict(nodes=nodes, junctions=[[*dm([j[:2]]), round(j[2], 1), int(j[3])] for j in junctions],
-           edges=[dict(a=nid[e['n'][0]], b=nid[e['n'][-1]], p=dm(LineString(e['p']).simplify(.1).coords), w=round(e['w'], 1), k=RANK.index(e['k'].replace('_link', '')), one=int(e['one']), s=e['s'], l=e['l'], g=[phase(e, 1), phase(e, 0)]) for e in edges],
+           edges=[dict(a=nid[e['n'][0]], b=nid[e['n'][-1]], p=dm(LineString(e['p']).simplify(.1).coords), w=round(e['w'], 1), k=RANK.index(e['k'].replace('_link', '')), one=int(e['one']), f=stroll(e), s=e['s'], l=e['l'], g=[phase(e, 1), phase(e, 0)]) for e in edges],
            lines=lines, metro=metro, gondola=gondola)
 s = json.dumps(net, separators=(',', ':'), ensure_ascii=False)
 (ROOT / 'public/data/net.json').write_text(s); print(f'net.json {len(s) / 1e6:.2f} MB; metro {len(metro["tracks"])} tracks, {len(metro["stations"])} stations, {len(metro["entrances"])} entrances')

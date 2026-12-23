@@ -945,6 +945,7 @@ const DRESS = {
   ground: 'float s1=texture2D(uN,vW.xz*.017).r,s2=texture2D(uN,vW.xz*.11).r;c*=.76+.3*s1+.18*s2;',
   grass:
     'float s1=texture2D(uN,vW.xz*.03).r,s2=texture2D(uN,vW.xz*.21).r;c*=.7+.6*s2;c=mix(c,c*vec3(1.32,1.12,.62),smoothstep(.5,.8,s1)*.75);',
+  mark: 'float s1=texture2D(uN,vW.xz*.021).r,s2=texture2D(uN,vW.xz*.37).r;c=mix(c*(.72+.4*s2),vec3(.11),smoothstep(.5,.68,s2)*(.35+.6*s1));',
   asph: 'float s1=texture2D(uN,vW.xz*.021).r,s2=texture2D(uN,vW.xz*.0063+.37).r,s3=texture2D(uN,vW.xz*.16).r;c*=.7+.36*s1+.2*s3;float k=1.-smoothstep(0.,.016,abs(s1-.47));c*=1.-.42*k*smoothstep(.42,.62,s2);float p=smoothstep(.655,.665,texture2D(uN,floor(vW.xz*vec2(.9,.9))/.9*.013+.11).r);c*=1.-.24*p;',
 };
 function dress(m, kind, snow = 0) {

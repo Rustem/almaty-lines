@@ -6,6 +6,8 @@ import { H, KERB, map, nearestRoad, net, streetName } from './map.js';
 import { City, hash } from './chunks.js';
 import { W, groundAt, hold as keepIn, on, pushOut, solid } from './world.js';
 import { furnish } from './streets.js';
+import { Pools, items } from './pool.js';
+import { streetKit, streetMaterials } from './streetscape.js';
 import { facades, placeLandmarks, settleLandmarks } from './landmarks/index.js';
 import { PLACES as LANDMARKS } from './places.js';
 import {
@@ -91,6 +93,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
 
   const M = makeMaterials(facades),
     L = (o) => new THREE.MeshLambertMaterial(o);
+  streetMaterials(M);
   Object.assign(VMat, {
     v: L({ vertexColors: true }),
     glass: new THREE.MeshPhongMaterial({
@@ -495,13 +498,22 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       [
         [R * 1.75, 0],
         [R * 1.2, 0.25],
-        [R, 0.9],
+        [R, 0.95],
+        [R * 0.99, 0.96],
         [R * 0.82, H * 0.55],
         [R * 0.3, H],
       ],
       8,
       c,
-      (i, j) => ((i + j) % 2 ? c : ['#66594d', '#8f8a7c', '#5b4839'][kind]),
+      // the lower trunk is whitewashed, as everywhere in the city
+      (i, j) =>
+        j < 3 && kind < 2
+          ? (i + j) % 2
+            ? '#e4e1d8'
+            : '#d3cfc4'
+          : (i + j) % 2
+            ? c
+            : ['#66594d', '#8f8a7c', '#5b4839'][kind],
     );
     const limb = (x0, y0, z0, x1, y1, z1, r0) => {
       for (let i = 0; i < 4; i++) {
@@ -700,10 +712,14 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     M.gold.emissive.set(n > 0.3 ? 0xb87414 : 0x2a1a00);
     M.strip.color.set(n > 0.15 ? 0xffd98a : 0xcdb98e);
     if (KC.H) KC.H.bulb.color.set(n > 0.15 ? 0xffd890 : 0xd5d8d6);
-    if (glow) glow.material.opacity = n;
+    if (glow) {
+      glow.material.opacity = n * 0.8;
+      glow.material.visible = n > 0.02;
+    }
     poolM.opacity = n * 0.8;
     poolM.visible = n > 0.02;
     snowMix(w);
+    M.brook.visible = w < 0.5; // aryks run from spring to autumn (estimated)
     for (const m of M.facades) m.reflectivity = lerp(0.68, 0.18, n);
     envDirty = true;
   }
@@ -2032,7 +2048,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     sky.position.copy(sp);
     if (flakes) flakes.visible = f;
   }
-  for (const m of [...M.facades, M.water, M.gold, M.tint, VMat.car, VMat.glass]) m.envMap = cubeRT.texture;
+  for (const m of [...M.facades, M.water, M.brook, M.gold, M.tint, VMat.car, VMat.glass]) m.envMap = cubeRT.texture;
 
   /* ---------- grass blades and fallen leaves that follow the walker ---------- */
   const NG = touch ? 1300 : 3000,
@@ -2315,6 +2331,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     for (const s of stops) s.sign.visible = Math.hypot(s.x - x, s.z - z) < 160;
     if (!city) return;
     city.update(x, z, 1, Math.min(V, touch ? 1500 : 2300));
+    pools.update(cam, G.low, 1 + hi * 2.1);
     for (const c of city.c.values())
       for (const g of [c.nearG, c.farG])
         if (g?.visible)
@@ -2405,6 +2422,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       a.needsUpdate = true;
       flakes.position.copy(c);
     }
+    pools.update(cam, G.low, 1 + (G.high || 0) * (touch ? 1.47 : 2.1));
     hT -= dt;
     if (hT < 0) {
       hT = 0.16;
@@ -2475,6 +2493,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   let city,
     props = new Map();
   const kit = {},
+    pools = new Pools(world),
+    sat = new Set(), // chunks whose benches already block the way
     underCable = (x, z) => {
       const dx = x - KT.A[0],
         dz = z - KT.A[1],
@@ -2483,87 +2503,87 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     };
   function plant(c, g, near) {
     placeLandmarks(c, g, M, near);
-    const cull = (g.userData.cull = []),
-      put = (list, geo, mat, n, f, shadow, y = KERB) => {
-        if (!list.length) return;
-        const m = new THREE.InstancedMesh(geo, mat, list.length);
-        let sx = 0,
-          sz = 0;
-        list.forEach((t, i) => {
-          sx += t[0];
-          sz += t[1];
-          const s = t.length > 3 ? t[2] : 1,
-            r = t.length > 3 ? t[3] : t[2];
-          if (t[5] !== undefined) m.setColorAt(i, CC.set(t[5]));
-          m.setMatrixAt(
-            i,
-            X4.compose(P3.set(t[0], (t[4] ?? y) + H(t[0], t[1]), t[1]), QQ.setFromAxisAngle(UP, r), S3.setScalar(s)),
-          );
-        });
-        m.castShadow = !!shadow;
-        m.receiveShadow = near;
-        m.computeBoundingSphere();
-        m.matrixAutoUpdate = false;
-        g.add(m);
-        cull.push({ m, n, f, x: sx / list.length, z: sz / list.length, r: m.boundingSphere.radius * 0.7 });
-        return m;
-      };
-    // trees in four squares, so that detail follows the player closely
-    const cells = {};
-    c.d.trees.forEach(([x, z, k], i) => {
-      const X = c.x + x / 10,
-        Z = c.z + z / 10;
-      if (city.clear(X, Z)) return;
-      const a = hash(c.k + i),
-        b = hash(i + c.k + 'b'),
-        v = 0.82 + a * 0.3,
-        q = near ? (x > 1280) + 2 * (z > 1280) : 0,
-        tint = CC.setRGB(v * (1 + (b - 0.5) * 0.16), v, v * 0.92).getHex();
-      (cells[k + '|' + q] ||= []).push([X, Z, 0.75 + a * 0.45, b * 6.28, KERB, tint]);
-    });
-    const nl = touch ? 45 : 70;
-    for (const k in cells) {
-      const n = +k[0],
-        l = cells[k];
-      if (near) {
-        put(l, kit.high[n], leafM[n], -999, nl, true);
-        put(l, kit.low[n], leafM[n], nl, 999, false);
-        put(
-          l.map((t) => t.slice(0, 5)),
-          kit.trunk[n],
-          barkM,
-          -999,
-          150,
-          true,
-        );
-      } else put(l, kit.far[n], leafM[n], -999, 1e4, false);
+    if (!c.treed) {
+      // trees of a chunk are handed over once; the pools choose full crowns, light ones or far ones by distance
+      c.treed = true;
+      const kinds = [[], [], []];
+      c.d.trees.forEach(([x, z, k], i) => {
+        const X = c.x + x / 10,
+          Z = c.z + z / 10;
+        if (city.clear(X, Z)) return;
+        const a = hash(c.k + i),
+          b = hash(i + c.k + 'b'),
+          v = 0.82 + a * 0.3;
+        kinds[k].push([
+          X,
+          Z,
+          0.75 + a * 0.45,
+          b * 6.28,
+          KERB,
+          CC.setRGB(v * (1 + (b - 0.5) * 0.16), v, v * 0.92).getHex(),
+        ]);
+      });
+      kinds.forEach((l, k) => {
+        const q = items(l);
+        for (const n of ['high', 'low', 'far']) pools.put(n + k, c.k, q);
+        pools.put('trunk' + k, c.k, { n: q.n, m: q.m, c: null });
+      });
     }
-    const P = near && props.get(c.k);
+    const P = near && props.get(c.k),
+      key = c.k + 'n';
+    if (!near) return;
+    const at = (l) => items((l || []).map(([x, z, a]) => [c.x + x / 10, c.z + z / 10, (a || 0) / 100]));
+    pools.put('bench', key, at(c.d.bench));
+    pools.put('bin', key, at(c.d.bin));
+    if (!sat.has(c.k))
+      for (const [x, z] of c.d.bench || [])
+        solid(c.x + x / 10 - 0.3, c.z + z / 10 - 0.3, c.x + x / 10 + 0.3, c.z + z / 10 + 0.3);
+    sat.add(c.k);
     if (!P) return;
-    put(P.lamps, kit.lamp[0], barkM, -999, 200);
-    put(P.lamps, kit.lamp[1], nightMat, -999, 260);
-    put(P.lamps, kit.lamp[2], poolM, -999, 200);
-    put(P.parked, carGeo, VMat.car, -999, 190, true);
-    put(
-      P.parked.map((t) => t.slice(0, 5)),
-      shadeKit[0],
-      shadeKit[1],
-      -999,
-      110,
-    );
-    put(P.poles, kit.pole, barkM, -999, 170);
-    for (const i of [0, 1])
-      for (const j of [0, 1]) {
-        const m = put(P.signals[i], kit.disc[j], sigM[i * 2 + j], -999, 200);
-        if (m) m.receiveShadow = false;
-      }
-    if (P.lamps.length) {
-      const a = [];
-      for (const l of P.lamps) a.push(l[0] + Math.sin(l[2]) * 1.4, H(l[0], l[1]) + 6.45, l[1] + Math.cos(l[2]) * 1.4);
-      const q = new THREE.BufferGeometry();
-      q.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
-      g.add(new THREE.Points(q, kit.glow));
+    for (const [k, l] of [
+      ['lamp', P.lamps],
+      ['lantern', P.lanterns],
+    ]) {
+      const q = items(l);
+      for (const n of ['', 'Head', 'Pool', 'Glow']) pools.put(k + n, key, q);
     }
+    const cars = items(P.parked);
+    pools.put('parked', key, cars);
+    pools.put('parkedShade', key, { n: cars.n, m: cars.m, c: null });
+    pools.put('signal', key, items(P.poles));
+    for (const i of [0, 1]) {
+      const q = items(P.signals[i]);
+      for (const j of [0, 1]) pools.put('disc' + (i * 2 + j), key, q);
+    }
+  }
+  function unplant(c, near) {
+    if (near) pools.take(c.k + 'n');
+    if (!c.nearG && !c.farG) {
+      pools.take(c.k);
+      c.treed = false;
+    }
+  }
+  function buildPools() {
+    const nl = touch ? 45 : 70;
+    for (const k of [0, 1, 2]) {
+      pools.add('high' + k, kit.high[k], leafM[k], { far: nl, cast: true, r: 5 });
+      pools.add('low' + k, kit.low[k], leafM[k], { near: nl, far: 300, r: 5 });
+      pools.add('far' + k, kit.far[k], leafM[k], { near: 300, far: FAR, r: 5, reach: true, receive: false });
+      pools.add('trunk' + k, kit.trunk[k], barkM, { far: touch ? 90 : 130, cast: true, r: 2 });
+    }
+    const small = (n, geo, mat, far, o) => pools.add(n, geo, mat, { far, r: 1.5, ...o });
+    for (const k of ['lamp', 'lantern']) {
+      small(k, kit[k].a, barkM, k === 'lamp' ? 200 : 140);
+      small(k + 'Head', kit[k].b, nightMat, 260);
+      small(k + 'Pool', kit[k].pool, poolM, 200, { r: 9, receive: false });
+      small(k + 'Glow', kit[k].glow, kit.glow, 420, { r: 3, receive: false });
+    }
+    small('parked', carGeo, VMat.car, 190, { cast: true, r: 3 });
+    small('parkedShade', ...shadeKit, 110, { r: 3 });
+    small('signal', kit.pole, barkM, 190, { r: 5 });
+    for (const j of [0, 1, 2, 3]) small('disc' + j, kit.disc[j % 2], sigM[j], 220, { r: 5, receive: false });
+    small('bench', kit.bench, barkM, 90);
+    small('bin', kit.bin, barkM, 70);
   }
   /* load everything near the player before showing it: at the start and after a jump across the map */
   let settling = 0;
@@ -2598,6 +2618,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
         replaced: new Set(),
         clear: (x, z) => (x > P[0] - 6 && x < P[2] + 6 && z > P[1] - 6 && z < P[3] + 6) || underCable(x, z),
         plant,
+        unplant,
+        stops,
       });
     },
     () => {
@@ -2609,14 +2631,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       kit.low = [0, 1, 2].map((k) => crown(k, 14));
       kit.far = [0, 1, 2].map((k) => crown(k, 7));
       kit.trunk = [0, 1, 2].map(trunk);
-      const lg = geoOf((B) => {
-        B.cyl('a', 0, 0, 0, 0.09, 6.6, '#5f6b69', 6, 0.05);
-        B.box('a', 0, 6.5, 0.7, 0.06, 0.06, 1.5, '#5f6b69');
-        B.box('b', 0, 6.4, 1.4, 0.3, 0.1, 0.6, '#fff');
-      });
-      kit.lamp = [lg.a, lg.b, new THREE.PlaneGeometry(17, 17).rotateX(-Math.PI / 2).translate(0, 0.06, 2.5)];
-      kit.glow = new THREE.PointsMaterial({
-        size: 3.4,
+      Object.assign(kit, streetKit(geoOf));
+      kit.glow = new THREE.MeshBasicMaterial({
         map: poolM.map,
         color: 0xffd08a,
         transparent: true,
@@ -2624,14 +2640,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       });
-      glow = { material: kit.glow, visible: false };
-      const pp = geoOf((B) => {
-        B.cyl('a', 0, 0, 0, 0.06, 2.7, '#77807f', 6);
-        B.box('a', 0, 2.7, 0, 0.3, 0.85, 0.3, '#23282a');
-      });
-      const disc = (y) => new THREE.CircleGeometry(0.12, 10).translate(0, y, 0.17);
-      kit.pole = pp.a;
-      kit.disc = [disc(3.32), disc(2.93)];
+      glow = { material: kit.glow };
     },
     () => {
       for (const p of paths) {
@@ -2650,6 +2659,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     () => {
       buildCars(world, touch ? 60 : 100);
       buildShade();
+      buildPools();
       buildPeds(world, touch ? 55 : 90);
       const f = new Float32Array(2700).map((_, i) => (i % 3 === 1 ? rr(-6, 12) : rr(-16, 16))),
         g = new THREE.BufferGeometry();
@@ -2767,6 +2777,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       stops,
       fleet,
       cars,
+      pools,
       peds,
       arrivals,
       updateCars,

@@ -11,7 +11,7 @@ Counts from OpenStreetMap on 23 December 2026, for the box 43.225–43.270 N, 76
 | Roads / footpaths | 7,232 / 10,135 pieces | Enough to walk and route on |
 | Cycleways | 191 pieces | |
 | Bicycle rental points | 45 | Places to pick up a bike |
-| Trees | 1,312 | Far fewer than reality; street trees must be generated |
+| Trees | 1,312 | Far fewer than reality; `tools/osm/streetscape.py` adds rows along named streets |
 | Traffic signals / bus stops | 337 / 385 | |
 
 For the whole city:

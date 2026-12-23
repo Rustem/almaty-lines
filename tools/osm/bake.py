@@ -7,10 +7,15 @@ Same input, same output. Never edit public/data/ by hand: correct the rule here,
 
 city.json       terrain grid, street names, routes, stops, stations, sizes; loaded once
 c/<i>_<j>.json  one 256 m chunk. Coordinates are whole decimetres from the chunk's north-west corner.
-                ground: {road, service, path, plaza, grass, water, yard}: flat [x,z, x,z, x,z ...] triangles.
-                Every triangle lies inside one terrain triangle, so real heights leave no cracks.
+                ground: {road, service, path, plaza, walk, worn, grass, water, aryk, river, yard}: flat [x,z, x,z, x,z ...]
+                triangles. Every triangle lies inside one terrain triangle, so real heights leave no cracks. walk and worn are
+                pavements put beside streets by rule (streetscape.py); aryk and river are holes for the channels below.
                 kerb, bank: polylines around carriageway and water, where the ground steps up
                 buildings: see building_rows(); trees: [x, z, kind]
+                aryks: [width dm, 1 water + 2 closed at the start + 4 closed at the end, x,z ...]
+                river: [left x,z, right x,z, bed height dm] x 2 per piece, 1 or 2 if a culvert begins or ends there; rail: [1 on a bridge, x,z ...], water on the left
+                zebra: [x,z, x,z, traffic direction x,z x100]; marks: [0 solid, 1 broken, 2 double, 3 stop line, x,z ...]
+                fence: [0 fence, 1 wall, 2 hedge, x,z ...]; bench: [x, z, yaw x100]; bin: [x, z]
 Data (c) OpenStreetMap contributors, ODbL 1.0.
 """
 import collections, hashlib, json, math, multiprocessing, re, sys, time
@@ -20,6 +25,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, polygonize, unary_union
 from geo import AREA, RAW, ROOT, Ground, xz
+import streetscape as st
 
 T0 = time.time()
 def say(*a): print(f'{time.time() - T0:5.1f}s', *a, flush=True)
@@ -78,6 +84,8 @@ def street_name(t):
     return name_id[key]
 
 roads, shapes = [], collections.defaultdict(list)
+feet, decks, zebra_ways = [], [], []      # mapped footways, what crosses the rivers, mapped crossings
+LIT = lambda t: 'traffic_signals' in (t.get('crossing'), t.get('crossing:signals'), t.get('highway')) or t.get('crossing:signals') == 'yes'
 measured = 0
 for e in streets:
     t, kind = e['tags'], e['tags']['highway']
@@ -87,6 +95,8 @@ for e in streets:
     if not EXTENT.intersects(line): continue
     under = t.get('tunnel') not in (None, 'no') or number(t.get('layer'), 0) < 0 and str(t.get('layer')).startswith('-')
     if under or t.get('indoor') == 'yes' or t.get('level', '0').startswith('-'): continue
+    if t.get('footway') == 'crossing' and t.get('crossing') != 'unmarked': zebra_ways.append((line, LIT(t)))
+    if t.get('bridge') not in (None, 'no') and kind not in WIDTH and kind != 'corridor': decks.append(line.buffer(max(2.4, number(t.get('width'), 3)) / 2, cap_style='flat'))
     if t.get('area') == 'yes' and p[0] == p[-1]:
         shapes['plaza' if kind in FOOT else 'service'].append(area(e)); continue
     if kind in WIDTH:
@@ -95,10 +105,12 @@ for e in streets:
         measured += bool(t.get('width') or lanes)
         w = min(max(w, 4), 28)
         shapes['road'].append(line.buffer(w / 2, quad_segs=3))
-        roads.append(dict(p=p, n=e['nodes'], w=w, k=kind, s=street_name(t), one=t.get('oneway') == 'yes', lanes=int(lanes or max(1, w // 3.4))))
+        roads.append(dict(p=p, n=e['nodes'], w=w, k=kind, s=street_name(t), one=t.get('oneway') == 'yes', lanes=int(lanes or max(1, w // 3.4)),
+                          mark=t.get('lane_markings'), measured=bool(lanes), ahead=int(number(t.get('lanes:forward'), 0))))
     elif kind == 'service':
         shapes['service'].append(line.buffer(number(t.get('width'), 3.6 if t.get('service') in ('driveway', 'alley') else 4.6) / 2, quad_segs=2))
     elif FOOT.get(kind) and t.get('footway') != 'crossing':
+        if kind in ('footway', 'path', 'pedestrian'): feet.append(p)
         w = number(t.get('width'), FOOT[kind])
         shapes['plaza' if kind == 'pedestrian' else 'path'].append(line.buffer(min(w, 16) / 2, quad_segs=2))
         if kind == 'pedestrian' and t.get('name'): roads.append(dict(p=p, n=e['nodes'], w=min(w, 16), k=kind, s=street_name(t), one=False, lanes=0))
@@ -117,14 +129,22 @@ for e in places:
     if any((k, t.get(k)) in GREEN for k in ('landuse', 'natural', 'leisure')):
         shapes['grass'].append(g)
         if t.get('natural') == 'wood' or t.get('landuse') == 'forest': woods.append(g)
+    elif t.get('water') == 'river': pass                # the channel is built from its centre line
     elif t.get('natural') == 'water' or t.get('leisure') == 'swimming_pool' or t.get('amenity') == 'fountain': shapes['water'].append(g)
     elif t.get('leisure') in ('pitch', 'track', 'playground'): shapes['pitch'].append(g)
     elif t.get('amenity') == 'parking': shapes['service'].append(g)
+drains, covered, currents, weirs = [], [], collections.defaultdict(list), []
 for e in load('streets'):
-    t = e.get('tags', {})
-    if t.get('waterway') in ('river', 'canal') and t.get('tunnel') in (None, 'no'):
-        shapes['water'].append(LineString(pts(e['geometry'])).buffer(number(t.get('width'), 8) / 2, cap_style='flat'))
-layers = {n: shapely.make_valid(unary_union([g for g in shapes[n] if g is not None and not g.is_empty])) for n in ('road', 'water', 'service', 'plaza', 'path', 'pitch', 'grass')}
+    t = e.get('tags', {}); w = t.get('waterway')
+    if not w or e['type'] != 'way' or len(e.get('geometry', [])) < 2: continue
+    line = LineString(pts(e['geometry']))
+    if not EXTENT.intersects(line): continue
+    if w == 'weir': weirs.append(line)
+    elif t.get('tunnel') not in (None, 'no'): covered.append(line)
+    elif w == 'river' and number(t.get('width'), 5) >= 3: currents[t.get('int_name')].append(line)
+    else: drains.append((line, number(t.get('width'))))
+fuse = lambda gs: shapely.make_valid(unary_union([g for g in gs if g is not None and not g.is_empty]))
+layers = {n: fuse(shapes[n]) for n in ('road', 'water', 'service', 'plaza', 'path', 'pitch', 'grass')}
 say('surfaces merged')
 
 # ---------------------------------------------------------------- buildings
@@ -186,9 +206,91 @@ def style(r):
     if l <= 4 and -900 < c.x < 1250 and -700 < c.y < 1600: return 1
     return 2
 
-# ---------------------------------------------------------------- trees
+# ---------------------------------------------------------------- pavements, aryks, crossings, rivers (rules in streetscape.py)
+# exactly the surface that src/map.js draws
+def height(x, z):
+    u, v = min(max((x - I0 * CHUNK) / CELL, 0), NX - 1.001), min(max((z - J0 * CHUNK) / CELL, 0), NZ - 1.001)
+    i, j = int(u), int(v); a, c = u - i, v - j
+    return H[j, i] + (H[j, i + 1] - H[j, i]) * a + (H[j + 1, i] - H[j, i]) * c if a + c <= 1 else H[j + 1, i + 1] + (H[j + 1, i] - H[j + 1, i + 1]) * (1 - a) + (H[j, i + 1] - H[j + 1, i + 1]) * (1 - c)
+
+houses = [r['g'] for r in rows if not r['base']]
+degree = collections.Counter(n for r in roads if r['k'] != 'pedestrian' for i, n in enumerate(r['n']) for _ in range(1 if i in (0, len(r['n']) - 1) else 2))
+junction = [Point(q) for r in roads if r['k'] != 'pedestrian' for q, n in zip(r['p'], r['n']) if degree[n] > 2]
+side, lengths = st.sides(roads, feet, None, houses)
+say('street sides, km:', {k: round(v / 1000) for k, v in lengths.items()})
+zebra_nodes = [(xz(e['lat'], e['lon']), LIT(e['tags'])) for e in places if e['type'] == 'node' and e.get('tags', {}).get('highway') == 'crossing' and e['tags'].get('crossing') != 'unmarked']
+zebras = st.crossings(zebra_ways, zebra_nodes, [r for r in roads if r['k'] != 'pedestrian'], layers['road'], junction)
+say(len(zebras), 'crossings')
+
+channel, rivers = [], []        # rivers run in concrete, as wide as the weirs mapped across them
+for name, lines in currents.items():
+    merged = linemerge(lines) if len(lines) > 1 else lines[0]
+    for l in st.lines_of(merged):
+        across = [w for w in weirs if l.distance(w) < 1]
+        W = float(np.clip(np.median([w.length for w in across]), 6, 16)) if across else 6
+        for q in st.lines_of(l.intersection(EXTENT.buffer(20))):
+            if q.length < 12: continue
+            c = [[round(v, 1) for v in a] for a in st.river(q, W, [l.intersection(w).centroid for w in across if l.intersects(w)], height)]
+            rivers.append(c)
+            for a, b in zip(c, c[1:]):
+                g = Polygon([a[:2], a[2:4], b[2:4], b[:2]]); channel.append(g if g.is_valid else g.buffer(0))
+channel = fuse(channel)
+layers['river'] = channel.difference(unary_union([layers['road'], *decks])).buffer(-.2, join_style='mitre').buffer(.2, join_style='mitre')
+
+broad = lambda n: fuse(side[n]).difference(layers['path'].buffer(.1, quad_segs=1)).buffer(-.45, join_style='mitre').buffer(.45, join_style='mitre')    # no slivers
+side['walk'], side['worn'] = [broad('walk')], [broad('worn')]
+walkable = unary_union([layers['path'], layers['plaza'], *side['walk'], *side['worn']]); shapely.prepare(walkable)
+for c in zebras:                # from the crossing to the pavement, over grass and aryk
+    u = (c['b'] - c['a']) / np.linalg.norm(c['b'] - c['a'])
+    for p, d in ((c['a'], -u), (c['b'], u)):
+        x = LineString([p + d * .1, p + d * 8]).intersection(walkable)
+        l = Point(p).distance(x) + .6 if not x.is_empty else 3
+        side['walk'].append(LineString([p - d * .5, p + d * l]).buffer(2, cap_style='flat'))
+layers['walk'], layers['worn'] = fuse(side['walk']), fuse(side['worn'])
+layers['grass'] = fuse([layers['grass'], *side['verge']])
+
+wall = fuse([g.buffer(.5, quad_segs=1) for g in houses])
+stop_aryk = unary_union([layers['road'].buffer(.5, quad_segs=2), wall, channel.buffer(1.2), layers['water'].buffer(.5),
+                         *[layers[n].buffer(.12, quad_segs=1) for n in ('service', 'plaza', 'path', 'walk', 'worn')]])
+mapped = fuse([l.buffer(7, cap_style='flat') for l, _ in drains] + [l.buffer(4, cap_style='flat') for l in covered])
+dig = collections.defaultdict(list)
+big_roads = STRtree([LineString(r['p']) for r in roads])
+for line, w in drains:          # mapped ditches; the big one along Abay is the Main Aryk, its size is estimated
+    r = roads[big_roads.nearest(line.interpolate(.5, normalized=True))]
+    abay = w is None and r['s'] >= 0 and names[r['s']][2].startswith('Abay ')
+    dig[1.5 if abay else min(max(w or .7, .45), 2), True, True].append(line)
+for line, w, wet in side['aryk']: dig[w, wet, False].append(line)
+trough = []
+for (w, wet, real), lines in dig.items():
+    g = unary_union(lines).difference(stop_aryk)
+    g = linemerge(g if real else g.difference(mapped))
+    trough += [(q.simplify(.08), w, wet) for q in st.lines_of(g) if q.length > (3 if real else 6)]
+layers['aryk'] = fuse([q.buffer(w / 2 + .05, cap_style='flat', join_style='mitre') for q, w, _ in trough])
+say(f"{sum(q.length for q, *_ in trough) / 1000:.0f} km of aryk, {sum(l.length for l, _ in drains) / 1000:.1f} km of it mapped; {len(rivers)} river pieces")
+
+lane_paint = [(3, LineString(q)) for c in zebras for q in c['stop']] + st.paint(roads, zebras, junction)
+open_way = unary_union([layers[n].buffer(.3, quad_segs=1) for n in ('road', 'service', 'path', 'plaza')])
+fences, seats, bins = [], [], []
+for e in load('streets') + places:
+    t = e.get('tags', {}); k_ = dict(fence=0, wall=1, city_wall=1, hedge=2).get(t.get('barrier'))
+    if k_ is not None and e['type'] == 'way' and len(e.get('geometry', [])) > 1:
+        fences += [(k_, q.simplify(.1)) for q in st.lines_of(LineString(pts(e['geometry'])).difference(open_way)) if q.length > 1]
+walks_ = [LineString(q) for q in feet]; walk_tree = STRtree(walks_)
 solid = STRtree([r['g'] for r in rows])
-hard = unary_union([layers['road'], layers['service'], layers['water']]); shapely.prepare(hard)
+free = lambda p, d: EXTENT.contains(p) and not len(solid.query(p, predicate='dwithin', distance=d))
+wet_ = unary_union([layers['road'], layers['river'], layers['aryk'], layers['water']]); shapely.prepare(wet_)
+for e in places:
+    t = e.get('tags', {})
+    if t.get('amenity') not in ('bench', 'waste_basket') or e['type'] != 'node': continue
+    x, z = xz(e['lat'], e['lon']); p = Point(x, z)
+    if not free(p, .5) or wet_.contains(p): continue
+    if t['amenity'] == 'waste_basket': bins.append((x, z)); continue
+    a = number(t.get('direction')); l = walks_[walk_tree.nearest(p)]; q = l.interpolate(l.project(p))
+    seats.append((x, z, math.pi - math.radians(a) if a is not None else math.atan2(q.x - x, q.y - z) if .3 < q.distance(p) < 12 else 6.28 * seeded(e['id'])))
+say(len(lane_paint), 'painted lines,', len(fences), 'fences,', len(seats), 'benches,', len(bins), 'bins')
+
+# ---------------------------------------------------------------- trees
+hard = unary_union([layers[n] for n in ('road', 'service', 'water', 'river', 'aryk')]); shapely.prepare(hard)
 trees = []
 def plant(x, z, kind):
     p = Point(x, z)
@@ -208,6 +310,11 @@ for n, g in enumerate(woods):
         for j in range(math.floor(z0 / s), math.ceil(z1 / s)):
             x, z = (i + .15 + .7 * seeded(i, j, 0)) * s, (j + .15 + .7 * seeded(i, j, 1)) * s
             if g.contains(Point(x, z)): plant(x, z, 2 if seeded(i, j, 2) < .2 else 1 if seeded(i, j, 2) > .85 else 0)
+mapped_tree = STRtree([Point(t[:2]) for t in trees])
+clear = unary_union([layers['path'], layers['plaza'], layers['walk'], layers['worn']]).buffer(.35, quad_segs=1); shapely.prepare(clear)
+for x, z, k_ in side['trees']:          # the rows along the streets, where the map has no trees (estimated)
+    p = Point(x, z)
+    if not clear.contains(p) and not len(mapped_tree.query(p, predicate='dwithin', distance=5)): plant(x, z, k_)
 seen, thin = set(), []
 for x, z, k_ in trees:
     c = (round(x / 3.2), round(z / 3.2))
@@ -219,7 +326,7 @@ say(len(trees), 'trees')
 def triangles(g):
     out = []
     for q in getattr(g, 'geoms', [g]):
-        if q.geom_type != 'Polygon' or q.area < .05: continue
+        if q.geom_type != 'Polygon' or q.is_empty: continue
         for t in shapely.constrained_delaunay_triangles(q).geoms:
             out.append(t.exterior.coords[:3])
     return out
@@ -229,7 +336,45 @@ if OUT.exists():
 by = lambda items, at: (lambda d: [d[(math.floor(at(i)[0] / CHUNK), math.floor(at(i)[1] / CHUNK))].append(i) for i in items] and d)(collections.defaultdict(list))
 for r in rows: c = r['g'].representative_point(); r['at'] = (c.x, c.y)
 B_, T_ = by(rows, lambda r: r['at']), by(trees, lambda t: t)
-ORDER = ['road', 'water', 'service', 'plaza', 'path', 'pitch', 'grass']
+ORDER = ['road', 'river', 'aryk', 'water', 'service', 'plaza', 'path', 'walk', 'worn', 'pitch', 'grass']
+def street(ij, frame, river, dm):
+    """The lines and small things of one chunk; see the top of this file."""
+    o = collections.defaultdict(list); on_edge = lambda p: frame.boundary.distance(Point(p)) < .06
+    inside = lambda tree, items: [items[i] for i in tree.query(frame, predicate='intersects')]
+    flat = lambda g: [v for p in g.coords for v in dm(*p[:2])]
+    for l, w, wet in inside(*TREES['aryk']):
+        for q in st.lines_of(l.intersection(frame)):
+            if q.length > .4: o['aryks'].append([round(w * 10), wet + 2 * (not on_edge(q.coords[0])) + 4 * (not on_edge(q.coords[-1])), *flat(q)])
+    for k, l in inside(*TREES['paint']):
+        for q in st.lines_of(l.intersection(frame)): o['marks'].append([k, *flat(q.simplify(.08))])
+    for k, l in inside(*TREES['fence']):
+        for q in st.lines_of(l.intersection(frame)): o['fence'].append([k, *flat(q)])
+    here = lambda x, z: (math.floor(x / CHUNK), math.floor(z / CHUNK)) == ij
+    for c in zebras:
+        if here(*c['mid']): o['zebra'].append([*dm(*c['a']), *dm(*c['b']), round(c['t'][0] * 100), round(c['t'][1] * 100)])
+    for c in rivers:
+        for a, b in zip(c, c[1:]):
+            if here((a[0] + b[2]) / 2, (a[1] + b[3]) / 2): o['river'].append([v for q in (a, b) for v in (*dm(*q[:2]), *dm(*q[2:4]), round(q[4] * 10))] + [(a is c[0]) + 2 * (b is c[-1])])
+    for g in getattr(river, 'geoms', [river]):
+        if g.geom_type != 'Polygon': continue
+        g = shapely.geometry.polygon.orient(g, 1)
+        for ring in (g.exterior, *g.interiors):
+            run, was = [], None
+            for a, b in zip(ring.coords, ring.coords[1:]):
+                m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+                k = None if frame.boundary.distance(m) < .06 and frame.boundary.buffer(.06).contains(LineString([a, b])) else int(channel.boundary.distance(m) > .45)
+                if k != was and len(run) > 1 and was is not None: o['rail'].append([was, *[v for p in run for v in dm(*p)]])
+                if k != was: run, was = [a], k
+                run.append(b)
+            if len(run) > 1 and was is not None: o['rail'].append([was, *[v for p in run for v in dm(*p)]])
+    for x, z, a in seats:
+        if here(x, z): o['bench'].append([*dm(x, z), round(a * 100)])
+    for x, z in bins:
+        if here(x, z): o['bin'].append(dm(x, z))
+    return o
+index = lambda items, at: (STRtree([i[at] for i in items]), items)
+TREES = dict(aryk=index(trough, 0), paint=index(lane_paint, 1), fence=index(fences, 1))
+
 def chunk(ij):
     i, j = ij
     ox, oz = i * CHUNK, j * CHUNK
@@ -241,17 +386,22 @@ def chunk(ij):
         g = shapely.set_precision(g.simplify(.12), .1)
         local[n] = g; rest = rest.difference(g)
     local['yard'] = shapely.set_precision(rest, .1)
-    tri = {}
-    for n, g in local.items():
-        if g.is_empty: continue
-        flat = []
-        for a in range(CHUNK // CELL):
-            for c in range(CHUNK // CELL):
-                x, z = ox + a * CELL, oz + c * CELL
-                for half in (Polygon([(x, z), (x + CELL, z), (x, z + CELL)]), Polygon([(x + CELL, z), (x + CELL, z + CELL), (x, z + CELL)])):
-                    for t in triangles(g.intersection(half)):
-                        for p in t: flat += dm(*p)
+    # Cut everything by everything, folds of the ground included, on one grid of decimetres, so that neighbours share every
+    # corner. Rounding each surface by itself leaves long thin gaps between them.
+    S = CELL; folds = [LineString([(ox + a * S, oz), (ox + a * S, oz + CHUNK)]) for a in range(1, CHUNK // S)] + [LineString([(ox, oz + a * S), (ox + CHUNK, oz + a * S)]) for a in range(1, CHUNK // S)]
+    for a in range(CHUNK // S):
+        for c in range(CHUNK // S): folds.append(LineString([(ox + a * S + S, oz + c * S), (ox + a * S, oz + c * S + S)]))
+    net = shapely.union_all([g.boundary for g in local.values() if not g.is_empty] + [frame.boundary, *folds], grid_size=.1)
+    faces, tri = collections.defaultdict(list), {}
+    for g in local.values(): shapely.prepare(g)
+    for g in polygonize(net):
+        p = g.representative_point(); faces[next((n for n in ORDER if local[n].contains(p)), 'yard')].append(g)
+    for n in [*ORDER, 'yard']:
+        flat = [v for g in faces[n] for t in triangles(g) for p in t for v in dm(*p)]
+        local[n] = unary_union(faces[n])
         if flat: tri[n] = flat
+    left = CHUNK ** 2 - sum(abs((t[2] - t[0]) * (t[5] - t[1]) - (t[3] - t[1]) * (t[4] - t[0])) for f in tri.values() for t in zip(*[iter(f)] * 6)) / 200
+    assert abs(left) < .01, f'chunk {ij}: {left:.2f} square metres of ground missing or double'
     def edges(g):     # where one surface stands higher than its neighbour; not along the chunk border
         out, line = [], g.boundary.difference(frame.boundary.buffer(.05)) if not g.is_empty else g
         if line.geom_type == 'MultiLineString' or line.geom_type == 'GeometryCollection': line = linemerge([q for q in line.geoms if q.geom_type == 'LineString']) if len(line.geoms) > 1 else line
@@ -260,6 +410,7 @@ def chunk(ij):
             for c in range(0, max(1, len(q.coords) - 1), 60): out.append([v for p in q.coords[c:c + 61] for v in dm(*p)])
         return out
     out = dict(ground=tri, kerb=edges(local['road']), bank=edges(local['water']), trees=[[*dm(x, z), k_] for x, z, k_ in T_[i, j]], buildings=[])
+    out.update(street(ij, frame, local['river'], dm))
     for r in sorted(B_[i, j], key=lambda r: r['id']):
         ring = lambda q: [v for p in list(shapely.geometry.polygon.orient(Polygon(q), 1).exterior.coords)[:-1] for v in dm(*p)]
         o = dict(id=r['id'], p=ring(r['g'].exterior), h=round(r['h'], 1), l=r['l'], s=style(r))
@@ -292,14 +443,14 @@ city = dict(sights=sights, credit='© OpenStreetMap contributors', chunk=CHUNK, 
 def outline(n, least):        # simplified shapes for the paper map in the game
     g = layers[n].intersection(EXTENT).simplify(4)
     return [[round(v * 10) for c in q.exterior.coords[:-1] for v in c] for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > least]
-city.update(green=outline('grass', 900), water=outline('water', 250))
+city.update(green=outline('grass', 900), water=outline('water', 250) + outline('river', 250))
 s = json.dumps(city, separators=(',', ':'), ensure_ascii=False); (OUT / 'city.json').write_text(s)
 say('city.json', f'{len(s) / 1e6:.2f} MB')
 
 if '--preview' in sys.argv:
     from PIL import Image, ImageDraw
     S = .5; im = Image.new('RGB', (int((I1 - I0) * CHUNK * S), int((J1 - J0) * CHUNK * S)), '#e9e4d8'); d = ImageDraw.Draw(im)
-    C = dict(road='#8b8f94', water='#7fb2d6', service='#c4c4c0', plaza='#e6cfa8', path='#f6efe0', pitch='#cdb48c', grass='#b9d39a', yard='#e9e4d8')
+    C = dict(road='#8b8f94', water='#7fb2d6', service='#c4c4c0', plaza='#e6cfa8', path='#f6efe0', walk='#fff2c0', worn='#d8d4c0', aryk='#2030c0', river='#3070ff', pitch='#cdb48c', grass='#b9d39a', yard='#e9e4d8')
     P = lambda x, z: ((x - I0 * CHUNK) * S, (z - J0 * CHUNK) * S)
     for i in range(I0, I1):
         for j in range(J0, J1):
@@ -308,6 +459,8 @@ if '--preview' in sys.argv:
             for n, f in c['ground'].items():
                 p = at(f)
                 for q in range(0, len(p), 3): d.polygon(p[q:q + 3], fill=C[n])
+            for q in c.get('marks', []): d.line(at(q[1:]), fill='#ffffff')
+            for q in c.get('zebra', []): d.line(at(q[:4]), fill='#e02020', width=2)
             for q in c['buildings']: d.polygon(at(q['p']), fill='#b3563f' if q['l'] > 8 else '#cf8f62' if not q.get('e') else '#d9b79a')
             for x, z, _ in c['trees']: p = P(i * CHUNK + x / 10, j * CHUNK + z / 10); d.point(p, fill='#3f7a3a')
     (ROOT / 'tools' / 'out').mkdir(exist_ok=True); im.save(ROOT / 'tools' / 'out' / 'map.png'); say('preview', im.size)

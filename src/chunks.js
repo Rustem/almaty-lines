@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { H, KERB, map } from './map.js';
 import { col } from './city.js';
 import { farOut, skins } from './landmarks/index.js';
+import { covered, streetscape } from './streetscape.js';
 
 const SURF = {
   // material, colour, height above the carriageway, colour from afar
@@ -12,6 +13,10 @@ const SURF = {
   service: ['asph', '#d9d6d0', KERB, '#8d8f8f'],
   plaza: ['pave', '#fff', KERB, '#c9bba6'],
   path: ['pave', '#f4efe6', KERB, '#bfb5a4'],
+  walk: ['pave', '#f2ece2', KERB, '#c3b9a8'], // pavements put there by rule, see tools/osm/streetscape.py
+  worn: ['asph', '#c9c3b8', KERB, '#a29f98'],
+  aryk: [null, null, KERB, '#7d8a68'], // holes near by: streetscape.js builds the channels
+  river: [null, null, KERB, '#8b9694'],
   pitch: ['yard', '#d8c4a4', KERB, '#b9a27f'],
   grass: ['grass', '#fff', KERB, '#7f9a55'],
   yard: ['yard', '#fff', KERB, '#a8a395'],
@@ -77,8 +82,9 @@ class Mesher {
 
 function ground(d, ox, oz, near, out) {
   for (const n in d.ground) {
-    const [mat, color, up, farC] = SURF[n],
-      f = d.ground[n],
+    const [mat, color, up, farC] = SURF[n];
+    if (near && !mat) continue;
+    const f = d.ground[n],
       b = out.buf(near ? mat : 'far'),
       c = col(near ? color : farC);
     for (let i = 0; i < f.length; i += 6) {
@@ -109,13 +115,23 @@ function ground(d, ox, oz, near, out) {
           nz = (x0 - x1) / l,
           h0 = H(x0, z0),
           h1 = H(x1, z1);
+        // a kerbstone: two faces and a top, a little proud of the pavement
+        const S = 0.08,
+          T = KERB + 0.015,
+          V = (k, s, y, X, Y, Z, u) =>
+            out.v(b, (k ? x1 : x0) + nx * s, (k ? h1 : h0) + y, (k ? z1 : z0) + nz * s, X, Y, Z, u, y, c, k ? h1 : h0);
         for (const s of [1, -1]) {
-          const o = out.v(b, x0, h0 - 0.05, z0, nx * s, 0, nz * s, 0, 0, c, h0);
-          out.v(b, x1, h1 - 0.05, z1, nx * s, 0, nz * s, l / 4, 0, c, h1);
-          out.v(b, x1, h1 + KERB, z1, nx * s, 0, nz * s, l / 4, 0.05, c, h1);
-          out.v(b, x0, h0 + KERB, z0, nx * s, 0, nz * s, 0, 0.05, c, h0);
+          const o = V(0, S * s, -0.05, nx * s, 0, nz * s, 0);
+          V(1, S * s, -0.05, nx * s, 0, nz * s, l / 4);
+          V(1, S * s, T, nx * s, 0, nz * s, l / 4);
+          V(0, S * s, T, nx * s, 0, nz * s, 0);
           s > 0 ? b.i.push(o, o + 1, o + 2, o, o + 2, o + 3) : b.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
         }
+        const o = V(0, S, T, 0, 1, 0, 0);
+        V(1, S, T, 0, 1, 0, l / 4);
+        V(1, -S, T, 0, 1, 0, l / 4);
+        V(0, -S, T, 0, 1, 0, 0);
+        b.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
       }
 }
 
@@ -211,7 +227,8 @@ function building(q, ox, oz, near, out, solids) {
 
 /* ---------- streaming ---------- */
 export class City {
-  /* o: { mats, parent, near, far, replaced:Set of building ids drawn by hand, plant(chunk, group) } */
+  /* o: { mats, parent, near, far, replaced:Set of building ids drawn by hand, stops, plant(chunk, group, near),
+     unplant(chunk, near) } */
   constructor(o) {
     Object.assign(this, o);
     this.c = new Map();
@@ -294,6 +311,7 @@ export class City {
       solids = near ? [] : null;
     ground(c.d, c.x, c.z, near, out);
     for (const q of c.d.buildings) building(q, c.x, c.z, near, out, solids);
+    if (near) c.covers = streetscape(c, out, solids, this.stops || [], hash);
     out.build(this.mats, g, near);
     if (near) {
       c.solid = new Map();
@@ -304,7 +322,7 @@ export class City {
             (c.solid.get(k) || c.solid.set(k, []).get(k)).push(s);
           }
       c.low = {};
-      for (const n of ['road', 'water', 'grass']) {
+      for (const n of ['road', 'water', 'grass', 'aryk', 'river']) {
         const f = c.d.ground[n] || [],
           m = (c.low[n] = new Map());
         for (let i = 0; i < f.length; i += 6) {
@@ -330,9 +348,10 @@ export class City {
       else if (m.isMesh || m.isPoints) m.geometry.dispose();
     });
     c[k] = null;
+    this.unplant?.(c, k === 'nearG');
     if (k === 'nearG') c.solid = c.low = null;
   }
-  /* is the point on this kind of surface ('road', 'water', 'grass')? */
+  /* is the point on this kind of surface ('road', 'water', 'grass', 'aryk', 'river')? */
   on(n, x, z) {
     const c = this.at(x, z);
     if (!c?.low) return false;
@@ -350,7 +369,13 @@ export class City {
   }
   /* height of the walking surface above the terrain */
   groundAt(x, z) {
-    return this.on('road', x, z) ? 0 : this.on('water', x, z) ? 0.03 : KERB;
+    if (this.on('road', x, z)) return 0;
+    if (this.on('water', x, z)) return 0.03;
+    if (this.on('river', x, z)) return -2;
+    const c = this.at(x, z),
+      up = c?.covers ? covered(c.covers, x, z) : -1;
+    if (up >= 0) return KERB + up;
+    return this.on('aryk', x, z) ? KERB - 0.3 : KERB; // step into an aryk and you stand in it
   }
   /* keep a circle outside the walls; true if it touched one */
   pushOut(p, r) {
@@ -371,7 +396,7 @@ export class City {
           if (d >= r) continue;
           hit = true;
           const side = dx * s[4] + dz * s[5];
-          if (side < 0 || d < 1e-5) {
+          if ((side < 0 && !s[6]) || d < 1e-5) {
             // just crossed the wall: put it back on the outside
             p.x += s[4] * (r - side);
             p.z += s[5] * (r - side);
