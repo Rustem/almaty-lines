@@ -191,8 +191,9 @@ function goalOf(q) {
       m = 1e9;
     for (const o of METRO.WAYS) {
       if (o.st !== q) continue;
-      const d = reach(f, snap(...o.out(0, -1.5), 80));
-      if (d < m) {
+      const e = snap(...o.out(0, -1.5), 80),
+        d = e ? reach(f, e) : Infinity;
+      if (d < m || !w) {
         m = d;
         w = o;
       }

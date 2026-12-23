@@ -23,10 +23,10 @@ export function prepare() {
   for (const st of stations())
     nodes.push({
       st,
-      q: METRO.WAYS.filter((w) => w.st === st).map((w) => [
-        Object.assign(snap(...w.out(0, -1.5), 80), { way: w }),
-        DOWN,
-      ]),
+      q: METRO.WAYS.filter((w) => w.st === st).map((w) => {
+        const s = snap(...w.out(0, -1.5), 80);
+        return [s && Object.assign(s, { way: w }), DOWN];
+      }),
     });
   for (const n of nodes) n.q = n.q.filter((q) => q[0]);
 }
