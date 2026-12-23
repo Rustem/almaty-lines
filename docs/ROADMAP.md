@@ -116,6 +116,16 @@ Still plain: the Panfilov promenade, Bukhar Zhyrau boulevard. The owner confirms
   `tools/calibrate.py` after routes change.
 - Cars that turn at junctions and obey the same signals; parked cars on real kerbs.
 
+### Getting around (player feedback of 23 December 2026, `docs/feedback/`)
+
+- [x] Waving that always ends with open doors; every line on the stop card; about twice as many vehicles
+- [x] Signs over the stops, "Nearest stop", arrows on the pavement, "Take me there" by foot, tram, trolleybus, bus, metro
+  and gondola, the line strip on board
+- [x] A city map to drag and pinch, with filters, search by old and new names, "Go here" and "Take me there"
+- [ ] Try all of it on a real phone: speed, pinch, reading the signs in sunlight
+- [ ] Names: one table by place, year and language, also for stops and line ends
+- [ ] Taxi: a plain yellow car (wanted by the owner, after the names)
+
 ### The metro
 
 The owner wants it working, and it is real: Line 1 with 12 stations. Begin with the stations inside the map area.
@@ -208,5 +218,9 @@ Ask these in plain words, with pictures where you can. The first changes almost 
 3. **Which corner is the spire house on** at Panfilov and Tole Bi?
 4. **Which tram, trolleybus and bus** do they picture? Ask for photos.
 5. **Where should the tram run?** What do they remember of routes 4 and 6?
-6. **Phones only, or desktop as an equal?** And which phones do the people they want to reach use?
-7. **Is this free, and will it stay free?** It affects music licensing, asset choices and hosting.
+6. **Getting around:** are the colours right (tram red, trolleybus blue, bus yellow, metro purple)? Are the ends of the lines
+   what people say ("to Almaty-2", "to Orbita"), and what did the signs say in 2000 and 1992? Bus 12 comes half as often
+   as the rest, because two sources say 16 to 17 minutes: keep it so? May "Nearest stop" name a metro station first when
+   that is quicker? Should the city map show buildings when zoomed in?
+7. **Phones only, or desktop as an equal?** And which phones do the people they want to reach use?
+8. **Is this free, and will it stay free?** It affects music licensing, asset choices and hosting.

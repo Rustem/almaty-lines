@@ -33,6 +33,8 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/koktobe-park.js`, `src/koktobe-tower.js` | The hilltop park of today; the TV tower and its light at night. |
 | `src/sound.js` | All sound, synthesised: see "Sound" below. |
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
+| `src/kinds.js` | Kinds of places and transport, each with its one colour and words. |
+| `src/ui.js` | Small helpers for whatever is written on the screen: `el`, `say`, `seen`, `badge`, `metres`. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, frame loop, boot. `plant()` fills a chunk. |
 | `src/sound-more.js` | The sounds of the metro, bicycles and rain, added through `sound.layer()` and its neighbours. |
 | `src/range.js` | The land around the city out to the real crest, its colours and snow, and the air (`AIR`, `hazy()`). |
@@ -43,7 +45,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `tools/osm/eras.py` | eras.json; run it after `bake.py` or after editing `data/facts/eras.json`. |
 | `tools/osm/walk.py` | walk.json, the footpaths people use; run it after `net.py`. |
 | `tools/osm/bikes.py` | bikes.json; run it after `bake.py`. |
-| `tools/osm/guide.py` | guide.json, the network for walking directions, and the ends of the lines (`data/facts/line-ends.json`). Run it last, after `net.py` and `walk.py`. |
+| `tools/osm/guide.py` | guide.json, the network for walking directions. Run it last, after `net.py` and `walk.py`. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
 
@@ -234,7 +236,7 @@ is right without knowing about years.
 - **`arrivals()`**: predicts seconds to each stop from distance, stops and junctions on the way.
   The three constants per line were fitted by `tools/calibrate.py` against the simulation. Refit
   them whenever routes, speeds or signals change. `comingIn(v, s, time)` is the closer look at the last 260 m, with the real
-  signal times. **`departures(x, z)`** gives the stop near a place, or null: `{ name, x, z, yaw, stops, lines: [{ mode, no, name, color, to, waits, stop }] }`, waits in
+  signal times. **`departures(x, z)`** gives the stop near a place, or null: `{ name, x, z, yaw, stops, lines: [{ mode, no, name, to, waits, stop }] }`, waits in
   seconds, 0 for open doors. Two signs at one shelter are one stop (`stop.group`).
 - **Waving** (`nextBy`, `G.wave` in `game.js`, `Vehicle.wave` in `transport.js`): what comes within 15 s is offered and stays
   offered until it has gone by. A wave is a place on the line, not a moment: the vehicle brakes for that metre, or opens
@@ -290,16 +292,35 @@ is right without knowing about years.
 - **guide.json** is a network of pavements on both sides, corners, crossings and footpaths. `guide.py` leads each piece
   round houses, fences and water. `graph.js` searches it, `trail.js` tries the next 100 m against what really stands
   there (walls, blocks, pools, the year's landmarks), leads the line round it and closes a piece that cannot be walked.
-- **Times** are asked in `times.js` and nowhere else: `departures()` of `transport.js` if it is there, else `arrivals()`.
-  Places within 25 m on the same side of a street count as one stop.
+- **Times** are asked in `times.js` and nowhere else; it reads the list behind `departures()`, so guide, stop card and lit
+  board always say the same. A stop is a shelter with all its signs (`stop.group`), for the guide, the card and the map alike.
 - **plan.js** goes in up to three rides. A further ride must save 45 s, a change is at most 420 m on foot.
 - **Nearest stop** sorts by when the player will sit in something. It learns whether they run or walk.
 - **Underground** (`under.js`) the arrow follows the station's own floors, past the gates to the right side of the platform.
 - **It thinks again** when a vehicle or stop is missed, the player strays or boards something else.
-- **The colours** of signs, lists and strip are `LOOK` in `times.js`.
-- ESTIMATED: 48 s from the street to a metro platform, 6 s for each crossing, the wait for a cabin, the names of line
-  ends marked so in `line-ends.json`.
+- **With the rest of the game:** `G.guide.leads` is true while the banner speaks; the stop card then hides, and the dark card
+  above the buttons says only what the guide cannot know (somebody waits for the player to step aside, a waved vehicle
+  comes). `G.guide.wants(v)`: on a trip only a vehicle that goes the right way can be waved down. `G.guide.knows(p)`: the map
+  card offers "Take me there" only then. A jump across the city ends the guiding.
+- ESTIMATED: 48 s from the street to a metro platform, 6 s for each crossing, the wait for a cabin.
 - It costs one draw call (the arrows, one instanced mesh) and up to six page elements that are moved, not made again.
+
+### What lies where on the screen
+
+- **Top edge:** the strip of the line on board, under it the banner of the guide. `--bar` in `guide.css` is their height, `--down`
+  how far street sign, options and small map move down for them (not at all from 1,260 px, or on a phone held sideways).
+- **Left:** street sign, options (behind one button on phones), the walking stick. **Right:** small map, "Map", "Nearest
+  stop", places; at the bottom the stop card, the dark card, the action buttons and Jump. On a phone that column is `--room`
+  wide: what `--stick` leaves free.
+- **A sheet** (nearest stops, steps) covers the bottom and hides stick, buttons and stop card. Signs over the stops move
+  below whatever stands in the corners (`choose()` in `markers.js`), and fade out rather than cover a button.
+- **Two kinds of panel:** dark (`--dark`) for what changes while one looks, paper (`--paper`) for what one reads or presses.
+  Yellow is what to press next, red what acts on a vehicle.
+- **Colours of transport** are `KINDS` in `kinds.js` for shelters, stop signs, card, strip and both maps: tram red, trolleybus
+  blue, bus yellow, metro purple (the M at the real entrances stays red). ESTIMATED; the owner has not confirmed them.
+- `tools/playtest.py layout-phone layout-desktop layout-sideways` goes through 24 situations at 390 x 844, 360 x 640,
+  1280 x 800, 1000 x 600 and 844 x 390, fails if two things touch, and leaves a picture of each in `tools/out/layout/`.
+  `SCENE=wave` takes one. A new thing on the screen belongs in the list in `clashes()`, a new situation in `SCENE`.
 
 ## Known weak spots
 

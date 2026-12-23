@@ -1396,7 +1396,7 @@ const LANDMARKS = placesThen(PLACES);
   }
   function board(v, drive) {
     const [, b] = v.toLocal(G.p.x, G.p.z),
-      z = v.g.userData.doorZ.reduce((a, q) => (Math.abs(q - b) < Math.abs(a - b) ? q : a), 99);
+      z = v.g.userData.doorZ.reduce((a, q) => (Math.abs(q - b) < Math.abs(a - b) ? q : a));
     enter(v, -0.6, z, 0.7);
     G.ride.mx = G.ride.mz = 0;
     if (drive) takeCab();

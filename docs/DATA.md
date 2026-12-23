@@ -40,3 +40,18 @@ For the whole city:
 `tools/osm/sound.py` writes `public/data/sound.json` from `data/raw/`: open stretches of river and stream (culverts are
 silent) and the fountains, jets close together counted as one. Run it after a new `fetch.mjs`. Aryks are mostly not
 mapped, so the game assumes one along every street (estimated).
+
+## Finding the way
+
+`tools/osm/guide.py` writes `public/data/guide.json`: 25,389 points and 39,460 pieces of pavement, crossing and footpath, 1,058 km,
+from `net.json`, `walk.json` and the baked houses, fences and water. It is ODbL data like the map (credit in the file). Run
+it last, after `net.py` and `walk.py`, and after every bake.
+
+- **From the map:** footpaths, crossings, streets, metro entrances, stops of the lines with an OpenStreetMap relation.
+- **Estimated:** pavements where none is mapped, that a street can be crossed at every corner (6 s each), 48 s from the
+  street to a metro platform, the wait for a gondola cabin.
+- **Ends of the lines** ("to Almaty-2 station") are `heads` in `data/facts/lines.json`, today's names in every year.
+- **How often vehicles come** (about every two and a half minutes, bus 12 every four and a half) is made up for the sake of
+  play: the sources contradict each other. The arrival times on the boards were fitted to the game, not to the city.
+- **The city map** needs no file of its own: `city.json`, `net.json`, `bikes.json` and, for former names in the search, `eras.json`.
+  Holes in parks are kept as rings (`green`, filled even-odd).
