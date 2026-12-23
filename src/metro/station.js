@@ -188,16 +188,25 @@ export function buildStation(st, L, sky, clock) {
         },
       );
       for (const e of [-1, 1])
-        gable(B, 'side', ...(s > 0 ? [L.back, tw] : [-tw, -L.back]), (x) => roofAt(side, Math.abs(x)), e * HALF, -e, {
-          floor: (x) => {
-            const d = Math.abs(x) - tc;
-            return Math.abs(d) < 1.9 ? 0.9 + oval(1.9, 1.95)(d) : Math.abs(x) > hw ? BED : 0;
+        gable(
+          B,
+          'side',
+          ...(s > 0 ? [L.back, tw] : [-tw, -L.back]),
+          (x) => roofAt(side, Math.abs(x)),
+          e * (HALF - 0.02),
+          -e,
+          {
+            over: 0.3,
+            floor: (x) => {
+              const d = Math.abs(x) - tc;
+              return Math.abs(d) < 1.9 ? 0.9 + oval(1.9, 1.95)(d) : Math.abs(x) > hw ? BED : 0;
+            },
+            cuts: [s * (tc - 1.9), s * (tc + 1.9), s * hw],
+            s: L.sideTile || 4,
+            c: L.sideC,
+            n: 30,
           },
-          cuts: [s * (tc - 1.9), s * (tc + 1.9), s * hw],
-          s: L.sideTile || 4,
-          c: L.sideC,
-          n: 30,
-        });
+        );
       // passages through the wall
       const h = L.arcade.w / 2 - 0.34,
         x0 = L.ch - 0.6,
@@ -211,10 +220,13 @@ export function buildStation(st, L, sky, clock) {
     }
     walk.push([-L.ch + (L.margin || 0.4), -HALF + 0.5, L.ch - (L.margin || 0.4), HALF - 0.5, 0, 0]);
   } else walk.push([-hw + 0.3, -HALF + 0.4, hw - 0.3, HALF - 0.4, 0, 0]);
+  // a vault with light painted on it (looks.js, washed) has one picture from side to side, L.lightEvery long
+  const over = main.reduce((a, p, i) => (i ? a + Math.hypot(p[0] - main[i - 1][0], p[1] - main[i - 1][1]) : 0), 0),
+    tile = L.lightEvery ? { us: L.lightEvery, vs: over } : { us: L.vaultTile || 6, vs: L.vaultTile || 6 };
+  ctx.tile = tile;
   sweep(hall, 'vault', main, -HALF, HALF, {
     inside: [0, 1],
-    us: L.vaultTile || 6,
-    vs: L.vaultTile || 6,
+    ...tile,
     c: L.vaultC,
     n: L.vaultN || 26,
     tint: L.glow,
@@ -296,7 +308,8 @@ export function buildStation(st, L, sky, clock) {
       '#3b3835',
     );
     for (const z of L.nameZ || [-30, 0, 30]) panel(B, 'name', s * (tw - 0.05), L.nameY || 1.5, z, 5.4, 1.01, [-s, 0]);
-    for (const z of [-15, 15]) panel(B, 'sign', s * (tw - 0.06), L.mapY || 1.55, z, 7.5, 0.94, [-s, 0], '#fff', UV(2));
+    for (const z of L.mapZ || [-15, 15])
+      panel(B, 'sign', s * (tw - 0.06), L.mapY || 1.55, z, L.mapW || 7.5, (L.mapW || 7.5) / 8, [-s, 0], '#fff', UV(2));
   }
 
   /* ---------- furniture shared by all: hanging signs and clocks ---------- */
@@ -393,27 +406,28 @@ function wayOut(ctx, e, main, exits) {
   B.at(0, 0, e > 0 ? 0 : Math.PI);
 
   /* the stair */
-  const sw = L.single ? 2.85 : Math.min(L.X(0), L.X(3)) - 0.05,
-    ow = L.single ? 3.25 : Math.min(sw, 2.7); // half the opening at the head of the stair
+  const sw = L.single ? 3.05 : Math.min(L.X(0), L.X(3)) - 0.05,
+    ow = L.single ? sw : Math.min(sw, 2.7), // half the opening at the head of the stair
+    vw = L.single ? sw : Math.max(L.X(0), L.X(3)) + 0.1; // the steps run on into walls that lean
   for (let i = 0; i < n; i++) {
     const y = (i * up) / n,
       z = za + i * 0.31;
-    B.quad('plain', [-sw, y, z], [sw, y, z], [sw, y + up / n, z], [-sw, y + up / n, z], [0, 0, -1], W.riser);
+    B.quad('plain', [-vw, y, z], [vw, y, z], [vw, y + up / n, z], [-vw, y + up / n, z], [0, 0, -1], W.riser);
     B.quad(
       'plain',
-      [-sw, y + up / n, z],
-      [sw, y + up / n, z],
-      [sw, y + up / n, z + 0.31],
-      [-sw, y + up / n, z + 0.31],
+      [-vw, y + up / n, z],
+      [vw, y + up / n, z],
+      [vw, y + up / n, z + 0.31],
+      [-vw, y + up / n, z + 0.31],
       [0, 1, 0],
       W.step,
     );
     B.quad(
       'plain',
-      [-sw, y + up / n + 0.002, z],
-      [sw, y + up / n + 0.002, z],
-      [sw, y + up / n + 0.002, z + 0.05],
-      [-sw, y + up / n + 0.002, z + 0.05],
+      [-vw, y + up / n + 0.002, z],
+      [vw, y + up / n + 0.002, z],
+      [vw, y + up / n + 0.002, z + 0.05],
+      [-vw, y + up / n + 0.002, z + 0.05],
       [0, 1, 0],
       '#d8d2c4',
     );
@@ -442,13 +456,13 @@ function wayOut(ctx, e, main, exits) {
       arcade(B, { ...L.arcade, s, z0: za, z1: zb, X: L.X, back: L.X(0) + 0.3, top: L.top, zs: [], outer: undefined });
     sweep(B, 'vault', main, za, zb, {
       inside: [0, 1],
-      us: L.vaultTile || 6,
-      vs: L.vaultTile || 6,
+      ...ctx.tile,
       c: L.vaultC,
       tint: () => 0.85,
     });
     L.cornice?.(B, za, zb);
     gable(B, 'plain', -gw, gw, (x) => Math.max(L.top + 0.1, roofAt(main, x)), zb, -1, {
+      over: 0.4,
       floor: (x) => (Math.abs(x) < ow ? up + 2.35 : 0),
       cuts: [-ow, ow],
       c: W.wall,
@@ -456,7 +470,7 @@ function wayOut(ctx, e, main, exits) {
     B.box('plain', 0, up + 2.2, zb, ow * 2, 0.15, 0.3, W.trim);
     panel(B, 'sign', 0, up + 2.36, zb - 0.02, 3.2, 0.4, [0, -1], '#fff', UV(3));
   }
-  B.quad('plain', [-sw, up, za + run], [sw, up, za + run], [sw, up, zb], [-sw, up, zb], [0, 1, 0], W.floor);
+  B.quad('plain', [-vw, up, za + run], [vw, up, za + run], [vw, up, zb], [-vw, up, zb], [0, 1, 0], W.floor);
 
   /* a plain box of a room: ESTIMATED finishes */
   const room = (z0, z1, hw, y, h, near, far) => {

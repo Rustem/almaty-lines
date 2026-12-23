@@ -66,7 +66,8 @@ function makeUnder() {
   const B = new Batch(false),
     S = LINE.stations;
   for (const dir of [1, -1]) {
-    const cuts = [-TAIL - 90, ...S.flatMap((s) => [s.s - HALF, s.s + HALF]), LINE.len + TAIL + 90];
+    // they stop just short of the end walls of the stations, so their rims do not flicker through
+    const cuts = [-TAIL - 90, ...S.flatMap((s) => [s.s - HALF - 0.06, s.s + HALF + 0.06]), LINE.len + TAIL + 90];
     for (let i = 0; i < cuts.length; i += 2) {
       const a = cuts[i],
         b = cuts[i + 1],

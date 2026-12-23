@@ -65,50 +65,41 @@ const line = (g, pts, close) => {
   pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
   if (close) g.closePath();
 };
-/* a robed figure without a face */
-function robed(g, x, y, h, c, trim, hat, o = {}) {
-  const w = h * (o.w || 0.2);
-  g.fillStyle = c;
-  line(
-    g,
-    [
-      [x - w * 0.55, y - h * 0.8],
-      [x + w * 0.55, y - h * 0.8],
-      [x + w * 0.8, y - h * 0.35],
-      [x + w * (o.flare || 1.1), y],
-      [x - w * (o.flare || 1.1), y],
-      [x - w * 0.8, y - h * 0.35],
-    ],
-    true,
+/* The light on a vault, painted: u runs along the hall (one repeat is the look's lightEvery metres), v from one side
+   over the crown to the other. stops: [0 at the cornice .. 1 at the crown, colour]; paint(g, w, h) adds lamps' pools */
+const washed = (stops, paint) =>
+  lit(
+    tex(512, 256, (g, w, h) => {
+      const q = g.createLinearGradient(0, 0, 0, h);
+      for (const [t, c] of stops) for (const v of [t / 2, 1 - t / 2]) q.addColorStop(v, c);
+      g.fillStyle = q;
+      g.fillRect(0, 0, w, h);
+      paint?.(g, w, h);
+    }),
   );
-  g.fill();
-  g.strokeStyle = g.fillStyle = trim;
-  g.lineWidth = Math.max(1, h * 0.018);
-  line(g, [
-    [x, y - h * 0.8],
-    [x, y],
-  ]);
-  g.stroke();
-  g.fillRect(x - w * 0.7, y - h * 0.48, w * 1.4, h * 0.035);
-  g.fillStyle = o.skin || '#b98a63';
-  g.beginPath();
-  g.ellipse(x, y - h * 0.87, h * 0.05, h * 0.065, 0, 0, 7);
-  g.fill();
-  g.fillStyle = hat;
-  if (o.tall)
-    line(
-      g,
-      [
-        [x - h * 0.06, y - h * 0.9],
-        [x + h * 0.06, y - h * 0.9],
-        [x, y - h * 1.18],
-      ],
-      true,
-    );
-  else {
-    g.beginPath();
-    g.ellipse(x, y - h * 0.925, h * 0.065, h * 0.04, 0, 0, 7);
+/* a soft round pool of light; it also runs over the seam of a repeating picture */
+function pool(g, x, y, rx, ry, rgb, a) {
+  for (const o of [-512, 0, 512]) {
+    g.save();
+    g.translate(x + o, y);
+    g.scale(rx, ry);
+    const q = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    q.addColorStop(0, `rgba(${rgb},${a})`);
+    q.addColorStop(0.5, `rgba(${rgb},${a * 0.55})`);
+    q.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = q;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
   }
+}
+/* a closed smooth outline through the middles of the points' sides */
+function blob(g, pts) {
+  const n = pts.length,
+    m = (i) => [(pts[i % n][0] + pts[(i + 1) % n][0]) / 2, (pts[i % n][1] + pts[(i + 1) % n][1]) / 2];
+  g.beginPath();
+  g.moveTo(...m(0));
+  for (let i = 1; i <= n; i++) g.quadraticCurveTo(...pts[i % n], ...m(i));
+  g.closePath();
   g.fill();
 }
 const EDGE = {
@@ -185,15 +176,18 @@ const raiymbek = () => {
     trackSide: tw - tc,
     trackTop: SPR,
     vault,
-    vaultC: '#e6e5e1',
-    glow: (u) => 0.62 + 0.38 * Math.sin(Math.PI * u) ** 1.5,
+    vaultC: '#fff',
+    vaultN: 1,
+    lightEvery: 8.7,
     exits: [-1, 1],
     rise: 0,
     letterC: '#4a3b25',
     lettering: ['РАЙЫМБЕК БАТЫР', ''],
     nameZ: [-26.1, 26.1],
     nameY: 0.9,
-    signZ: [-30, 13],
+    mapZ: [-17.4, 17.4],
+    mapW: 5.8,
+    signZ: [-17.4, 17.4],
     signY: 3.5,
     floorSize: [2.4, 2.4],
     trackTile: [1.6, 1.55],
@@ -206,7 +200,16 @@ const raiymbek = () => {
     vest: { wall: '#c2a675', trim: '#a88f62', floor: '#b79e7c', step: '#8d564c', riser: '#7a463e', tunnel: '#ddd' },
     materials: () => ({
       ...run(plainRoom('#c2a675', '#b6a48a')),
-      vault: lit(null),
+      // grey plaster, lightest beside the glowing panels, which hang in the middle of each repeat
+      vault: washed(
+        [
+          [0, '#77777a'],
+          [0.35, '#939396'],
+          [0.75, '#a9aaad'],
+          [1, '#b0b1b4'],
+        ],
+        (g) => pool(g, 256, 128, 150, 105, '236,240,246', 0.75),
+      ),
       floor: floorMat(
         tex(256, 256, (g, w) => {
           fill(g, '#dcd9d4', w, w);
@@ -217,8 +220,8 @@ const raiymbek = () => {
           g.fillRect(74, 74, 108, 108);
           mottle(g, w, w, 1500, r, ['#fff', '#3a2a28', '#7a4a42'], 0.18, 3);
         }),
-        0.86,
-        0.6,
+        0.62,
+        0.7,
       ),
       track: stone(
         tex(128, 256, (g, w, h) => {
@@ -315,88 +318,101 @@ const raiymbek = () => {
       ),
     }),
     exitArch({ B }, e, { za, zb, sw, up }) {
-      // the end of the hall: a round arch over the stair, track mouths on either side
-      const open = (x) => {
-        const a = Math.abs(x);
-        if (a < 3.25) return 3.1 + 2.0 * Math.sqrt(1 - (a / 3.25) ** 2);
-        return Math.abs(a - tc) < 1.85 ? 0.9 + 1.75 * Math.sqrt(Math.max(0, 1 - ((a - tc) / 1.95) ** 2)) : 0;
-      };
-      gable(B, 'plain', -tw, tw, (x) => Math.min(3.05, roofAt(vault, x)), za, -1, {
-        floor: (x) => (Math.abs(x) < 3.25 ? 3.05 : Math.max(Math.abs(x) > hw ? -1.1 : 0, open(x))),
-        cuts: [-tc - 1.85, -tc + 1.85, tc - 1.85, tc + 1.85, -3.25, 3.25, -hw, hw],
+      /* The end of the hall. South: a round arch over the stair, under the winged cats. North: photo 011 shows no arch
+         but a level opening, and the rider fills the whole field above it. */
+      const south = e > 0,
+        LOW = 3.05,
+        zc = south ? za + 1.6 : za - 0.02, // from here the ceiling climbs with the stair
+        h0 = south ? 5.1 : LOW,
+        round = (x) => LOW + (5.1 - LOW) * Math.sqrt(Math.max(0, 1 - (x / sw) ** 2)),
+        open = (x) => (south ? round(x) : LOW),
+        steps = every(25, 1).map((i) => sw * Math.sin((Math.PI * i) / 24)),
+        mouth = (x) => {
+          const d = Math.abs(x) - tc;
+          return Math.abs(d) < 1.85 ? 0.9 + 1.75 * Math.sqrt(1 - (d / 1.95) ** 2) : Math.abs(x) > hw ? -1.1 : 0;
+        };
+      gable(B, 'plain', -tw, tw, () => LOW, za - 0.02, -1, {
+        floor: (x) => (Math.abs(x) < sw ? LOW : mouth(x)),
+        cuts: [-tc - 1.85, -tc + 1.85, tc - 1.85, tc + 1.85, -sw, sw, -hw, hw],
         c: '#c2a675',
         n: 40,
       });
-      gable(B, 'lattice', -tw, tw, (x) => roofAt(vault, x), za - 0.01, -1, {
-        floor: (x) => (Math.abs(x) < 3.25 ? open(x) : 3.05),
-        cuts: [-3.25, 3.25],
+      gable(B, 'lattice', -tw, tw, (x) => roofAt(vault, x), za - 0.02, -1, {
+        floor: (x) => (Math.abs(x) < sw ? open(x) : LOW),
+        over: 0.5,
+        cuts: steps,
         s: 0.75,
-        n: 40,
+        n: 48,
       });
+      if (south)
+        for (const s of [-1, 1])
+          B.box('plain', s * (sw + (tw - sw) / 2), LOW - 0.02, za - 0.12, tw - sw, 0.32, 0.26, '#c9b98f');
+      else B.box('plain', 0, LOW - 0.02, za - 0.12, tw * 2, 0.32, 0.26, '#c9b98f');
       for (const s of [-1, 1]) {
-        B.box('plain', s * (3.25 + (tw - 3.25) / 2), 3.0, za - 0.12, tw - 3.25, 0.32, 0.26, '#c9b98f');
+        const a = south ? 4.0 : 3.02,
+          b = south ? 4.75 : 3.62;
         B.quad(
           'rib',
-          [s * 4.0, 3.32, za - 0.03],
-          [s * 4.75, 3.32, za - 0.03],
-          [s * 4.75, 5.1, za - 0.03],
-          [s * 4.0, 5.55, za - 0.03],
+          [s * a, 3.3, za - 0.05],
+          [s * b, 3.3, za - 0.05],
+          [s * b, roofAt(vault, b) + 0.1, za - 0.05],
+          [s * a, roofAt(vault, a) + 0.1, za - 0.05],
           [0, 0, -1],
           '#fff',
           [0, 0, 1, 0, 1, 1, 0, 1],
         );
-        // stair cheeks and the railings at the mouths
-        B.quad(
-          'vwall',
-          [s * sw, 0, za],
-          [s * sw, 0, zb],
-          [s * sw, up + 2.6, zb],
-          [s * sw, up + 2.6, za],
-          [-s, 0, 0],
-          '#fff',
-          [0, 0, 4, 0, 4, 3.3, 0, 3.3],
-        );
+        // the walls of the stair, up to the arch and then up to the ceiling
+        const cheek = (z0, z1, y0, y1) =>
+          B.quad('vwall', [s * sw, 0, z0], [s * sw, 0, z1], [s * sw, y1, z1], [s * sw, y0, z0], [-s, 0, 0], '#fff', [
+            z0 / 1.8,
+            0,
+            z1 / 1.8,
+            0,
+            z1 / 1.8,
+            y1 / 1.8,
+            z0 / 1.8,
+            y0 / 1.8,
+          ]);
+        if (south) cheek(za - 0.02, zc, LOW + 0.05, LOW + 0.05);
+        cheek(zc, zb, h0, up + 2.6);
         for (const y of [0.35, 0.7, 1.05]) B.box('steel', s * 4.1, y, za - 0.9, 1.5, 0.045, 0.045, '#d5d9dc');
         for (const x of [3.4, 4.1, 4.8]) B.box('steel', s * x, 0, za - 0.9, 0.05, 1.08, 0.05, '#d5d9dc');
         B.box('plain', s * 3.6, 0.1, za - 0.35, 0.24, 0.62, 0.24, '#c0261d');
       }
-      // the arch runs back over the stair
-      const a = [];
-      for (let i = 0; i <= 12; i++) {
-        const x = 3.25 * Math.cos((Math.PI * i) / 12);
-        a.push([x, open(x * 0.9999)]);
-      }
-      sweep(B, 'vault', [[3.25, 3.05], ...a, [-3.25, 3.05]], za, za + 1.6, { inside: [0, 0], c: '#e6e5e1' });
-      B.quad(
-        'plain',
-        [-sw, 5.1, za + 1.6],
-        [sw, 5.1, za + 1.6],
-        [sw, up + 2.6, zb],
-        [-sw, up + 2.6, zb],
-        [0, -1, 0],
-        '#d8d6cf',
-      );
-      gable(B, 'plain', -3.25, 3.25, (x) => open(x), za + 1.6, -1, { floor: () => 5.1, c: '#c2a675' });
-      for (let i = 1; i < 4; i++)
-        B.box(
-          'glow',
-          0,
-          5.1 + ((up + 2.6 - 5.1) * i) / 4 - 0.06,
-          za + 1.6 + ((zb - za - 1.6) * i) / 4,
-          1.6,
-          0.04,
-          0.25,
-          '#fff8ea',
-        );
-      if (e > 0) panel(B, 'cats', 0, 5.12, za - 0.06, 3.3, 1.12, [0, -1]);
-      else {
-        // the rider: north end (estimated which end, docs/research/metro-raiymbek-batyr.md)
-        gable(B, 'art', -3.6, 3.6, (x) => roofAt(vault, x) - 0.12, za - 0.05, -1, {
-          floor: (x) => Math.max(open(x) + 0.05, 3.1),
-          n: 30,
-          uv: (x, y) => [0.5 - x / 7.2, (y - 3.05) / 3.2],
+      if (south) {
+        // the arch runs back over the stair; then the wall above it, seen on the way down
+        const a = [];
+        for (let i = 0; i <= 24; i++) {
+          const x = sw * Math.cos((Math.PI * i) / 24);
+          a.push([x, round(x)]);
+        }
+        sweep(B, 'plain', a, za - 0.02, zc, { inside: [0, LOW], c: '#dcdad4' });
+        // the moulding round the arch
+        for (let i = 0; i < 24; i++) {
+          const k = (p) => [p[0] * 1.06, LOW + (p[1] - LOW) * 1.08];
+          B.quad(
+            'plain',
+            [...a[i], za - 0.05],
+            [...a[i + 1], za - 0.05],
+            [...k(a[i + 1]), za - 0.05],
+            [...k(a[i]), za - 0.05],
+            [0, 0, -1],
+            '#c9b98f',
+          );
+        }
+        gable(B, 'plain', -sw, sw, () => h0, zc, 1, { floor: round, cuts: steps, n: 1, over: 0.02, c: '#c2a675' });
+        panel(B, 'cats', 0, 5.26, za - 0.07, 2.9, 0.98, [0, -1]);
+      } else
+        // the rider: which end is estimated (docs/research/metro-raiymbek-batyr.md)
+        gable(B, 'art', -3.02, 3.02, (x) => roofAt(vault, x), za - 0.04, -1, {
+          floor: () => 3.28,
+          over: 0.3,
+          n: 24,
+          uv: (x, y) => [0.5 - x / 6.04, (y - 3.28) / 3.02],
         });
-      }
+      B.quad('plain', [-sw, h0, zc], [sw, h0, zc], [sw, up + 2.6, zb], [-sw, up + 2.6, zb], [0, -1, 0], '#d8d6cf');
+      for (let i = 1; i < 4; i++)
+        B.box('glow', 0, h0 + ((up + 2.6 - h0) * i) / 4 - 0.12, zc + ((zb - zc) * i) / 4, 1.6, 0.04, 0.25, '#fff8ea');
     },
     decor({ B, hall, blocks }) {
       const inner = (d) =>
@@ -409,34 +425,49 @@ const raiymbek = () => {
             y - (Math.abs(q[0] - p[0]) / l) * d,
           ];
         });
-      const full = (d) => [[tw - d, -0.2], ...inner(d), [-tw + d, -0.2]],
-        base = full(0);
-      for (const z of ribs)
-        for (const [w, d, m] of [
-          [0.62, 0.14, 'plain'],
-          [0.4, 0.3, 'rib'],
-        ]) {
-          const p = full(d);
-          sweep(hall, m, p, z - w, z + w, {
-            inside: [0, 1],
-            c: m === 'rib' ? '#fff' : TAN_,
-            us: w * 2,
-            vs: w * 4,
-            v0: 0,
-            tint: () => 1,
-          });
-          for (const s of [-1, 1])
-            for (let i = 0; i + 1 < p.length; i++)
-              hall.quad(
-                'plain',
-                [...base[i], z + s * w],
-                [...base[i + 1], z + s * w],
-                [...p[i + 1], z + s * w],
-                [...p[i], z + s * w],
-                [0, 0, s],
-                '#98804f',
-              );
+      /* Not in `hall`: the photos show only the panels in the floor. Each rib is three carved bands side by side. It climbs the wall and stops at the glowing panel that takes up the
+         crown (photos 011 and 013). */
+      const half = (d, s) => [
+          [s * (tw - d), -0.2],
+          ...inner(d).filter((_, i) => Math.abs(vault[i][0]) > 2.8 && Math.sign(vault[i][0]) === s),
+        ],
+        crown = inner(0.06).filter((_, i) => Math.abs(vault[i][0]) < 2.9),
+        order = (p, s) => (s > 0 ? p : [p[0], ...p.slice(1).reverse()]);
+      for (const z of ribs) {
+        for (const s of [-1, 1]) {
+          const base = order(half(0, s), s);
+          for (const [c, w, d, m] of [
+            [0, 1.3, 0.1, 'plain'],
+            [-0.86, 0.36, 0.28, 'rib'],
+            [0, 0.36, 0.28, 'rib'],
+            [0.86, 0.36, 0.28, 'rib'],
+          ]) {
+            const p = order(half(d, s), s),
+              q = z + c;
+            sweep(B, m, p, q - w, q + w, {
+              inside: [0, 1],
+              c: m === 'rib' ? '#fff' : '#8f7a4e',
+              u0: q - w,
+              us: w * 2,
+              vs: w * 4,
+            });
+            for (const f of [-1, 1])
+              for (let i = 0; i + 1 < p.length; i++)
+                B.quad(
+                  'plain',
+                  [...base[i], q + f * w],
+                  [...base[i + 1], q + f * w],
+                  [...p[i + 1], q + f * w],
+                  [...p[i], q + f * w],
+                  [0, 0, f],
+                  '#8a7447',
+                );
+            const [a, b] = [base.at(-1), p.at(-1)];
+            B.quad('plain', [...a, q - w], [...a, q + w], [...b, q + w], [...b, q - w], [-s, 0, 0], '#98804f');
+          }
         }
+        sweep(hall, 'glow', crown, z - 1.3, z + 1.3, { inside: [0, 0], c: '#fff' });
+      }
       for (const s of [-1, 1]) {
         sweep(
           B,
@@ -459,10 +490,6 @@ const raiymbek = () => {
           TAN_,
         );
       }
-      // glowing panels at the crown, one in each bay
-      const c = inner(0.05).filter(([x]) => Math.abs(x) < 2.7);
-      for (let i = 0; i + 1 < ribs.length; i++)
-        sweep(hall, 'glow', c, ribs[i] + 2.1, ribs[i + 1] - 2.1, { inside: [0, 0], c: '#fbfdff' });
       // seats round square shafts on the middle line, by turns a stone cube and a blue screen box
       every(6, 16.5).forEach((z, i) => {
         hall.box('plain', 0, 0.28, z, 2.3, 0.17, 2.3, '#7d4f47');
@@ -493,147 +520,241 @@ const raiymbek = () => {
 };
 const run = (o) => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, f()]));
 function rider(g, w, h) {
+  // our own plain picture: a mounted warrior, no face, after what photo 011 shows from afar; 170 pixels are one metre
   const q = g.createLinearGradient(0, 0, 0, h);
-  q.addColorStop(0, '#9db6b0');
-  q.addColorStop(0.7, '#86a3a2');
-  q.addColorStop(1, '#5d8593');
+  q.addColorStop(0, '#9fbcb8');
+  q.addColorStop(0.62, '#8fb0ac');
   g.fillStyle = q;
   g.fillRect(0, 0, w, h);
   const r = seeded(21);
-  g.fillStyle = '#7f93a0';
-  line(
-    g,
-    [
-      [0, 350],
-      [140, 270],
-      [260, 330],
-      [420, 230],
-      [560, 320],
-      [760, 220],
-      [900, 300],
-      [1024, 250],
-      [1024, 512],
-      [0, 512],
-    ],
-    true,
-  );
-  g.fill();
-  g.fillStyle = '#8d8a5c';
-  g.fillRect(0, 400, w, 112);
-  // horse
-  g.fillStyle = '#6f6257';
-  g.beginPath();
-  g.ellipse(520, 330, 120, 56, -0.08, 0, 7);
-  g.fill();
-  for (const p of [
-    [
-      [610, 310],
-      [690, 190],
-      [735, 170],
-      [770, 225],
-      [745, 240],
-      [715, 230],
-      [650, 350],
-    ],
-    [
-      [430, 350],
-      [400, 440],
-      [420, 480],
-      [440, 440],
-      [470, 370],
-    ],
-    [
-      [480, 370],
-      [500, 480],
-      [520, 480],
-      [520, 370],
-    ],
-    [
-      [590, 360],
-      [660, 410],
-      [640, 460],
-      [660, 465],
-      [690, 400],
-      [630, 340],
-    ],
-    [
-      [560, 370],
-      [580, 480],
-      [600, 480],
-      [600, 360],
-    ],
-    [
-      [410, 310],
-      [350, 350],
-      [340, 430],
-      [375, 360],
-      [420, 340],
-    ],
-  ]) {
-    line(g, p, true);
-    g.fill();
+  mottle(g, w, 330, 90, r, ['#c4d6cf', '#7fa09d'], 0.3, 60);
+  g.fillStyle = '#6f93b4';
+  blob(g, [
+    [-60, 520],
+    [-60, 372],
+    [240, 356],
+    [520, 372],
+    [800, 350],
+    [1090, 366],
+    [1090, 520],
+  ]);
+  g.fillStyle = '#5279a0';
+  for (let i = 0; i < 26; i++) g.fillRect(r() * w, 378 + r() * 40, 50 + r() * 90, 4);
+  g.fillStyle = '#7f8a55';
+  blob(g, [
+    [-60, 560],
+    [-60, 448],
+    [300, 430],
+    [640, 442],
+    [1090, 420],
+    [1090, 560],
+  ]);
+  for (let i = 0; i < 120; i++) {
+    g.fillStyle = ['#a4553a', '#8f9a5e', '#b08a4a'][(r() * 3) | 0];
+    g.fillRect(r() * w, 446 + r() * 60, 12, 6);
   }
-  g.fillStyle = '#3f362f';
-  line(
-    g,
-    [
-      [640, 290],
-      [690, 180],
-      [715, 165],
-      [670, 290],
-    ],
-    true,
-  );
-  g.fill();
-  // the warrior, a plain figure
-  g.fillStyle = '#93402f';
-  line(
-    g,
-    [
-      [490, 150],
-      [550, 150],
-      [570, 300],
-      [430, 350],
-      [380, 330],
-      [450, 230],
-    ],
-    true,
-  );
-  g.fill();
-  g.fillStyle = '#b08d55';
-  g.fillRect(494, 170, 52, 90);
-  g.fillStyle = '#a77a58';
+  const horse = '#75604e',
+    dark = '#4a3b30';
+  // the cloak streams back behind the horse
+  g.fillStyle = '#9c3f2e';
+  blob(g, [
+    [500, 118],
+    [560, 122],
+    [650, 170],
+    [742, 196],
+    [700, 250],
+    [716, 304],
+    [610, 300],
+    [520, 270],
+  ]);
+  g.fillStyle = '#7b2e23';
+  blob(g, [
+    [560, 160],
+    [650, 214],
+    [690, 286],
+    [610, 290],
+    [548, 230],
+  ]);
+  // tail, far legs, body, near legs, neck and head
+  g.fillStyle = dark;
+  blob(g, [
+    [640, 262],
+    [712, 280],
+    [736, 380],
+    [704, 440],
+    [690, 350],
+    [650, 310],
+  ]);
+  const leg = (c, pts) => {
+    g.strokeStyle = c;
+    g.lineJoin = g.lineCap = 'round';
+    for (let i = 0; i + 1 < pts.length; i++) {
+      g.lineWidth = [30, 18, 15][i];
+      line(g, [pts[i], pts[i + 1]]);
+      g.stroke();
+    }
+  };
+  leg('#5a493c', [
+    [440, 330],
+    [420, 392],
+    [446, 446],
+  ]);
+  leg('#5a493c', [
+    [610, 330],
+    [640, 388],
+    [612, 462],
+    [596, 468],
+  ]);
+  g.fillStyle = horse;
+  blob(g, [
+    [392, 268],
+    [470, 240],
+    [560, 254],
+    [640, 236],
+    [684, 280],
+    [664, 344],
+    [590, 356],
+    [500, 368],
+    [410, 350],
+  ]);
+  leg(horse, [
+    [430, 330],
+    [362, 372],
+    [376, 432],
+    [362, 438],
+  ]);
+  leg(horse, [
+    [640, 320],
+    [668, 390],
+    [650, 474],
+    [634, 480],
+  ]);
+  blob(g, [
+    [470, 250],
+    [430, 330],
+    [386, 310],
+    [372, 230],
+    [366, 160],
+    [396, 128],
+    [430, 160],
+    [470, 210],
+  ]);
+  blob(g, [
+    [412, 126],
+    [418, 168],
+    [380, 200],
+    [330, 246],
+    [306, 240],
+    [306, 216],
+    [350, 160],
+    [380, 126],
+  ]);
   g.beginPath();
-  g.arc(522, 126, 20, 0, 7);
+  for (const x of [386, 404]) {
+    g.moveTo(x - 8, 140);
+    g.lineTo(x + 4, 98);
+    g.lineTo(x + 14, 138);
+  }
   g.fill();
-  g.fillStyle = '#8f9aa0';
-  line(
-    g,
-    [
-      [498, 122],
-      [546, 122],
-      [522, 70],
-    ],
-    true,
-  );
-  g.fill();
-  g.strokeStyle = '#4a3b2a';
-  g.lineWidth = 7;
+  g.fillStyle = dark;
+  blob(g, [
+    [398, 112],
+    [430, 140],
+    [476, 200],
+    [492, 250],
+    [462, 252],
+    [430, 200],
+    [404, 160],
+  ]);
+  // saddle cloth, leg and boot, coat of mail, arms, head and helmet
+  g.fillStyle = '#c69a45';
+  blob(g, [
+    [456, 238],
+    [580, 240],
+    [592, 318],
+    [520, 336],
+    [462, 312],
+  ]);
+  leg('#2f4a63', [
+    [530, 250],
+    [478, 306],
+    [492, 366],
+  ]);
+  leg('#3a2a20', [
+    [488, 350],
+    [492, 372],
+    [466, 380],
+  ]);
+  g.fillStyle = '#b08d55';
+  blob(g, [
+    [476, 118],
+    [552, 112],
+    [572, 180],
+    [570, 262],
+    [470, 264],
+    [474, 180],
+  ]);
+  g.fillStyle = 'rgba(70,50,25,.45)';
+  for (let y = 134; y < 250; y += 12) for (let x = 484 + (y % 24 ? 6 : 0); x < 560; x += 12) g.fillRect(x, y, 7, 5);
+  g.fillStyle = '#5b3a22';
+  g.fillRect(474, 212, 94, 12);
+  leg('#9c3f2e', [
+    [494, 140],
+    [462, 194],
+    [420, 206],
+  ]);
+  g.strokeStyle = dark;
+  g.lineWidth = 5;
   line(g, [
-    [600, 60],
-    [545, 300],
+    [420, 206],
+    [364, 222],
+    [338, 214],
   ]);
   g.stroke();
+  g.fillStyle = '#a77a58';
+  g.beginPath();
+  g.ellipse(510, 92, 20, 25, 0, 0, 7);
+  g.fill();
+  g.fillStyle = '#4a3b30';
+  blob(g, [
+    [492, 100],
+    [528, 100],
+    [520, 130],
+    [500, 130],
+  ]);
+  g.fillStyle = '#6d7880';
+  blob(g, [
+    [478, 96],
+    [482, 52],
+    [512, 24],
+    [542, 52],
+    [548, 118],
+    [532, 118],
+    [530, 86],
+    [490, 86],
+  ]);
+  g.fillRect(509, 14, 6, 24);
+  g.fillStyle = '#d0ab5c';
+  g.fillRect(480, 82, 66, 8);
+  // round shield on the back
+  g.fillStyle = '#7d5a2c';
+  g.beginPath();
+  g.arc(588, 196, 42, 0, 7);
+  g.fill();
+  g.strokeStyle = '#d0ab5c';
+  g.lineWidth = 7;
+  g.stroke();
+  g.fillStyle = '#d0ab5c';
+  g.beginPath();
+  g.arc(588, 196, 11, 0, 7);
+  g.fill();
   // small stones
-  for (let y = 0; y < h; y += 8)
-    for (let x = 0; x < w; x += 8) {
+  for (let y = 0; y < h; y += 6)
+    for (let x = 0; x < w; x += 6) {
       const v = r();
-      g.fillStyle = v < 0.5 ? `rgba(0,0,0,${v * 0.22})` : `rgba(255,255,255,${(v - 0.5) * 0.22})`;
-      g.fillRect(x, y, 7, 7);
+      g.fillStyle = v < 0.5 ? `rgba(0,0,0,${v * 0.2})` : `rgba(255,255,255,${(v - 0.5) * 0.2})`;
+      g.fillRect(x, y, 5, 5);
     }
-  g.strokeStyle = '#a88f62';
-  g.lineWidth = 24;
-  g.strokeRect(0, 0, w, h);
 }
 function cats(g, w, h) {
   g.clearRect(0, 0, w, h);
@@ -738,9 +859,9 @@ const zhibek = () => {
     exits: [1],
     rise: 28.5,
     vault,
-    vaultC: '#eef8fa',
-    vaultN: 52,
-    glow: (u, z) => (0.7 + 0.3 * Math.abs(2 * u - 1)) * (0.88 + 0.12 * Math.cos((z * Math.PI * 2) / 4)),
+    vaultC: '#fff',
+    vaultN: 1,
+    lightEvery: 12.4,
     sideC: '#d9cfb4',
     letterC: '#4a3b27',
     arcade: {
@@ -753,6 +874,8 @@ const zhibek = () => {
       trim: 'marble',
       trimC: '#d0bfa0',
       reveal: '#b3a184',
+      inner: { from: 5.6, mat: 'track', c: '#fff', plinth: 0.45, plinthMat: 'marble', plinthC: '#b3a184' },
+      c: '#e4dfd6',
       frame: 0.42,
       us: 3.1,
       vs: 4.3,
@@ -766,7 +889,19 @@ const zhibek = () => {
     vest: { wall: '#cbbf9f', trim: '#6b563c', floor: '#a59c8b', step: '#7b5140', riser: '#6a4435', tunnel: '#d8d0b9' },
     materials: () => ({
       ...run(plainRoom('#cbbf9f', '#a9a397')),
-      vault: lit(null),
+      // cool light from behind the cornice in patches, and a ring over each bowl
+      vault: washed(
+        [
+          [0, '#f7ffff'],
+          [0.18, '#d3e4e6'],
+          [0.5, '#a9bfc3'],
+          [1, '#a3b7bb'],
+        ],
+        (g) => {
+          for (let i = 0; i < 4; i++) for (const y of [0, 256]) pool(g, 64 + i * 128, y, 62, 74, '255,255,255', 0.95);
+          pool(g, 0, 128, 70, 110, '255,255,255', 0.75);
+        },
+      ),
       side: stone(null),
       wall: stone(
         tex(512, 512, (g, w, h) => {
@@ -792,7 +927,7 @@ const zhibek = () => {
           g.fillRect(0, h - 64, w, 5);
         }),
       ),
-      marble: stone(marble('#6f6348', ['#3a301c', '#a8956b', '#221c10'])),
+      marble: stone(marble('#6a6254', ['#3b352a', '#a39880', '#26211a'])),
       track: stone(
         tex(256, 256, (g, w, h) => {
           fill(g, '#cbbf9f', w, h);
@@ -895,7 +1030,12 @@ const zhibek = () => {
     closed({ B }) {
       // the round panel of the Silk Road at the end of the hall
       const top = (x) => Math.max(roofAt(vault, x), Math.abs(x) > 3.5 ? 4.6 : 0);
-      gable(B, 'art', -4.85, 4.85, top, 52, -1, { n: 24, c: '#fff', uv: (x, y) => [0.5 - x / 9.7, y / 6.1] });
+      gable(B, 'art', -4.85, 4.85, top, 52, -1, {
+        n: 24,
+        over: 0.4,
+        c: '#fff',
+        uv: (x, y) => [0.5 - x / 9.7, y / 6.1],
+      });
     },
     decor({ B, hall, blocks }) {
       zhCornice(hall, -52, 52);
@@ -1231,9 +1371,9 @@ const almaly = () => {
     exits: [1],
     rise: 29,
     vault,
-    vaultC: '#eef3fb',
-    vaultN: 52,
-    glow: (u, z) => 0.7 + 0.3 * Math.abs(2 * u - 1) ** 1.4 * (0.88 + 0.12 * Math.cos((z * Math.PI * 2) / 3)),
+    vaultC: '#fff',
+    vaultN: 1,
+    lightEvery: 13,
     sideC: '#d8cda9',
     letterC: '#33261a',
     arcade: {
@@ -1244,10 +1384,13 @@ const almaly = () => {
       outer: 'track',
       outerC: '#fff',
       trim: 'marble',
-      trimC: '#d6b996',
-      reveal: '#b89a78',
+      trimC: '#cdc3b6',
+      reveal: '#b5aa9c',
+      // photos of 2011 and 2012: the marble is only the front of the passage, behind it the wall is a warm cream mosaic
+      inner: { from: 5.05, mat: 'track', c: '#fff', plinth: 0.45, plinthMat: 'marble', plinthC: '#b5aa9c' },
+      c: '#ebe5dc',
       frame: 0.42,
-      us: 3,
+      us: 1.5,
       vs: 3.75,
       rows: 8,
     },
@@ -1259,60 +1402,105 @@ const almaly = () => {
     vest: { wall: '#cfc3a5', trim: '#4a3828', floor: '#9b9a92', step: '#6e3f2c', riser: '#5a2c1c', tunnel: '#e4e0d4' },
     materials: () => ({
       ...run(plainRoom('#cfc3a5', '#98978f')),
-      vault: lit(null),
+      // a scalloped strip of light along both cornices, a pale blue vault, a warm ring over each chandelier
+      vault: washed(
+        [
+          [0, '#ffffff'],
+          [0.1, '#e4f2ff'],
+          [0.3, '#b7cae2'],
+          [0.6, '#a3b3cb'],
+          [1, '#b2b8c6'],
+        ],
+        (g) => {
+          for (let i = 0; i < 8; i++) for (const y of [0, 256]) pool(g, 32 + i * 64, y, 40, 50, '255,255,255', 1);
+          for (const x of [206, 306]) pool(g, x, 128, 26, 96, '255,240,218', 0.6);
+          pool(g, 256, 128, 110, 80, '255,242,224', 0.4);
+        },
+      ),
       side: stone(null),
       wall: stone(
-        tex(512, 640, (g, w, h) => {
-          fill(g, '#d6caab', w, h);
+        tex(512, 1024, (g, W, H) => {
+          // tan mosaic; large diamonds in bold double bands, each filled by four ram's-horn spirals in cream
+          const w = 256,
+            h = 640,
+            cream = '#f0e8d4';
+          g.save();
+          g.scale(W / w, H / h);
+          fill(g, '#c6ae84', w, h);
           mosaic(g, w, h, 5, 25);
-          g.strokeStyle = '#8f7748';
-          // large diamonds in double lines, four pairs of horns in each
-          const cw = 256,
-            chh = 320;
-          for (const [o, l] of [
-            [0, 7],
-            [15, 4],
+          g.strokeStyle = g.fillStyle = cream;
+          g.lineCap = 'round';
+          const spiral = (x, y, rx, ry, sx, sy, turns = 5.1, end = 0.9) => {
+            // from the axis of the diamond outwards and round to the middle
+            g.beginPath();
+            for (let i = 0; i <= 60; i++) {
+              const t = i / 60,
+                a = -Math.PI * 0.75 + t * Math.PI * turns,
+                k = 1 - t * end;
+              g[i ? 'lineTo' : 'moveTo'](x - sx * Math.cos(a) * rx * k, y + sy * Math.sin(a) * ry * k);
+            }
+            g.stroke();
+          };
+          for (const [x, y] of [
+            [0, 0],
+            [w, 0],
+            [128, 160],
+            [0, 320],
+            [w, 320],
+            [128, 480],
+            [0, 640],
+            [w, 640],
+          ])
+            for (const a of [-1, 1])
+              for (const b of [-1, 1]) {
+                g.lineWidth = 5.6;
+                spiral(x + a * 32, y + b * 47, 30, 42, a, b);
+                g.lineWidth = 3.4;
+                spiral(x + a * 77, y + b * 13, 11, 11, a, b, 2.9, 0.75);
+                spiral(x + a * 10, y + b * 104, 9, 13, a, b, 2.9, 0.75);
+              }
+          // the bands: cream, dark, cream, dark, cream
+          for (const [l, c] of [
+            [35, cream],
+            [26, '#7d6d56'],
+            [7, cream],
           ]) {
+            g.strokeStyle = c;
             g.lineWidth = l;
-            for (let i = -1; i <= 2; i++)
-              for (let j = -1; j <= 2; j++) {
-                const x = i * cw,
-                  y = j * chh;
-                line(
-                  g,
-                  [
-                    [x + cw / 2, y + o * 1.2],
-                    [x + cw - o, y + chh / 2],
-                    [x + cw / 2, y + chh - o * 1.2],
-                    [x + o, y + chh / 2],
-                  ],
-                  true,
-                );
+            for (const d of [-1, 1])
+              for (let i = -3; i <= 4; i++) {
+                line(g, [
+                  [i * w, -160],
+                  [i * w + d * 768, 800],
+                ]);
                 g.stroke();
               }
           }
-          g.lineWidth = 0.2;
-          for (let i = 0; i <= 2; i++)
-            for (let j = 0; j <= 2; j++) {
-              horns(g, (i + 0.5) * cw, (j + 0.5) * chh, 27);
-              horns(g, i * cw, j * chh, 27);
-            }
-          g.fillStyle = '#33261a';
+          // a fine grey strip under the cornice, dark marble at the foot, less light towards the floor
+          g.fillStyle = '#858986';
+          g.fillRect(0, 0, w, 62);
+          g.fillStyle = 'rgba(40,44,44,.35)';
+          for (let y = 4; y < 62; y += 6) g.fillRect(0, y, w, 1.5);
+          const q = g.createLinearGradient(0, 120, 0, h);
+          q.addColorStop(0, 'rgba(50,35,15,0)');
+          q.addColorStop(1, 'rgba(50,35,15,.22)');
+          g.fillStyle = q;
+          g.fillRect(0, 0, w, h);
+          g.fillStyle = '#3a2d20';
           g.fillRect(0, h - 76, w, 76);
-          mottle(g, w, 0, 0, seeded(1), ['#000']);
-          g.fillStyle = '#6d5a3e';
+          g.fillStyle = '#75624a';
           const r = seeded(26);
-          for (let i = 0; i < 160; i++) g.fillRect(r() * w, h - r() * 74, 2 + r() * 7, 2);
-          g.fillStyle = '#9a9d9c';
-          g.fillRect(0, 0, w, 26);
+          for (let i = 0; i < 90; i++) g.fillRect(r() * w, h - r() * 74, 1 + r() * 4, 1.6);
+          g.restore();
         }),
       ),
-      marble: stone(marble('#5a4530', ['#241a10', '#8d6f4a', '#1b130b'])),
+      marble: stone(marble('#5a5047', ['#312b26', '#a59882', '#2a2420'])),
       track: stone(
         tex(256, 256, (g, w, h) => {
-          fill(g, '#d2bc84', w, h);
+          fill(g, '#dcc48a', w, h);
           mosaic(g, w, h, 6, 27);
         }),
+        { emissive: 0x4a3c20 }, // lamps of the side halls
       ),
       floor: floorMat(
         tex(256, 256, (g, w) => {
@@ -1350,7 +1538,7 @@ const almaly = () => {
     cornice: alCornice,
     closed({ B }) {
       const top = (x) => Math.max(roofAt(vault, x), Math.abs(x) > 3.5 ? 4 : 0);
-      gable(B, 'art', -4.6, 4.6, top, 52, -1, { n: 24, uv: (x, y) => [0.5 - x / 9.2, y / 6.05] });
+      gable(B, 'art', -4.6, 4.6, top, 52, -1, { n: 24, over: 0.4, uv: (x, y) => [0.5 - x / 9.2, y / 6.05] });
       // the silver frame in relief
       for (let i = -4; i <= 4; i++) B.box('steel', i * 0.95, 0.6, 51.95, 0.05, top(i * 0.95) - 0.6, 0.07, '#d5dadd');
       for (const y of [0.6, 1.55, 2.5, 3.45, 4.4, 5.3]) {
@@ -1614,8 +1802,11 @@ const abay = () => {
     rise: 46,
     panels: true,
     vault,
-    vaultC: '#f4eee3',
-    glow: (u) => 0.78 + 0.22 * Math.sin(Math.PI * u),
+    vaultC: '#fff',
+    vaultN: 26,
+    lightEvery: 9.3,
+    // the hidden light starts beyond the closed stretch by the escalators and is strongest round the poet
+    glow: (u, z) => (z < -36 ? 0.8 : z > 47 ? 1 : 0.93),
     sideC: '#f0eadf',
     letterC: '#5b4a30',
     lettering: ['АБАЙ', 'БЕКЕТІ'],
@@ -1631,6 +1822,7 @@ const abay = () => {
       rows: 3,
       us: 1.2,
       vs: 0.9,
+      c: '#e9dcc8',
     },
     floorSize: [7.6, 4.8],
     edge: EDGE.now('#9d9488'),
@@ -1640,7 +1832,20 @@ const abay = () => {
     vest: { wall: '#cdb184', trim: '#7a4e36', floor: '#b3a796', step: '#8f8475', riser: '#75685a', tunnel: '#e9e7e2' },
     materials: () => ({
       ...run(plainRoom('#cdb184', '#b3a796')),
-      vault: lit(null),
+      // cool white over the cornice in scallops, warm at the crown under the lamps (hall-2011.jpg)
+      vault: washed(
+        [
+          [0, '#f4fdff'],
+          [0.2, '#f1fbff'],
+          [0.36, '#d9dedb'],
+          [0.62, '#cdbfa6'],
+          [1, '#cfb48c'],
+        ],
+        (g) => {
+          for (let i = 0; i < 6; i++) for (const y of [26, 230]) pool(g, 43 + i * 85.3, y, 16, 58, '255,255,255', 0.85);
+          pool(g, 0, 128, 120, 62, '255,226,176', 0.8);
+        },
+      ),
       side: stone(null),
       wall: stone(beige()),
       track: stone(beige()),
@@ -1672,10 +1877,14 @@ const abay = () => {
         0.8,
         0.62,
       ),
-      band: stone(
+      band: lit(
         tex(64, 64, (g) => {
-          fill(g, '#eaf7fb', 64, 64);
-          g.fillStyle = 'rgba(90,130,145,.4)';
+          const q = g.createLinearGradient(0, 0, 0, 64);
+          q.addColorStop(0, '#dff2f8');
+          q.addColorStop(1, '#ffffff');
+          g.fillStyle = q;
+          g.fillRect(0, 0, 64, 64);
+          g.fillStyle = 'rgba(90,140,160,.35)';
           for (let x = 0; x < 64; x += 8) g.fillRect(x, 0, 3, 64);
         }),
       ),
@@ -1688,8 +1897,10 @@ const abay = () => {
       // the glowing edge, then the stone panel set back into it
       gable(B, 'glow', -4.55, 4.55, (x) => roofAt(vault, x), 52, -1, {
         floor: (x) => (Math.abs(x) < 4.1 ? 0 : 3.1),
+        over: 0.4,
+        cuts: [-4.1, 4.1],
         n: 30,
-        c: '#f3fbff',
+        c: '#fff',
       });
       gable(B, 'art', -3.75, 3.75, top, 51.9, -1, { n: 30, uv: (x, y) => [0.5 - x / 7.5, y / 6.4] });
       for (const s of [-1, 1]) B.box('wall', s * 3.95, 0, 51.6, 0.7, 2.75, 0.8, '#fff');
@@ -1757,16 +1968,16 @@ const abay = () => {
           const f = (y, q) => [s * (X(y) - 0.03), y, z + q];
           hall.quad('plain', f(0.25, -0.42), f(0.25, 0.42), f(2.15, 0.42), f(2.15, -0.42), [-s, -0.1, 0], '#46513c');
           hall.box('plain', s * 3.62, 2.32, z + 2, 0.12, 0.12, 0.2, '#6d6a64');
-          for (const y of [2.29, 2.44]) hall.box('glow', s * 3.6, y, z + 2, 0.1, 0.03, 0.18, '#ffe2ae');
+          for (const y of [2.29, 2.44]) hall.box('glow', s * 3.6, y, z + 2, 0.1, 0.03, 0.18, '#fff0cc');
         }
       }
       for (const z of every(11, 9.3)) {
         // two long warm bars joined by square lights
-        for (const q of [-0.32, 0.32]) hall.box('glow', 0, 5.32, z + q, 2.9, 0.09, 0.13, '#ffe1ad');
+        for (const q of [-0.32, 0.32]) hall.box('glow', 0, 5.32, z + q, 2.9, 0.09, 0.13, '#fff1cf');
         for (const q of [-0.32, 0.32]) hall.box('plain', 0, 5.41, z + q, 3, 0.07, 0.2, '#c9b48f');
         for (const s of [-1, 1]) {
           hall.box('plain', s * 1.72, 5.32, z, 0.56, 0.12, 0.86, '#d9c7a4');
-          hall.box('glow', s * 1.72, 5.29, z, 0.4, 0.03, 0.42, '#fff3d6');
+          hall.box('glow', s * 1.72, 5.29, z, 0.4, 0.03, 0.42, '#fff');
           hall.box('plain', s * 1.4, 5.42, z, 0.02, 1.15, 0.02, '#8a8478');
         }
       }
@@ -1846,6 +2057,16 @@ function poet(g, w, h) {
     verse(690 + r() * 20, 210 + i * 21, 200 + r() * 40 - Math.max(0, 6 - i) * 22);
   }
   for (let i = 0; i < 5; i++) verse(420 + r() * 20, 40 + i * 15, 170 + r() * 20);
+  // the light hidden round the edge falls on the stone
+  g.save();
+  g.beginPath();
+  g.ellipse(512, h - (3 / 6.4) * h, 512, (3.35 / 6.4) * h, 0, Math.PI, 0);
+  g.strokeStyle = 'rgba(248,254,255,.13)';
+  for (let i = 1; i <= 9; i++) {
+    g.lineWidth = i * 26;
+    g.stroke();
+  }
+  g.restore();
   // the poet: a plain gold robed figure with a book, no face
   const gold = g.createLinearGradient(400, 0, 640, 0);
   gold.addColorStop(0, '#e0bd74');
@@ -2005,7 +2226,7 @@ const baikonur = () => {
     nameZ: [-32, 0, 32],
     nameY: 1.35,
     mapY: 1.2,
-    arcade: { zs, w: 2.9, shape: (u) => 1.4 + 1.42 * Math.sqrt(Math.max(0, 1 - u * u)) },
+    arcade: { zs, w: 2.9, rows: 6, shape: (u) => 1.4 + 1.42 * Math.sqrt(Math.max(0, 1 - u * u)) },
     floorSize: [7.5, 5.25],
     edge: EDGE.now('#a3a4a2'),
     signZ: [-15.75, 15.75],
@@ -2187,6 +2408,7 @@ const baikonur = () => {
     closed({ B }, e) {
       gable(B, 'plain', -3.8, 3.8, (x) => Math.max(roofAt(vault, x), Math.abs(x) > 3.2 ? 4.2 : 0), 52, -1, {
         c: '#1f4a96',
+        over: 0.4,
         n: 24,
       });
       B.box('plain', 0, 2.0, 51.9, 4.3, 2.5, 0.16, '#101214');
@@ -2360,9 +2582,9 @@ const auezov = () => {
     exits: [-1],
     rise: 27,
     vault,
-    vaultC: '#e6e0d0',
-    vaultN: 104,
-    glow: (u, z) => 0.66 + 0.34 * (0.5 + 0.5 * Math.cos((z * Math.PI * 2) / 8)) * Math.sin(Math.PI * u) ** 0.4,
+    vaultC: '#fff',
+    vaultN: 1,
+    lightEvery: 8,
     sideC: '#d3d2cd',
     letterC: '#a08a55',
     lettering: ['М.ӘУЕЗОВ ТЕАТРЫ', 'БЕКЕТІ'],
@@ -2393,7 +2615,18 @@ const auezov = () => {
     vest: { wall: '#cbb696', trim: '#564733', floor: '#b3a18c', step: '#8d7a64', riser: '#756654', tunnel: '#e2dccd' },
     materials: () => ({
       ...run(plainRoom('#cbb696', '#b3a18c')),
-      vault: lit(null),
+      // lit by the chandeliers only: a bright ring over each, brown dusk between them and above the cornice
+      vault: washed(
+        [
+          [0, '#8f8370'],
+          [0.3, '#a89c86'],
+          [1, '#b3a894'],
+        ],
+        (g) => {
+          pool(g, 0, 128, 235, 150, '255,248,230', 0.7);
+          for (const x of [-64, 64]) pool(g, x, 128, 44, 122, '255,252,242', 0.75);
+        },
+      ),
       side: stone(null),
       wall: stone(
         tex(512, 256, (g, w, h) => {
@@ -2496,6 +2729,7 @@ const auezov = () => {
       const p = arch(3.65, 3.1, -3.65, 3.1, 6.0, 20);
       gable(B, 'plain', -4, 4, (x) => Math.max(roofAt(vault, x), Math.abs(x) > 3.9 ? 4.4 : 0), 52, -1, {
         c: '#b9a48c',
+        over: 0.4,
         n: 30,
       });
       gable(B, 'art', -3.65, 3.65, (x) => roofAt(p, x), 51.93, -1, {
@@ -2589,43 +2823,62 @@ function auCornice(B, a, b) {
     );
 }
 function chandelier(B, z, y = 4.75) {
-  const bud = (x, h, q) =>
-    B.lathe(
-      'glow',
-      x,
-      q,
-      [
-        [0.02, h],
-        [0.06, h + 0.07],
-        [0.045, h + 0.16],
-        [0, h + 0.23],
-      ],
-      5,
-      '#fff1cf',
-    );
-  for (const [n, r, h] of [
-    [16, 0.86, y + 0.42],
-    [8, 0.46, y + 0.82],
-  ]) {
-    B.lathe(
-      'steel',
-      0,
-      z,
-      [
-        [r - 0.05, h - 0.12],
-        [r + 0.03, h - 0.08],
-        [r + 0.03, h],
-        [r - 0.05, h],
-      ],
-      16,
-      '#c79a3c',
-      (i, j) => (j === 2 && i % 4 === 0 ? '#a8332a' : '#d2a546'),
-    );
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      bud(Math.cos(a) * r, h, z + Math.sin(a) * r);
-      if (i % 2 === 0)
-        bar(B, 'steel', [Math.cos(a) * r, h - 0.06, z + Math.sin(a) * r], [0, y + 1.25, z], 0.02, '#d2a546');
+  /* hall-milosevic-2013.jpg: an open gilt ring with red stones, crowded with white egg-shaped lamps, more of them on a
+     smaller ring above, and an openwork point below with white drops in it */
+  const gold = '#dcb257',
+    at = (a, r, h) => [Math.sin(a) * r, h, z + Math.cos(a) * r],
+    egg = (a, r, h) => {
+      const [x, , q] = at(a, r, h);
+      B.lathe(
+        'glow',
+        x,
+        q,
+        [
+          [0.03, h],
+          [0.088, h + 0.1],
+          [0.07, h + 0.2],
+          [0, h + 0.28],
+        ],
+        6,
+        '#fff',
+      );
+    },
+    hoop = (r, h, t, w) =>
+      B.lathe(
+        'steel',
+        0,
+        z,
+        [
+          [r - w, h],
+          [r + w, h],
+          [r + w, h + t],
+          [r - w, h + t],
+          [r - w, h],
+        ],
+        16,
+        gold,
+        (i, j) => (r > 0.5 && (j === 1 || j === 2) && i % 4 === 0 ? '#b02a24' : gold),
+      );
+  hoop(0.74, y + 0.36, 0.13, 0.025);
+  hoop(0.38, y + 0.74, 0.07, 0.02);
+  hoop(0.36, y + 0.02, 0.03, 0.015);
+  for (let i = 0; i < 16; i++) {
+    const a = ((i + 0.5) / 16) * Math.PI * 2;
+    egg(a, i % 2 ? 0.8 : 0.93, y + 0.46);
+    if (i % 2 === 0) bar(B, 'steel', at(a, 0.72, y + 0.38), at(a, 0.93, y + 0.46), 0.03, gold);
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2,
+      b = a + Math.PI / 8;
+    egg(b, 0.42, y + 0.8);
+    bar(B, 'steel', at(a, 0.74, y + 0.38), at(a, 0.36, y + 0.02), 0.024, gold);
+    bar(B, 'steel', at(a, 0.36, y + 0.02), at(a, 0.02, y - 0.34), 0.024, gold);
+    // crossing scrolls between the ribs
+    bar(B, 'steel', at(a, 0.74, y + 0.38), at(b, 0.5, y + 0.15), 0.014, gold);
+    bar(B, 'steel', at(b, 0.5, y + 0.15), at(a + Math.PI / 4, 0.74, y + 0.38), 0.014, gold);
+    if (i % 2 === 0) {
+      bar(B, 'steel', at(a, 0.38, y + 0.78), at(a, 0.05, y + 1.35), 0.018, gold);
+      bar(B, 'steel', at(b, 0.5, y + 0.15), at(b, 0.3, y - 0.05), 0.075, '#f4efe2');
     }
   }
   B.lathe(
@@ -2633,15 +2886,15 @@ function chandelier(B, z, y = 4.75) {
     0,
     z,
     [
-      [0, y],
-      [0.1, y + 0.12],
-      [0.3, y + 0.3],
-      [0.8, y + 0.36],
+      [0, y - 0.46],
+      [0.05, y - 0.38],
+      [0.03, y - 0.3],
     ],
-    12,
-    '#b98f3a',
+    6,
+    gold,
   );
-  B.cyl('steel', 0, y + 0.3, z, 0.05, 1.45, '#c79a3c', 6);
+  B.cyl('steel', 0, y - 0.3, z, 0.028, 1.95, gold, 5);
+  B.cyl('steel', 0, y + 1.3, z, 0.06, 0.45, gold, 6);
 }
 function relief(g, w) {
   g.clearRect(0, 0, w, w);
@@ -2699,6 +2952,267 @@ function relief(g, w) {
   );
   g.lineWidth = 0.3;
   for (let i = 0; i < 5; i++) raise(() => (horn(g, 100 + i * 78, 470, 22, 0), horn(g, 100 + i * 78, 470, 22, 0, -1)));
+  g.restore();
+}
+/* A guest in Kazakh festive dress, without a face, standing at (x, y), o.h tall with the hat. An open coat (coat, edged
+   with trim) over a long dress (dress, under: its front, ruffles: colour of its rows); arms: fold, down, offer, lute */
+function guest(g, x, y, o) {
+  const skin = '#c1926c',
+    f = o.flare || 0.2;
+  g.save();
+  g.translate(x, y);
+  g.scale(o.h, o.h);
+  g.lineJoin = g.lineCap = 'round';
+  const shape = (c, pts) => {
+      g.fillStyle = c;
+      line(g, pts, true);
+      g.fill();
+    },
+    stroke = (c, w, pts) => {
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      line(g, pts);
+      g.stroke();
+    };
+  // the dress, wide at the hem
+  g.fillStyle = o.dress;
+  g.beginPath();
+  g.moveTo(-0.08, -0.55);
+  g.quadraticCurveTo(-0.11, -0.25, -f, 0);
+  g.quadraticCurveTo(0, 0.03, f, 0);
+  g.quadraticCurveTo(0.11, -0.25, 0.08, -0.55);
+  g.fill();
+  g.save();
+  g.clip();
+  if (o.ruffles)
+    for (const [i, v] of [0.02, -0.07, -0.16, -0.25].entries()) {
+      g.strokeStyle = o.ruffles;
+      g.lineWidth = 0.014;
+      g.beginPath();
+      for (let k = -8; k <= 8; k++) g.arc(k * 0.045 + (i % 2) * 0.022, v - 0.02, 0.024, 0, Math.PI);
+      g.stroke();
+    }
+  else
+    stroke(o.trim, 0.025, [
+      [-0.5, -0.035],
+      [0.5, -0.035],
+    ]);
+  g.restore();
+  shape(o.under || o.dress, [
+    [-0.075, -0.8],
+    [0.075, -0.8],
+    [0.085, -0.52],
+    [-0.085, -0.52],
+  ]);
+  // the coat: two fronts that part towards the hem
+  for (const s of [-1, 1]) {
+    shape(o.coat, [
+      [s * 0.02, -0.815],
+      [s * 0.115, -0.79],
+      [s * 0.105, -0.56],
+      [s * (f * 0.55 + 0.06), -0.2],
+      [s * (f * 0.7 + 0.06), -0.1],
+      [s * f * 0.5, -0.08],
+      [s * 0.05, -0.52],
+    ]);
+    stroke(o.trim, 0.016, [
+      [s * 0.022, -0.8],
+      [s * 0.052, -0.52],
+      [s * f * 0.5, -0.085],
+      [s * (f * 0.7 + 0.052), -0.105],
+    ]);
+    g.strokeStyle = o.trim;
+    g.lineWidth = 0.16;
+    horn(g, s * (f * 0.5 + 0.055), -0.155, 0.032, 0, s);
+  }
+  // arms with cuffs and hands
+  const arm = (pts) => {
+      stroke(o.coat, 0.072, pts.slice(0, 3));
+      stroke('rgba(30,20,10,.3)', 0.008, [
+        [pts[0][0] * 0.78, pts[0][1] + 0.05],
+        [pts[1][0] * 0.82, pts[1][1] - 0.03],
+      ]);
+      const [a, b] = [pts[1], pts[2]],
+        l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      stroke(o.trim, 0.076, [b, [b[0] + ((a[0] - b[0]) / l) * 0.012, b[1] + ((a[1] - b[1]) / l) * 0.012]]);
+      g.fillStyle = skin;
+      g.beginPath();
+      g.arc(b[0] + ((b[0] - a[0]) / l) * 0.05, b[1] + ((b[1] - a[1]) / l) * 0.05, 0.026, 0, 7);
+      g.fill();
+    },
+    A = o.arms || 'fold';
+  if (A === 'lute') {
+    g.fillStyle = '#8a5426';
+    g.beginPath();
+    g.ellipse(-0.1, -0.44, 0.075, 0.1, 0.9, 0, 7);
+    g.fill();
+    stroke('#8a5426', 0.022, [
+      [-0.05, -0.47],
+      [0.3, -0.68],
+    ]);
+    g.fillStyle = '#3a2413';
+    g.beginPath();
+    g.arc(-0.09, -0.45, 0.018, 0, 7);
+    g.fill();
+    arm([
+      [-0.115, -0.745],
+      [-0.19, -0.58],
+      [-0.12, -0.5],
+    ]);
+    arm([
+      [0.115, -0.745],
+      [0.2, -0.56],
+      [0.2, -0.6],
+    ]);
+  } else if (A === 'offer') {
+    arm([
+      [-0.115, -0.745],
+      [-0.17, -0.58],
+      [-0.06, -0.53],
+    ]);
+    arm([
+      [0.115, -0.745],
+      [0.2, -0.62],
+      [0.31, -0.66],
+    ]);
+  } else
+    for (const s of [-1, 1])
+      arm(
+        A === 'down'
+          ? [
+              [s * 0.12, -0.745],
+              [s * 0.165, -0.58],
+              [s * 0.15, -0.45],
+            ]
+          : [
+              [s * 0.115, -0.745],
+              [s * 0.17, -0.59],
+              [s * 0.07, -0.53],
+            ],
+      );
+  // head
+  const face = () => {
+    shape(skin, [
+      [-0.024, -0.84],
+      [0.024, -0.84],
+      [0.03, -0.79],
+      [-0.03, -0.79],
+    ]);
+    g.fillStyle = skin;
+    g.beginPath();
+    g.ellipse(0, -0.865, 0.042, 0.054, 0, 0, 7);
+    g.fill();
+  };
+  if (o.hat === 'scarf') {
+    // a white kerchief round face and shoulders
+    g.fillStyle = o.hatC;
+    blob(g, [
+      [-0.03, -0.98],
+      [0.03, -0.98],
+      [0.08, -0.93],
+      [0.075, -0.82],
+      [0.13, -0.74],
+      [0.06, -0.68],
+      [-0.06, -0.68],
+      [-0.13, -0.74],
+      [-0.075, -0.82],
+      [-0.08, -0.93],
+    ]);
+    face();
+  } else if (o.hat === 'fur') {
+    if (o.ruffles)
+      for (const s of [-1, 1])
+        stroke('#2a1d15', 0.02, [
+          [s * 0.045, -0.87],
+          [s * 0.07, -0.62],
+        ]);
+    face();
+    g.fillStyle = o.hatC;
+    g.beginPath();
+    g.ellipse(0, -0.915, 0.052, 0.07, 0, Math.PI, 0);
+    g.fill();
+    g.fillStyle = '#4a3323';
+    g.beginPath();
+    g.ellipse(0, -0.912, 0.066, 0.024, 0, 0, 7);
+    g.fill();
+  } else if (o.hat === 'kalpak') {
+    face();
+    shape(o.hatC, [
+      [-0.056, -0.9],
+      [0.056, -0.9],
+      [0.036, -1.0],
+      [0.0, -1.04],
+      [-0.036, -1.0],
+    ]);
+    shape(o.trim, [
+      [-0.066, -0.895],
+      [0.066, -0.895],
+      [0.058, -0.925],
+      [0.012, -0.912],
+      [-0.012, -0.912],
+      [-0.058, -0.925],
+    ]);
+  } else {
+    // the tall pointed headdress, a kerchief behind it; the bride's is the tallest and hung with silver
+    const bride = o.hat === 'bride',
+      tip = bride ? -1.21 : -1.08;
+    g.fillStyle = bride ? '#fbfaf6' : 'rgba(240,238,230,.85)';
+    blob(g, [
+      [0, tip + 0.06],
+      [0.07, -0.93],
+      [0.085, -0.8],
+      [0.12, -0.66],
+      [-0.12, -0.66],
+      [-0.085, -0.8],
+      [-0.07, -0.93],
+    ]);
+    face();
+    shape(o.hatC, [
+      [-0.054, -0.9],
+      [0.054, -0.9],
+      [0.03, tip + 0.09],
+      [0, tip],
+      [-0.03, tip + 0.09],
+    ]);
+    stroke(o.trim, 0.02, [
+      [-0.05, -0.905],
+      [0.05, -0.905],
+    ]);
+    if (bride) {
+      stroke('#3f9a98', 0.016, [
+        [-0.045, -0.945],
+        [0.045, -0.945],
+      ]);
+      stroke('#c9973e', 0.014, [
+        [-0.037, -1.0],
+        [0.037, -1.0],
+      ]);
+      stroke('#c9973e', 0.012, [
+        [-0.028, -1.06],
+        [0.028, -1.06],
+      ]);
+      for (const s of [-1, 1])
+        stroke('#c9d3d6', 0.014, [
+          [s * 0.05, -0.9],
+          [s * 0.052, -0.76],
+        ]);
+      g.fillStyle = '#c9973e';
+      for (const [q, v] of [
+        [0, -0.74],
+        [-0.03, -0.77],
+        [0.03, -0.77],
+        [0, -0.69],
+      ]) {
+        g.beginPath();
+        g.arc(q, v, 0.013, 0, 7);
+        g.fill();
+      }
+    }
+    g.fillStyle = '#f7f5ee';
+    g.beginPath();
+    g.ellipse(0.012, tip - 0.01, 0.014, 0.035, 0.3, 0, 7);
+    g.fill();
+  }
   g.restore();
 }
 function wedding(g, w, h) {
@@ -2769,56 +3283,137 @@ function wedding(g, w, h) {
     g.fillStyle = i % 2 ? '#b0a58f' : '#a05a48';
     for (let x = -a + 8; x < a - 10; x += 26) g.fillRect(512 + x, y + 12, 13, 13);
   }
-  // the couple: she in white with a tall headdress and a long veil
-  g.fillStyle = '#eceae4';
-  line(
-    g,
-    [
-      [470, 190],
-      [360, 330],
-      [250, 520],
-      [330, 570],
-      [500, 560],
-      [500, 230],
-    ],
-    true,
-  );
-  g.fill();
-  robed(g, 490, 575, 360, '#f1efe9', '#5fa9a8', '#e8ded0', { tall: true, flare: 1.35 });
-  robed(g, 592, 575, 340, '#c4702c', '#f0e6cf', '#e9e4d8', { flare: 1.1 });
-  g.fillStyle = '#5fa9a8';
-  g.fillRect(610, 330, 26, 220);
-  // attendants, guests on the left, musicians on the right
-  for (const [x, y, s, c, t, hat, tall] of [
-    [215, 520, 250, '#6a8fb0', '#e4e2dc', '#7a2a28', 1],
-    [285, 505, 230, '#8d5a86', '#e4e2dc', '#c9a25a', 1],
-    [760, 505, 245, '#2f7a78', '#e8c56a', '#3a2c20', 0],
-    [845, 520, 240, '#4a5f94', '#e4e2dc', '#7a2a28', 0],
-    [140, 800, 300, '#d8b43a', '#7a2a28', '#f0ebe0', 1],
-    [240, 815, 320, '#27437a', '#e4e2dc', '#efe9dc', 0],
-    [345, 830, 280, '#5fa9a8', '#f0e6cf', '#d9d2c2', 1],
-    [420, 850, 170, '#d9708a', '#f3e8d8', '#7a2a28', 0],
-    [715, 835, 250, '#5a4636', '#c9a25a', '#2d2018', 0],
-    [800, 825, 300, '#b03a30', '#e8c56a', '#efe9dc', 1],
-    [900, 810, 300, '#c4702c', '#27437a', '#3a2c20', 0],
-  ])
-    robed(g, x, y, s, c, t, hat, { tall, flare: 1.4, w: 0.22 });
-  // two-stringed lutes
-  g.strokeStyle = g.fillStyle = '#7d4a22';
-  g.lineWidth = 7;
-  for (const [x, y] of [
-    [700, 730],
-    [905, 660],
+  // low walls behind which the attendants stand
+  for (const s of [-1, 1]) {
+    g.fillStyle = '#8fa0ae';
+    g.fillRect(s < 0 ? 130 : 690, 440, 204, 120);
+    g.fillStyle = '#c3ccd2';
+    g.fillRect(s < 0 ? 124 : 684, 430, 216, 16);
+  }
+  const back = { h: 330, arms: 'fold' };
+  guest(g, 190, 640, { ...back, coat: '#b23a4c', trim: '#e8c56a', dress: '#e4e2dc', hat: 'tall', hatC: '#2f7a78' });
+  guest(g, 282, 640, { ...back, coat: '#3f6f9c', trim: '#dfe6ea', dress: '#cfd8de', hat: 'tall', hatC: '#7a2a28' });
+  guest(g, 752, 640, { ...back, coat: '#23807c', trim: '#e8c56a', dress: '#27437a', hat: 'fur', hatC: '#b03a30' });
+  guest(g, 842, 640, { ...back, coat: '#4a5f94', trim: '#e4e2dc', dress: '#8d5a86', hat: 'fur', hatC: '#27437a' });
+  for (const s of [-1, 1]) {
+    g.fillStyle = '#9fb0bc';
+    g.fillRect(s < 0 ? 130 : 690, 500, 204, 62);
+    g.fillStyle = '#d5dce0';
+    g.fillRect(s < 0 ? 124 : 684, 488, 216, 14);
+  }
+  // the couple. Her veil falls from the tip of the headdress and is spread over the steps
+  g.fillStyle = '#f3f1ec';
+  blob(g, [
+    [470, 150],
+    [490, 190],
+    [500, 330],
+    [500, 585],
+    [420, 596],
+    [300, 588],
+    [262, 560],
+    [330, 470],
+    [400, 370],
+    [440, 250],
+  ]);
+  g.strokeStyle = '#b9c2c6';
+  g.lineWidth = 4;
+  for (const [a, b, c] of [
+    [300, 575, 420],
+    [345, 585, 436],
+    [395, 590, 450],
+    [440, 590, 466],
   ]) {
     g.beginPath();
-    g.ellipse(x, y, 20, 30, 0.6, 0, 7);
-    g.fill();
-    line(g, [
-      [x, y],
-      [x + 70, y - 90],
-    ]);
+    g.moveTo(470, 210);
+    g.quadraticCurveTo(c, 420, a, b);
     g.stroke();
   }
+  guest(g, 598, 578, {
+    h: 372,
+    arms: 'down',
+    coat: '#f2efe6',
+    trim: '#3f9a98',
+    dress: '#b9652a',
+    under: '#c9973e',
+    hat: 'kalpak',
+    hatC: '#f7f4ec',
+    flare: 0.17,
+  });
+  guest(g, 492, 582, {
+    h: 368,
+    arms: 'fold',
+    coat: '#4fa3a2',
+    trim: '#f3f1ec',
+    dress: '#fbfaf6',
+    under: '#f3efe2',
+    hat: 'bride',
+    hatC: '#fbfaf6',
+    flare: 0.3,
+    ruffles: '#c5cdd0',
+  });
+  // guests on the left, musicians on the right
+  guest(g, 120, 818, { h: 330, coat: '#8a2530', trim: '#e8c56a', dress: '#c3483e', hat: 'fur', hatC: '#5a1f28' });
+  guest(g, 222, 842, {
+    h: 350,
+    coat: '#e0b62f',
+    trim: '#3a3222',
+    dress: '#f1eee5',
+    hat: 'tall',
+    hatC: '#d9e2e2',
+    ruffles: '#bfc6c4',
+    flare: 0.26,
+  });
+  guest(g, 338, 858, {
+    h: 350,
+    arms: 'offer',
+    coat: '#24407c',
+    trim: '#c9a25a',
+    dress: '#4fb0b2',
+    hat: 'scarf',
+    hatC: '#f3f1ec',
+    ruffles: '#2f8f93',
+    flare: 0.27,
+  });
+  guest(g, 436, 868, {
+    h: 200,
+    coat: '#cf3f45',
+    trim: '#f3e8d8',
+    dress: '#ea8fa0',
+    hat: 'fur',
+    hatC: '#d9822f',
+    ruffles: '#c65c74',
+    flare: 0.32,
+  });
+  guest(g, 700, 862, {
+    h: 270,
+    arms: 'lute',
+    coat: '#4b3a31',
+    trim: '#c9a25a',
+    dress: '#6b4a34',
+    hat: 'fur',
+    hatC: '#2f7a4c',
+    flare: 0.3,
+  });
+  guest(g, 806, 856, {
+    h: 340,
+    coat: '#b52b30',
+    trim: '#e8c56a',
+    dress: '#dfe6e8',
+    hat: 'tall',
+    hatC: '#9c2a30',
+    ruffles: '#a9b7bd',
+    flare: 0.25,
+  });
+  guest(g, 906, 836, {
+    h: 350,
+    arms: 'lute',
+    coat: '#e08a2c',
+    trim: '#7a2a28',
+    dress: '#d9b04a',
+    hat: 'scarf',
+    hatC: '#f3f1ec',
+    flare: 0.19,
+  });
   for (let y = 0; y < h; y += 8)
     for (let x = 0; x < w; x += 8) {
       const v = r();

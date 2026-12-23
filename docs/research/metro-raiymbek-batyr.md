@@ -16,6 +16,8 @@ Photos: `reference/metro-raiymbek-batyr/` (011, 013 along the hall; 012 one end;
   that come down the side walls to track level as carved pilasters.
 - E (photo 012, scaled from the 10 m platform) Inner width 17-18 m. Crown about 6.3 m above the platform.
   Vault springs from the side walls about 3 m above platform. Track bed about 1.1 m below platform (standard).
+- V (photos 011, 013) Each rib is a group of three carved bands. The ribs do not cross the crown: they stop at the edges of
+  the glowing panel, which sits at the rib, not between two ribs.
 - E (photos 011, 013) About 11-12 ribs/bays along the hall, spacing about 8-9 m. Each rib about 1.0-1.2 m wide, stepped:
   a plain moulding plus one or two bands of carved scroll ornament, projecting about 0.3 m.
 
@@ -48,6 +50,8 @@ Photos: `reference/metro-raiymbek-batyr/` (011, 013 along the hall; 012 one end;
   cloak, pale blue-green sky, blue water or plain below. Flanked by gold-tan diamond lattice with ornamental borders.
 - V (ru.wiki, news.metro.ru) Raiymbek mosaic over the **north** vestibule stair; a **city panorama** mosaic belongs to the
   **south** vestibule.
+- V (photo 011, enlarged) No arch at this end: the opening under the picture is level, below a straight cornice right across
+  the hall, and the horseman fills the whole height of the field above it, facing left.
 - E Mosaic about 6 m wide x 3 m tall. Make the rider a plain figure, no face (project rule on likenesses).
 
 **Winged-cat end (photo 012; E: south).**

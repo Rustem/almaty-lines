@@ -20,7 +20,8 @@ export function polished(map, a = 0.86, grazing = 0.55) {
   m.customProgramCacheKey = () => 'polished' + grazing;
   return m;
 }
-export const lit = (map, o = {}) => new THREE.MeshBasicMaterial({ map, vertexColors: true, ...o });
+/* light and lit pictures keep the colour they are painted in: tone mapping would turn white into light grey */
+export const lit = (map, o = {}) => new THREE.MeshBasicMaterial({ map, vertexColors: true, toneMapped: false, ...o });
 export const stone = (map, o = {}) => L({ map, ...o });
 
 /* materials every station uses; made once */
@@ -85,7 +86,7 @@ export function mats() {
     plain: L({}),
     steel: new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x888888, shininess: 40 }),
     ribs: L({ map: ribs }),
-    glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
+    glow: lit(null),
     glass: L({ transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }),
     tactile: L({ map: tactile }),
     bed: L({ map: bed }),
@@ -99,7 +100,7 @@ export const isShared = (m) => Object.values(mats()).includes(m);
 
 /* A strip with smooth shading: pts are [x, y] of a cross-section, drawn from z0 to z1.
    o: c colour, or (i, z) => [r, g, b] factors; inside: [x, y] the side that is seen; us, vs: metres per texture repeat
-   along and across; n: pieces along z; rise(z): lifts the whole section (escalators) */
+   along and across, u0: z where the texture starts; n: pieces along z; rise(z): lifts the whole section (escalators) */
 export function sweep(B, mat, pts, z0, z1, o = {}) {
   const b = B.buf(mat, 0, 0),
     n = o.n || 1,
@@ -130,7 +131,7 @@ export function sweep(B, mat, pts, z0, z1, o = {}) {
       const t = o.tint ? o.tint(i / (m - 1), z) : 1;
       b.p.push(X + pts[i][0] * k + z * s, pts[i][1] + up, Z - pts[i][0] * s + z * k);
       b.n.push(N[i][0] * k, N[i][1], -N[i][0] * s);
-      b.u.push(z / (o.us || 1), (V[i] + (o.v0 || 0)) / (o.vs || 1));
+      b.u.push((z - (o.u0 || 0)) / (o.us || 1), (V[i] + (o.v0 || 0)) / (o.vs || 1));
       b.c.push(base[0] * t, base[1] * t, base[2] * t);
     }
   }
@@ -171,11 +172,20 @@ export function roofAt(pts, x) {
   return y;
 }
 /* An upright wall across the hall that fills the section, seen from the side `to` (+1: from larger z).
-   o.floor(x): where it starts (openings), o.uv(x, y) */
+   o.floor(x): where it starts (openings), o.uv(x, y); o.over: how far it runs on behind the vault, so that no gap is
+   left where the two outlines are cut into different pieces */
 export function gable(B, mat, x0, x1, top, z, to, o = {}) {
   const n = o.n || 24,
     uv = o.uv || ((x, y) => [x / (o.s || 1), y / (o.s || 1)]),
-    lo = o.floor || (() => 0);
+    lo = o.floor || (() => 0),
+    over = o.over || 0,
+    // both pieces beside an upright joint use one height, unless the outline really jumps there
+    at = (f, x, d) => {
+      const e = (x1 - x0) * 1e-5,
+        p = f(Math.min(x1 - e, Math.max(x0 + e, x + d * e))),
+        q = f(Math.min(x1 - e, Math.max(x0 + e, x - d * e)));
+      return Math.abs(p - q) < 0.06 ? (p + q) / 2 : p;
+    };
   let xs = [];
   for (let i = 0; i <= n; i++) xs.push(x0 + ((x1 - x0) * i) / n);
   if (o.cuts) xs = [...xs, ...o.cuts].sort((a, b) => a - b);
@@ -183,11 +193,10 @@ export function gable(B, mat, x0, x1, top, z, to, o = {}) {
     const a = xs[i],
       b = xs[i + 1];
     if (b - a < 1e-4) continue;
-    const e = (b - a) * 0.001,
-      ya = lo(a + e),
-      yb = lo(b - e),
-      ta = top(a + e),
-      tb = top(b - e);
+    const ya = at(lo, a, 1),
+      yb = at(lo, b, -1),
+      ta = at(top, a, 1) + over,
+      tb = at(top, b, -1) + over;
     if (ta <= ya + 0.001 && tb <= yb + 0.001) continue;
     B.quad(mat, [a, ya, z], [b, yb, z], [b, Math.max(yb, tb), z], [a, Math.max(ya, ta), z], [0, 0, to], o.c || '#fff', [
       ...uv(a, ya),
@@ -199,7 +208,8 @@ export function gable(B, mat, x0, x1, top, z, to, o = {}) {
 }
 /* One side of an arcade: a wall that may lean, pierced by equal openings.
    s: side (+1, -1); X(y): distance of its face from the middle; back: distance of its other face;
-   zs: middles of the openings, w: their width, shape(u): height of the opening at u -1..1; frame: width of the surround */
+   zs: middles of the openings, w: their width, shape(u): height of the opening at u -1..1; frame: width of the surround;
+   inner: { from, mat, c, plinth, plinthMat, plinthC }: another lining from that distance on, over a plinth */
 export function arcade(B, o) {
   const { s, X, back, z0, z1, top, zs, w, shape, wall, trim } = o,
     N = o.n || 12,
@@ -266,6 +276,28 @@ export function arcade(B, o) {
         o.reveal || o.trimC,
         [0, a[1], 0, b[1], 1, b[1], 1, a[1]],
       );
+      if (o.inner) {
+        // laid just in front of the first lining
+        const q = o.inner,
+          foot = a[1] < 0.01 || b[1] < 0.01,
+          k = (p, d) => [p[1] + mid[1] * d, p[0] + mid[2] * d],
+          strip = (m, y0, y1, d, x1, c) => {
+            const [A, D] = [k([a[0], a[1] < b[1] ? y0 : y1], d), k([b[0], a[1] < b[1] ? y1 : y0], d)];
+            B.quad(m, [s * q.from, ...A], [s * q.from, ...D], [s * x1, ...D], [s * x1, ...A], mid, c, [
+              q.from / us,
+              (A[0] + A[1]) / us,
+              q.from / us,
+              (D[0] + D[1]) / us,
+              x1 / us,
+              (D[0] + D[1]) / us,
+              x1 / us,
+              (A[0] + A[1]) / us,
+            ]);
+          };
+        const [y0, y1] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+        strip(q.mat, foot ? q.plinth : y0, y1, 0.02, back - 0.35, q.c);
+        if (foot) strip(q.plinthMat, 0, q.plinth, 0.04, back - 0.35, q.plinthC);
+      }
       if (!fw) continue;
       const A = [a[0] + out[i][0] * fw, Math.min(top - 0.02, a[1] + out[i][1] * fw)],
         D = [b[0] + out[i + 1][0] * fw, Math.min(top - 0.02, b[1] + out[i + 1][1] * fw)];

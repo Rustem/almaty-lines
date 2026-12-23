@@ -76,6 +76,9 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
   passers-by off it.
 - Stations are built when a train or the player comes near; two are kept. The shiny floor is a mirrored copy of the
   hall under a slightly clear floor, hidden on slow phones (`G.low`).
+- There are no lamps underground. Light is painted: `washed()` in `looks.js` draws a vault's glow and shade as one picture
+  (`lightEvery` metres long), and `lit()` materials skip tone mapping, so white stays white. End walls run on behind the
+  vault (`over` in `gable`) so that no gap opens where the two outlines differ.
 - **Verified** (photos, OpenStreetMap): places and numbers of the 18 entrances, station order, lengths and names, the
   look of the six halls, the glass roof at Auezov Theatre, the front of Zhibek Zholy. **Estimated:** ticket halls, street
   roofs at Raiymbek batyr, Abay and Baikonur, the open stair at Almaly, side platforms of Zhibek Zholy, Almaly and Abay,
