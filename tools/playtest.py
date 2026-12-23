@@ -115,6 +115,10 @@ def sound(page):
     fresh.click('#snd'); fresh.wait_for_timeout(500)
     r = fresh.evaluate('[G.audio.muted, G.audio.ctx.state]')
     check(r == [False, 'running'], 'and on again', r)
+    r = fresh.evaluate("""async () => { const c = G.audio.ctx; await c.suspend(); G.stop = true; let n = 0;
+      for (const k of ['createOscillator', 'createBufferSource']) { const f = c[k].bind(c); c[k] = () => (n++, f()); }
+      for (let i = 0; i < 200; i++) G.step(.05); G.sound('ding'); return [c.state, n]; }""")
+    check(r == ['suspended', 0], 'nothing piles up while the phone holds the audio', r)
     fresh.context.close()
     page.set_default_timeout(120000)
     for name in ('street', 'tram', 'in_tram', 'bells'):

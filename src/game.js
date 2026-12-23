@@ -1376,8 +1376,8 @@ import { sound } from './sound.js';
     if (Math.abs(v.v) > 0.4) return toast('Doors stay shut while moving', '');
     v.v = 0;
     v.doorT = v.doorT ? 0 : 1;
+    if (!v.doorT) return; // shutting is heard by itself, in sound.js
     G.sound('door', v);
-    if (!v.doorT) return;
     let s = null,
       m = 11;
     for (const q of v.path.stops) {

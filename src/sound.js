@@ -16,10 +16,12 @@ import { nearestRoad } from './map.js';
 import { on } from './world.js';
 import { fleet, peds } from './transport.js';
 import { cars } from './streets.js';
-import { KT, cabins, cableY } from './koktobe.js';
+import { KT, PYLONS, APPLE, cabins } from './koktobe.js';
 
 const MASTER = 1.25,
-  GREEN_BAZAAR = [960, -870]; // docs/research/soundscape.md
+  RIDERS = 1.3, // the passengers' murmur in a full tram or bus
+  GREEN_BAZAAR = [960, -870], // docs/research/soundscape.md
+  hill = [[...APPLE, 4]]; // the one fountain heard up on Kok-Tobe (its sound is estimated)
 
 /* ---------- registries ---------- */
 const ones = new Map(),
@@ -201,7 +203,10 @@ function engine(ctx, places) {
     riverLow = noise(true, 'lowpass', 340),
     aryk = noise(false, 'bandpass', 2500, 2),
     fountain = noise(false, 'highpass', 1100),
-    crowd = [noise(true, 'bandpass', 520, 3), noise(true, 'bandpass', 1150, 4)];
+    // people on the pavement, heard with the street; and passengers beside you, heard in the vehicle
+    voices = (to) => [noise(true, 'bandpass', 520, 3, to), noise(true, 'bandpass', 1150, 4, to)],
+    crowd = voices(street),
+    riders = voices(here);
 
   /* one tram, trolleybus or bus: motor (two oscillators), wheels, compressor or squeal */
   const vehicle = () => {
@@ -302,7 +307,7 @@ function engine(ctx, places) {
     babble = 0,
     drop = 0,
     honk = 20,
-    tower = null,
+    along = null, // the cabin's place on the cable last time
     gust = 0.5,
     gustT = 0;
 
@@ -490,7 +495,7 @@ function engine(ctx, places) {
     for (const c of cars) if (c.on && Math.abs(c.x - ear.x) < 150 && Math.abs(c.z - ear.z) < 150) around++;
     const park = !r && !G.gon && on('grass', ear.x, ear.z),
       busy = Math.min(1, around / 24);
-    set(city.g, (0.07 + 0.09 * busy) * snow * (night ? 0.4 : 1) * (park || G.p.top ? 0.6 : 1), 1);
+    set(city.g, (0.085 + 0.11 * busy) * snow * (night ? 0.4 : 1) * (park || G.p.top ? 0.6 : 1), 1);
     set(hiss.g, 0.012 * busy * snow * (night ? 0.4 : 1) * (G.p.top ? 0.3 : 1), 1);
 
     /* cars */
@@ -505,7 +510,7 @@ function engine(ctx, places) {
         s = Math.abs(c.v),
         tc = q.fresh ? 0.3 : 0.12;
       q.fresh = false;
-      set(q.g, near(d, 45) * (0.04 + 0.36 * Math.min(1, s / 11)) * (night ? 0.65 : 1), tc);
+      set(q.g, near(d, 45) * (0.05 + 0.42 * Math.min(1, s / 11)) * (night ? 0.65 : 1), tc);
       set(q.pan, panOf(c.x, c.z));
       set(q.tyre, (500 + s * 55) * (winter ? 0.5 : 1));
       set(q.air, 900 + 5000 * near(d, 45)); // a far car is duller
@@ -624,12 +629,14 @@ function engine(ctx, places) {
         if ((z === KT.B[1]) === !!G.p.top) h = Math.max(h, 0.08 * near(Math.hypot(x - ear.x, z - ear.z), 40));
     set(hum.g.gain, h, 0.3);
     if (G.gon) {
-      const w = G.gon.c.o.w,
-        slope = (cableY(w + 1) - cableY(w - 1)) / 2;
-      if (tower !== null && Math.abs(slope - tower) > 0.025 && w > 20 && w < KT.L - 20)
-        for (let i = 0; i < 6; i++) burst(i * 0.09, 0.08, 0.2 - i * 0.02, 'lowpass', 500, 1, here);
-      tower = slope;
-    } else tower = null;
+      const w = G.gon.c.o.w;
+      // one clatter as the cabin goes over each pylon, up or down
+      if (along !== null && Math.abs(w - along) < 30)
+        for (const p of PYLONS)
+          if (along < p !== w < p)
+            for (let i = 0; i < 6; i++) burst(i * 0.09, 0.08, 0.2 - i * 0.02, 'lowpass', 500, 1, here);
+      along = w;
+    } else along = null;
 
     /* wind: on the hill, up the cable, and a little in winter */
     gustT -= dt;
@@ -670,8 +677,8 @@ function engine(ctx, places) {
     let fa = 0,
       fx = 0,
       fz = 0;
-    if (!winter && !G.p.top)
-      for (const [x, z, size] of places.fountains) {
+    if (!winter)
+      for (const [x, z, size] of G.p.top ? hill : places.fountains) {
         if (Math.abs(x - ear.x) > 80 || Math.abs(z - ear.z) > 80) continue;
         const reach = 24 + Math.min(30, size),
           a = near(Math.max(0, Math.hypot(x - ear.x, z - ear.z) - size), reach) * Math.min(1, 0.45 + size / 20);
@@ -681,7 +688,7 @@ function engine(ctx, places) {
           fz = z;
         }
       }
-    set(fountain.g, fa * 0.22 * (0.9 + 0.1 * rand()), 0.4);
+    set(fountain.g, fa * 0.17 * (0.9 + 0.1 * rand()), 0.4);
     if (fa) set(fountain.pan, panOf(fx, fz), 0.2);
 
     /* the aryk: the open channel beside the street (assumed along every street; estimated) */
@@ -719,18 +726,21 @@ function engine(ctx, places) {
         mx += panOf(q.x, q.z) * k;
       }
     }
-    if (v0) n += v0.pax * 0.25;
     const bz = night ? 0 : near(Math.hypot(GREEN_BAZAAR[0] - ear.x, GREEN_BAZAAR[1] - ear.z), 70);
-    const talk = Math.min(1, n / 7 + bz);
+    const talk = Math.min(1, n / 7 + bz),
+      aboard = v0 ? Math.min(1, v0.pax / 11) : 0;
     babble -= dt;
     if (babble <= 0) {
       babble = 0.17;
       // syllables: each voice jumps to a new loudness and vowel a few times a second
-      crowd.forEach((c, i) => {
-        set(c.g, talk * (rand() < 0.3 ? 0.05 : rr(0.12, 0.36)), 0.05);
-        set(c.f, i ? rr(900, 1600) : rr(350, 700), 0.04);
-        set(c.pan, clamp((n ? mx / n : 0) + (i ? 0.25 : -0.25), -1, 1), 0.3);
-      });
+      const say = (voices, much, mid) =>
+        voices.forEach((c, i) => {
+          set(c.g, much * (rand() < 0.3 ? 0.05 : rr(0.12, 0.36)), 0.05);
+          set(c.f, i ? rr(900, 1600) : rr(350, 700), 0.04);
+          set(c.pan, clamp(mid + (i ? 0.25 : -0.25), -1, 1), 0.3);
+        });
+      say(crowd, talk, n ? mx / n : 0);
+      say(riders, aboard * RIDERS, 0);
     }
 
     /* birds */
@@ -807,6 +817,10 @@ const load = () =>
     .then((d) => d && Object.assign(places, d))
     .catch(() => {}));
 
+/* While the phone holds the audio (a call, Siri, another app) its clock stands still: anything scheduled then would
+   pile up and go off all at once later. An offline render counts as hearing. */
+const hearing = () => rendering || live.ctx.state === 'running';
+
 /* the context sleeps while the sound is off or the page is hidden, to spare the battery */
 function wake() {
   if (!live) return;
@@ -848,7 +862,8 @@ export const sound = {
     load();
     document.addEventListener('visibilitychange', wake);
     // phones stop the audio for calls and lock screens: the next touch brings it back
-    addEventListener('pointerdown', wake);
+    // (a finger counts as a gesture only when it lifts)
+    for (const e of ['pointerdown', 'pointerup', 'touchend']) addEventListener(e, wake);
     wake();
   },
   mute(m) {
@@ -859,10 +874,10 @@ export const sound = {
     else wake();
   },
   play(name, at) {
-    if (live && !muted) live.play(name, at);
+    if (live && !muted && hearing()) live.play(name, at);
   },
   update() {
-    if (!live || !look || rendering) return;
+    if (!live || !look || rendering || !hearing()) return;
     const world = look(),
       { time } = world.G,
       dt = clamp(time - last, 0.02, 0.5);

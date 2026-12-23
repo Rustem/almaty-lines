@@ -92,7 +92,8 @@ frame rate drops (`ratio`, `G.low` in `game.js`); keep that safety net.
 
 `sound.js` synthesises everything with Web Audio; there are no recordings. Nothing exists until the player taps
 (`sound.start()` in `start()`); the Sound button mutes and suspends the audio context, as does hiding the page.
-`sound.update()` runs with the HUD, about six times a second, and reads the world itself (vehicles, cars, walkers, the
+While the context is not running (a call, Siri) nothing is scheduled, or it would all go off together afterwards;
+any touch or click wakes it. `sound.update()` runs with the HUD, about six times a second, and reads the world itself (vehicles, cars, walkers, the
 ground underfoot, season, time of day); `game.js` only says where the camera is (`sound.connect`). Looping voices are
 few and fixed (two nearest trams/buses, four nearest cars, beds, water, people); bells, birds and steps are one-shots.
 Inside a vehicle or cabin the street goes through a low-pass filter. Rivers and fountains are real places

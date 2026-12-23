@@ -13,7 +13,8 @@ from harness import *
 
 # Each scene: how to set the world up, and what to do before every 0.16 s of sound.
 HOLD = "for (let i = 0; i < 4; i++) G.step(.04)"
-STREET = "G.winter = false; G.setTod(1, true); G.go({sx: -7, sz: 101, yaw: 0}); adv(100)"
+# an ordinary traffic street with no fountain in reach (KBTU has one 12 m away, which would be most of what is measured)
+STREET = "G.winter = false; G.setTod(1, true); G.go({sx: 300, sz: 100, yaw: 0}); adv(100)"
 
 
 def ride(kind, extra=''):
@@ -32,8 +33,9 @@ def beside(kind):
 SCENES = {
     'street': (STREET, HOLD),
     'walking': (STREET, "key('KeyW', 1); " + HOLD),
-    'snow': ("G.winter = true; G.setTod(0, true); G.go({sx: -7, sz: 101, yaw: 0}); adv(100)", "key('KeyW', 1); " + HOLD),
-    'night': ("G.winter = false; G.setTod(3, true); G.go({sx: -7, sz: 101, yaw: 0}); adv(100)", HOLD),
+    'snow': ("G.winter = true; G.setTod(0, true); G.go({sx: 300, sz: 100, yaw: 0}); adv(100)", "key('KeyW', 1); " + HOLD),
+    'night': ("G.winter = false; G.setTod(3, true); G.go({sx: 300, sz: 100, yaw: 0}); adv(100)", HOLD),
+    'kbtu': ("G.winter = false; G.setTod(1, true); G.go({sx: -7, sz: 101, yaw: 0}); adv(100)", HOLD),
     'park': ("G.winter = false; G.setTod(0, true); G.go({sx: 750, sz: -330, yaw: 1.57}); adv(100)", HOLD),
     'evening': ("G.winter = false; G.setTod(2, true); G.go({sx: 750, sz: -330, yaw: 1.57}); adv(100)", HOLD),
     'crows': ("G.winter = true; G.setTod(1, true); G.go({sx: 750, sz: -330, yaw: 1.57}); adv(100)", HOLD),
