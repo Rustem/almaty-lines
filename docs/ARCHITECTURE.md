@@ -10,7 +10,8 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/map.js` | `H(x, z)` ground height, streets and their names, the network (`net`). |
 | `src/chunks.js` | `City`: streams 256 m squares; near ones get facades, kerbs and collision, far ones one coloured mesh. |
 | `src/world.js` | What you stand on and walk into: `groundAt`, `on('road' / 'water' / 'grass')`, `pushOut`, `solid`. |
-| `src/streets.js` | Cars and walkers on the network; lamps, parked cars and signals per chunk (`furnish`). |
+| `src/streets.js` | Cars on the network, pavements beside streets (`pavement`); lamps, parked cars and signals per chunk (`furnish`). |
+| `src/people/` | The people. `index.js` who is out and what they do, `walk.js` routes and crossings, `paths.js` real footpaths, `look.js` age, face and clothes, `body.js` and `shape.js` the figures, `pose.js` walking and sitting, `crowd.js` drawing. |
 | `src/places.js` | The sights: position, where you arrive, text. |
 | `src/landmarks/` | Places modelled by hand, one file each (`kbtu.js` is the example); `index.js` explains the format. |
 | `src/transport.js` | Lines, stops, rails and wires, vehicle bodies and interiors, `Vehicle`, arrival prediction. |
@@ -18,7 +19,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
-| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json). |
+| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json), `walk.py` (walk.json, run after `net.py`). |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -38,6 +39,7 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 
 - **From OpenStreetMap:** streets, names, footprints, trees, signals, metro and gondola line, trolleybus 19, 5 and 1.
 - **From open elevation data:** ground heights, smoothed.
+- **Footpaths** (`walk.json`): real, including 1,449 crossings. How strongly each kind of path draws people is estimated.
 - **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, trolleybus 1's way back along Tole Bi.
 - **Placeholder:** the tram's route and stops (waits for `docs/research/tram-history.md`), bus 2, building facades,
   every landmark's appearance, the hilltop park's layout, the mountain skyline.
@@ -61,6 +63,14 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
   The three constants per line were fitted by `tools/calibrate.py` against the simulation. Refit
   them whenever routes, speeds or signals change.
 - **Time of day and snow** are a small table of light settings that every material follows.
+- **People** (`src/people/`): about 90 walkers (62 on phones) plus people at stops, on benches and on board, each a
+  unique figure, all in one mesh: one draw call, one for shadows, one for the soft spots underfoot. The CPU writes 8
+  numbers x 4 per person into a small texture; the vertex shader bends the joints. Only the index list changes when
+  someone comes nearer than 12.5 m (about 2,200 triangles) or leaves (about 550). Steps follow the distance walked, so
+  feet do not slide. They wait for red before crossing, and cars and trams stop for people on the road
+  (`crossing` in `streets.js`). To add a place to sit, push `[x, z, yaw, seat height]` to `W.seats` (`world.js`), or
+  give a landmark `seats`. A vehicle's `userData.riders` are empty marks where a passenger may be seated.
+  Look at them with `parade([ids], { far, gap, yaw, walk, sit })` in `tools/look.py`.
 - **The gondola** (`koktobe.js`): cabins on one closed loop, slow through stations, the player walks
   in and out.
 
@@ -68,9 +78,10 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 
 - A near chunk is built on the main thread in one go; a slower phone may hitch. Moving it to a worker is the next step.
 - Start-up spends most of its time painting facade textures, not loading the map.
-- Cars at junctions without signals give way only roughly. Walkers cross without waiting for the light.
+- Cars at junctions without signals give way only roughly.
 - There are no lane markings, crossings or bridges yet, and pavements beside streets appear only where mapped.
-- People are box figures.
+- How busy each place is, and what people wear, are estimates from `docs/research/people.md`. No dogs, umbrellas,
+  street sellers or musicians yet.
 
 ## Performance, as measured
 

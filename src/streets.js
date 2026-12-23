@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
 import { H, map, net } from './map.js';
-import { on } from './world.js';
 import { hash } from './chunks.js';
 
 const CELL = 128;
@@ -10,7 +9,7 @@ let grid; // street pieces by cell, to find those near the player
 function near(x, z, r) {
   if (!grid) {
     grid = new Map();
-    const add = (e, foot) => {
+    for (const e of net.edges) {
       const seen = new Set();
       for (let k = 0; k + 3 < e.p.length; k += 2) {
         const l = Math.hypot(e.p[k + 2] - e.p[k], e.p[k + 3] - e.p[k + 1]),
@@ -22,10 +21,8 @@ function near(x, z, r) {
               Math.floor(lerp(e.p[k + 1], e.p[k + 3], i / n) / CELL),
           );
       }
-      for (const k of seen) (grid.get(k) || grid.set(k, []).get(k)).push(foot ? { foot: e } : { e });
-    };
-    for (const e of net.edges) add(e);
-    for (const s of map.roads) if (s.k === 'pedestrian') add(s, true);
+      for (const k of seen) (grid.get(k) || grid.set(k, []).get(k)).push({ e });
+    }
   }
   const out = [],
     a = Math.floor((x - r) / CELL),
@@ -134,7 +131,7 @@ function choose(c) {
   c.turn = measure(P);
 }
 function spawn(c, p, far) {
-  const opts = near(p.x, p.z, 260).filter((o) => o.e);
+  const opts = near(p.x, p.z, 260);
   for (let t = 0; t < 12 && opts.length; t++) {
     const { e } = opts[(rnd() * opts.length) | 0];
     if (e.k > 4 && rnd() < 0.75) continue;
@@ -223,6 +220,7 @@ function updateCars(dt, G, fleet, green) {
       }
     }
     if (!G.ride && !p.top) look(p.x, p.z, 1.1);
+    for (const w of crossing) if (G.time - w.t < 0.3) look(w.x, w.z, 0.5);
     c.v = c.v < lim ? Math.min(lim, c.v + 2 * dt) : Math.max(lim, c.v - 6 * dt);
     c.still = c.v < 0.1 ? c.still + dt : 0;
     c.age += dt;
@@ -251,11 +249,12 @@ function updateCars(dt, G, fleet, green) {
   carMesh.instanceMatrix.needsUpdate = true;
 }
 
-/* ---------- people: they follow pavements, turn at corners and cross ---------- */
+/* ---------- the pavements people walk on; the walking itself is in people/walk.js ---------- */
+const crossing = []; // people on the road just now, { x, z, t }: cars and trams let them pass
 const FAST = 1.7; // metres from the kerb to the walking line
 function pavement(o, side, d, j) {
   if (o.foot) {
-    const w = Math.max(1, o.foot.w / 2 - 1.5);
+    const w = Math.max(0.5, Math.min(4, o.foot.w / 2 - 0.9));
     return Object.assign(shift(o.foot.p, d, side * w * j, 0, 0), { o, side, d });
   }
   const e = o.e,
@@ -266,69 +265,6 @@ function pavement(o, side, d, j) {
     d,
   });
 }
-/* where a walker goes next; `w` keeps x, z, yaw, line, s */
-function stroll(w, p, first) {
-  const old = w.line;
-  if (old && !first) {
-    if (old.o.foot) {
-      w.line = pavement(old.o, old.side, 1 - old.d, w.j);
-      w.s = 0;
-      return;
-    }
-    const e = old.o.e,
-      n = net.nodes[old.d ? e.b : e.a],
-      opts = [];
-    for (const f of new Set([...n.out.map((q) => net.edges[q[0]]), e]))
-      for (const side of [-1, 1]) {
-        const d = net.nodes[f.a] === n ? 1 : 0,
-          l = pavement({ e: f }, side, d, w.j),
-          r = Math.hypot(l.p[0][0] - w.x, l.p[0][1] - w.z);
-        if (f === e && side === -old.side * 1 && opts.length) continue;
-        opts.push([r, l]);
-      }
-    opts.sort((a, b) => a[0] - b[0]);
-    const pick = opts.filter((q) => q[0] < 24 && q[1].o.e !== e),
-      l = (pick.length ? pick[(rnd() * Math.min(3, pick.length)) | 0] : opts[0])?.[1];
-    if (l) {
-      w.line = l;
-      w.s = 0;
-      return;
-    }
-  }
-  const all = near(p.x, p.z, 110).filter((o) => o.foot || (o.e.k > 0 && o.e.len > 25));
-  for (let t = 0; t < 14 && all.length; t++) {
-    const feet = all.filter((o) => o.foot),
-      o = feet.length && rnd() < 0.55 ? feet[(rnd() * feet.length) | 0] : all[(rnd() * all.length) | 0],
-      l = pavement(o, rnd() < 0.5 ? 1 : -1, rnd() < 0.5 ? 1 : 0, w.j),
-      s = rnd() * l.len,
-      q = point(l, s),
-      r = Math.hypot(q[0] - p.x, q[1] - p.z);
-    if (r > 125 || (!first && r < 45) || on('road', q[0], q[1])) continue;
-    Object.assign(w, { line: l, s, x: q[0], z: q[1], yaw: q[2] });
-    return;
-  }
-  w.line = null;
-}
-function walkOn(w, dt, p) {
-  if (!w.line || Math.hypot(w.x - p.x, w.z - p.z) > 135) stroll(w, p, !w.x);
-  if (!w.line) return;
-  w.s += 0.0001;
-  // aim a little ahead on the line; reaching the start of a new line is how corners and crossings happen
-  let q = point(w.line, w.s),
-    d = Math.hypot(q[0] - w.x, q[1] - w.z);
-  if (d < 1.2) {
-    w.s += w.v * dt + (1.2 - d) * 0.5;
-    if (w.s >= w.line.len) return stroll(w, p, false);
-    q = point(w.line, w.s);
-    d = Math.hypot(q[0] - w.x, q[1] - w.z);
-  }
-  if (d < 0.01) return;
-  const y = Math.atan2(q[0] - w.x, q[1] - w.z);
-  w.yaw += Math.atan2(Math.sin(y - w.yaw), Math.cos(y - w.yaw)) * Math.min(1, dt * 6);
-  w.x += ((q[0] - w.x) / d) * w.v * dt;
-  w.z += ((q[1] - w.z) / d) * w.v * dt;
-}
-
 /* ---------- what stands along the streets, by map chunk ---------- */
 function furnish(solid) {
   const S = map.chunk,
@@ -379,4 +315,4 @@ function furnish(solid) {
   return by;
 }
 
-export { near, cars, carMesh, buildCars, updateCars, walkOn, furnish, grade, point, measure };
+export { near, cars, carMesh, buildCars, updateCars, crossing, pavement, furnish, grade, point, measure };

@@ -1,7 +1,7 @@
 """Plays the parts of the game that must keep working, and fails loudly if one breaks.
 
     python3 tools/playtest.py            # everything, sections in parallel
-    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic
+    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic, people
 
 It drives the real game through its own controls (walk key, HUD buttons) wherever it can, so a
 passing run means a player can do these things, not only that the functions exist.
@@ -101,7 +101,50 @@ def traffic(page):
     check(r['cars'] < .4, 'cars are not gridlocked', f"{r['cars'] * 100:.0f}% stopped")
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic}
+def people(page):
+    """Walkers fill the streets, obey the lights, use the stops, and never pop up in front of the player."""
+    page.evaluate("""async () => { window.at = async (x, z, yaw, n) => { G.go({sx: x, sz: z, yaw}); await G.settle(); adv(n); };
+      window.near = r => peds.filter(w => w.on && Math.hypot(w.x - G.p.x, w.z - G.p.z) < r); }""")
+    r = page.evaluate("""async () => { await at(150, 100, 0, 40); const m = near(130); let kin = 0;
+      for (const w of m) if (w.lead && Math.hypot(w.x - w.lead.x, w.z - w.lead.z) < 2.5) kin++;
+      return {n: m.length, kin, looks: new Set(m.map(w => w.look.h.toFixed(3) + w.look.summer.top + w.look.style)).size, bad: peds.some(w => !Number.isFinite(w.x + w.z + w.yaw + w.ph)) }; }""")
+    check(r['n'] >= 60 and not r['bad'], 'a busy place is full of people', r['n'])
+    check(r['looks'] > .95 * r['n'] and r['kin'] > 5, 'they differ from one another, and some walk together', r)
+    r = page.evaluate("""async () => { let pop = 0, wall = 0, n = 0, steps = 0, slide = 0; const was = peds.map(w => w.on), c = G.cam;
+      for (let i = 0; i < 2400; i++) { G.p.yaw = i * .002; const p0 = peds.map(w => [w.x, w.z, w.ph]); G.step(.05);
+        peds.forEach((w, k) => { if (w.on && !was[k] && w.mode != 'ride' && !fleet.some(v => Math.hypot(v.x - w.x, v.z - w.z) < 9)) {
+            const dx = w.x - c.position.x, dz = w.z - c.position.z, d = Math.hypot(dx, dz);
+            if (d < 95 && (-dx * Math.sin(c.rotation.y) - dz * Math.cos(c.rotation.y)) / d > .6) pop++; }
+          was[k] = w.on;
+          if (i % 40 == 0 && w.on && w.mode == 'walk') { n++; const q = {x: w.x, z: w.z}; city().pushOut(q, .05); if (Math.hypot(q.x - w.x, q.z - w.z) > .15) wall++; } }); }
+      return {pop, wall: wall / n, n}; }""")
+    check(r['pop'] == 0, 'nobody appears out of thin air in front of the player', r['pop'])
+    check(r['wall'] < .02, 'people walk round buildings, not through them', f"{r['wall'] * 100:.1f}% of {r['n']}")
+    r = page.evaluate("""async () => { await at(-176, 113, 0, 20); let lit = 0, wrong = 0, free = 0, hit = 0, waited = 0; const was = peds.map(w => w.mode), green = (g, t) => { const p = t % 26; return g ? p >= 13 && p < 23.5 : p < 10.5; };
+      for (let i = 0; i < 3600; i++) { G.step(.05); peds.forEach((w, k) => { if (!w.on || !w.group) return;
+          if (w.mode == 'wait' && w.waited > 2) waited++;
+          if (w.mode == 'cross' && was[k] == 'wait') { if (w.road.gate < 0) free++; else { lit++; if (green(w.road.gate, G.time)) wrong++; } }
+          if (w.mode == 'cross') for (const c of cars) { const dx = w.x - c.x, dz = w.z - c.z, a = Math.abs(dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)), b = Math.abs(dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)); if (a < .8 && b < 2 && c.v > 1) hit++; }
+          was[k] = w.mode; }); }
+      return {lit, wrong, free, waited, hit}; }""")
+    check(r['lit'] > 5 and r['wrong'] == 0 and r['waited'] > 0, 'people wait for the cars to get red before they cross', r)
+    check(r['hit'] < 20, 'cars let people finish crossing', f"{r['hit']} frames of overlap in 3 minutes")
+    r = page.evaluate("""async () => { const s = stops.find(s => s.path.line == 'trolley' && !s.quiet && s.wait > 2);
+      await at(s.sx - s.rx * -3 + Math.sin(s.yaw) * 12, s.sz + s.rz * 3 + Math.cos(s.yaw) * 12, s.yaw + Math.PI, 20); s.wait = Math.max(s.wait, 4);
+      const q = () => peds.filter(w => w.stop === s), n = q().length, sat = q().filter(w => w.sit).length; let on = 0, off = 0, i = 0; const seen = new Set();
+      for (; i < 9000 && !(on && i % 200 == 199); i++) { G.step(.05); for (const w of peds) if (w.mode == 'board' && !seen.has(w)) { seen.add(w); on++; } }
+      adv(200); return {n, sat, on, left: peds.filter(w => w.mode == 'board').length}; }""")
+    check(r['n'] >= 2, 'people wait at a stop', r)
+    check(r['on'] > 0 and r['left'] == 0, 'and get in when the doors open', r['on'])
+    r = page.evaluate("""async () => { const v = fleet[0]; G.boardV(v, false); adv(40); const n = peds.filter(w => w.on && w.mode == 'ride' && w.place.v === v).length, m = v.g.userData.riders.filter(r => r.visible).length;
+      const y = Math.max(...peds.filter(w => w.on && w.mode == 'ride' && w.place.v === v).map(w => { const [a, b] = v.toLocal(w.x, w.z); return Math.abs(a); })); return [n, m, y]; }""")
+    check(r[0] == r[1] and r[0] > 0 and r[2] < 1.2, 'every passenger on board has a figure in a seat', r)
+    r = page.evaluate("""async () => { const t = performance.now(); for (let i = 0; i < 200; i++) updatePeds(.05, G); const ms = (performance.now() - t) / 200;
+      G.winter = true; adv(120); draw(); G.winter = false; adv(120); return ms; }""")
+    check(r < 4, 'moving everybody costs little', f'{r:.2f} ms a frame here')
+
+
+SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'people': people}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     runs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in names]

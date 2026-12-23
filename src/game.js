@@ -25,10 +25,8 @@ import {
   carMesh,
   buildCars,
   updateCars,
-  buildPeds,
-  updatePeds,
-  peds,
 } from './transport.js';
+import { buildPeds, parade, peds, updatePeds } from './people/index.js';
 import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
 
 {
@@ -2650,7 +2648,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     () => {
       buildCars(world, touch ? 60 : 100);
       buildShade();
-      buildPeds(world, touch ? 55 : 90);
+      buildPeds(world, touch, shadeKit[1]);
       const f = new Float32Array(2700).map((_, i) => (i % 3 === 1 ? rr(-6, 12) : rr(-16, 16))),
         g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(f, 3));
@@ -2768,6 +2766,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       fleet,
       cars,
       peds,
+      parade,
+      updatePeds,
       arrivals,
       updateCars,
       nearestRoad,

@@ -2,6 +2,7 @@
    A model: { x, z, yaw } its frame (local x to the right along the front, z out of the front, seen from inside),
    skins: { osm id: how the streamed footprint is dressed near by, or null to leave it out },
    floors: steps and terraces you can stand on, walls: lines you bump into,
+   seats: [x, z, yaw, height above the floor] where people may sit,
    facades: { name: (g, e, W, H) => paint } extra wall textures, used as skins[].mat or a Batch material,
    build(B, api): the model near by; far(B, api): optional cheap silhouette from about 300 m on (then every skin that is
    null is left out there too), from / to: years it stands (see era.js); api.year is the year shown.
@@ -31,6 +32,7 @@ export function settleLandmarks() {
   for (const m of MODELS) {
     m.base = H(m.x, m.z);
     for (const f of m.floors || []) W.floors.push({ ...f, m, R: Math.hypot(f.x1 - f.x0, f.z1 - f.z0) + 60 });
+    for (const [x, z, yaw, h] of m.seats || []) W.seats.push([...out(m, x, z), yaw + m.yaw, h]);
     for (const [x0, z0, x1, z1] of m.walls || []) {
       const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.8));
       for (let i = 0; i <= n; i++) {
