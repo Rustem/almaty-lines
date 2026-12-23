@@ -20,3 +20,17 @@ Tests and screenshots need Python; the one-time setup is in [CLAUDE.md](CLAUDE.m
 | `reference/`, `assets/`, `data/`, `public/` | Photos, originals, facts and shipped files: see `assets/README.md` |
 | `tools/` | Playtest, screenshots, promo video |
 | `poc/` | The original prototype, unmodified |
+
+## Support
+
+If you enjoy Almaty Lines:
+- ⭐ **Star this repo** to show your support
+- ☕ **[Buy me a coffee](https://buymeacoffee.com/rkamun)** to fuel development
+
+Your support helps keep this project maintained and improved!
+
+## Credits
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The photos in `reference/` belong to
+their authors; names and licences are in the `CREDITS.md` beside them. Everything else is listed in
+[docs/REFERENCES.md](docs/REFERENCES.md).
