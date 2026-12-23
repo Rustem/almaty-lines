@@ -651,7 +651,18 @@ def lineside(page):
         check(not bad, f'{year}: shelters and stop signs stand on pavement', '; '.join(bad) or f'{len(shape)} looked at')
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'sound': sound}
+def places(page):
+    """Nobody arrives inside a wall, or in a building seen from within"""
+    r = page.evaluate("() => LANDMARKS.filter(l => !['gondola', 'koktobe'].includes(l.id)).map(l => [l.id, l.sx, l.sz])")
+    import sys; sys.path.insert(0, str(harness.ROOT / 'tools/osm'))
+    from clear import footprints
+    from shapely.geometry import Point
+    walls = [g for _, g in footprints()]
+    bad = [i for i, x, z in r if any(g.distance(Point(x, z)) < .6 for g in walls)]
+    check(len(r) > 15 and not bad, 'every place is reached in the open', bad or f'{len(r)} places')
+
+
+SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'sound': sound}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     from concurrent.futures import ThreadPoolExecutor
