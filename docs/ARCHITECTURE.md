@@ -13,6 +13,8 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/pool.js` | `Pools`: trees, lamps, parked cars, signals, benches. One draw call per kind for all chunks together. |
 | `src/facades.js` | Ordinary buildings: the one wall material, roofs, balconies, air conditioners, shop signs. |
 | `src/sheets.js` | What those walls look like, painted: 15 types and a shop floor, 16 cells each. |
+| `src/era.js` | `YEAR`, `stands()`, `THEN` (how many cars, lamps, kiosks), and what `public/data/eras.json` changes. See "The year". |
+| `src/cars-then.js`, `src/kiosks.js`, `src/nameplates.js`, `src/cable1967.js` | Only for earlier years: boxy cars, kiosks, corner name plates, the first Kok-Tobe cable car. |
 | `src/world.js` | What you stand on and walk into: `groundAt`, `on('road' / 'water' / 'grass')`, `pushOut`, `solid`. |
 | `src/streets.js` | Cars and walkers on the network; lamps, parked cars and signals per chunk (`furnish`). |
 | `src/places.js` | The sights: position, where you arrive, text. |
@@ -27,6 +29,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/light.js` | Sun position by month and hour, snow line, street lamps, lit windows far off, TV tower lights, rain and snow. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
 | `tools/osm/` | `fetch.mjs` (downloads, once); `bake.py` (city.json and chunks) with `streetscape.py` (pavements, aryks, crossings, paint), `styles.py` (type, colour, shops of a building) and `roofs.py`; then `net.py` (net.json; reads the chunks, so run it after every bake) with `clear.py` (room beside the lines) and `verge.py` (where wire poles and lamps stand); `fetch-range.mjs` and `skyline.py` (range.*, the mountains). |
+| `tools/osm/eras.py` | eras.json; run it after `bake.py` or after editing `data/facts/eras.json`. |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -80,6 +83,19 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - **Estimated:** snow line by month, colours of the slopes, haze strength, lamps, houses, fences, trees and the far ends of streets beyond the map, brown of lawns and yards, share of orange lamps,
   most trees on Kok-Tobe (the map has few, photographs show it wooded), colours of the hills by month,
   colours and rhythm of the tower's show.
+## The year
+
+`?year=1992` or `2000` shows the city of that year; the title screen and the last button in the game set it and reload,
+and `travel()` / `arrive()` bring the player back to the same spot. `main.js` waits for `loadEra()`, which reads
+`eras.json` (only for earlier years) and renames `map.names` and the stops once, so everything that shows a street name
+is right without knowing about years.
+
+- **Buildings:** `chunks.js` hands each chunk to `buildingsThen()` as it arrives. A footprint left out there has no
+  walls, no collision and no far shape. Some get what stood there before instead. A landmark model goes when all
+  footprints in its `skins` are gone; one without footprints uses `from` / `to`.
+- **Baked chunks know nothing about years**, so re-baking them is safe.
+- **Cars:** a second instanced mesh, `carGeo2`, is there only in earlier years. White parts of a car take its paint.
+- **Kok-Tobe:** `KT.old` (before 2015) swaps the supports, stations, cabins and hilltop. Cabins then carry `o.up`.
 
 ## What is real, estimated or placeholder
 

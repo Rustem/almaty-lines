@@ -8,6 +8,8 @@ import { rnd, rr, pick, Batch, canvasTex, solid } from './city.js';
 import { stands } from './era.js';
 import { CLOTH, HAIR, MAXPAX, SKIN, showCrowd, slideDoors, vehicleMesh, VMat } from './vehicles.js';
 import { TOPWALK } from './koktobe.js';
+import { YEAR } from './era.js';
+import { carThen, paintWhite } from './cars-then.js';
 
 // colours are for the map, signs and shelters; the vehicles themselves are in vehicles.js
 const LINES = {
@@ -717,7 +719,7 @@ class Vehicle {
 const beamGeo = new THREE.PlaneGeometry(7, 14).rotateX(-Math.PI / 2).rotateY(Math.PI);
 
 /* ---------- cars ---------- */
-let carGeo;
+let carGeo, carGeo2; // the second model stands beside the first in earlier years
 function buildCars(world, n) {
   const B = new Batch(false),
     w = '#fff',
@@ -756,8 +758,10 @@ function buildCars(world, n) {
   }
   const t = new THREE.Group(),
     [m] = B.build(VMat, t);
-  carGeo = m.geometry;
-  carsOn(world, carGeo, VMat.car, n);
+  carGeo = YEAR < 2010 ? carThen(VMat) : m.geometry;
+  carGeo2 = YEAR < 1997 ? carThen(VMat, true) : YEAR < 2010 ? m.geometry : null;
+  if (YEAR < 2010) paintWhite(VMat.car);
+  carsOn(world, carGeo, VMat.car, n, carGeo2);
 }
 const _m = new THREE.Matrix4(),
   _q = new THREE.Quaternion(),
@@ -904,6 +908,7 @@ export {
   signalGreen,
   Vehicle,
   carGeo,
+  carGeo2,
   cars,
   carMesh,
   buildCars,

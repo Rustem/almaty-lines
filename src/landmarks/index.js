@@ -10,10 +10,15 @@
 import { Batch } from '../city.js';
 import { H, map } from '../map.js';
 import { W, solid } from '../world.js';
-import { YEAR, stands } from '../era.js';
+import { YEAR, stands, unbuilt } from '../era.js';
 
 const files = import.meta.glob(['./*.js', '!./index.js'], { eager: true, import: 'default' });
-export const MODELS = Object.values(files).flat().filter(stands);
+export const MODELS = Object.values(files)
+  .flat()
+  .filter((m) => {
+    const ids = Object.keys(m.skins || {});
+    return stands(m) && !(ids.length && ids.every(unbuilt)); // see data/facts/eras.json
+  });
 export const facades = Object.assign({}, ...MODELS.map((m) => m.facades || {}));
 /* footprints left out at a distance as well, because the model has its own silhouette */
 export const farOut = new Set(

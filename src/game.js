@@ -28,7 +28,8 @@ import {
   weather,
 } from './light.js';
 import { facades, placeLandmarks, settleLandmarks } from './landmarks/index.js';
-import { PLACES as LANDMARKS } from './places.js';
+import { PLACES } from './places.js';
+import { ERA, ERAS, THEN, YEAR, arrive, eraButtons, placesThen } from './era.js';
 import {
   paths,
   stops,
@@ -42,6 +43,7 @@ import {
   signalGreen,
   Vehicle,
   carGeo,
+  carGeo2,
   cars,
   carMesh,
   buildCars,
@@ -51,7 +53,11 @@ import {
   peds,
 } from './transport.js';
 import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
+import { kioskLight, kiosks, placeKiosks, planKiosks } from './kiosks.js';
+import { placePlates, planPlates, plates } from './nameplates.js';
+import { second } from './cars-then.js';
 
+const LANDMARKS = placesThen(PLACES);
 {
   const $ = (id) => document.getElementById(id),
     touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -797,7 +803,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     NIGHT.value = n;
     U.uWet.value = r * (1 - w);
     aloft();
-    for (const m of M.facades) m.emissiveIntensity = n * 1.25;
+    for (const m of M.facades) m.emissiveIntensity = n * 1.25 * THEN.windows;
     M.signs.emissiveIntensity = n * 0.8;
     M.lamp.color.set(n > 0.3 ? 0xfff0d0 : 0xcfd2cc);
     VMat.beam.opacity = n * 0.5;
@@ -811,12 +817,13 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     M.strip.color.set(n > 0.15 ? 0xffd98a : 0xcdb98e);
     if (KC.H) KC.H.bulb.color.set(n > 0.15 ? 0xffd890 : 0xd5d8d6);
     if (glow) {
-      glow.material.opacity = n * 0.8;
+      glow.material.opacity = n * 0.8 * THEN.light;
       glow.material.visible = n > 0.02;
     }
     if (lamps) lamps.visible = n > 0.02;
-    poolM.opacity = n * 0.7;
+    poolM.opacity = n * 0.7 * THEN.light;
     poolM.visible = n > 0.02;
+    kioskLight(n);
     snowMix(w);
     M.brook.visible = w < 0.5; // aryks run from spring to autumn (estimated)
     if (drops) {
@@ -1352,7 +1359,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     nearC = null;
     p.mx = p.mz = 0;
     toast(
-      'Kok-Tobe gondola',
+      `Kok-Tobe ${KT.name}`,
       c.o.end === 'A'
         ? 'Up to the hill. Turn round to see the city open up.'
         : 'Down to Lenina and the Palace of the Republic.',
@@ -1367,8 +1374,8 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       k = Math.cos(o.yaw);
     G.gon = null;
     Object.assign(p, {
-      x: o.x - 2.5 * k,
-      z: o.z + 2.5 * s,
+      x: o.x - KT.exit * k,
+      z: o.z + KT.exit * s,
       top: o.end === 'B',
       vy: 0,
       yaw: o.yaw - Math.PI / 2,
@@ -1386,8 +1393,8 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     if (Math.abs(I.x) + Math.abs(I.y) > 0.05) {
       const fx = Math.sin(r.yaw),
         fz = Math.cos(r.yaw);
-      r.lx = clamp(r.lx + (fx * I.y - fz * I.x) * dt * 1.2, -0.55, 0.55);
-      r.lz = clamp(r.lz + (fz * I.y + fx * I.x) * dt * 1.2, -0.42, 0.42);
+      r.lx = clamp(r.lx + (fx * I.y - fz * I.x) * dt * 1.2, -KT.room[0], KT.room[0]);
+      r.lz = clamp(r.lz + (fz * I.y + fx * I.x) * dt * 1.2, -KT.room[1], KT.room[1]);
     }
     const t = [r.lx, 1.6 - KT.HANG, r.lz],
       e = r.eye;
@@ -2012,10 +2019,10 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       r = G.ride;
     if (p.top || G.gon) {
       txt('st', 'Kök-Töbe');
-      txt('st2', G.gon ? 'gondola' : 'park above the city');
+      txt('st2', G.gon ? KT.name : 'park above the city');
     } else if (s) {
       txt('st', s.en);
-      txt('st2', s.old ? `once ${s.old}` : '');
+      txt('st2', s.now ? `today ${s.now}` : s.old ? `once ${s.old}` : '');
     }
     nearV = null;
     if (!r && !G.gon && !p.top) {
@@ -2054,7 +2061,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     }
     if (G.gon) a0 = G.gon.c.o.end ? 'Step out' : '';
     else if (!r && nearC) {
-      a0 = 'Board gondola';
+      a0 = `Board ${KT.name}`;
       a1 = '';
     }
     txt('a0', a0);
@@ -2096,13 +2103,13 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       if (r.drive && !v.free && v.served === v.next && v.doorT === 0 && v.v > 1) v.pickNext(14);
     } else if (G.gon) {
       const o = G.gon.c.o,
-        up = o.yaw === KT.yaw,
+        up = o.up ?? o.yaw === KT.yaw,
         left = Math.max(0, up ? KT.L - o.w : o.w);
       board = o.end
         ? o.end === 'B'
           ? 'Kok-Tobe station'
           : 'Lower station'
-        : `${up ? 'Kok-Tobe' : 'Lenina'} in ${Math.round((left / 8 + 12) / 5) * 5} s · ${Math.round(cam.position.y - H(...KT.A))} m up`;
+        : `${up ? 'Kok-Tobe' : 'Lenina'} in ${Math.round((left / KT.speed + 12) / 5) * 5} s · ${Math.round(cam.position.y - H(...KT.A))} m up`;
     } else {
       let m = 18,
         q;
@@ -2640,10 +2647,12 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     $('title').classList.add('off');
     setTimeout(() => ($('title').hidden = true), 700);
     $('hud').hidden = false;
-    toast(
-      'KBTU · Old Square',
-      'Trams run along Kunaev Street, ten minutes east. Trolleybus 5 passes one block west, on Abylai Khan.',
-    );
+    if (YEAR < ERAS[0].year) toast(`Almaty, ${ERA.label}`, ERA.t);
+    else
+      toast(
+        'KBTU · Old Square',
+        'Trams run along Kunaev Street, ten minutes east. Trolleybus 5 passes one block west, on Abylai Khan.',
+      );
     hud();
   }
   G.start = start;
@@ -2731,6 +2740,21 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     }
     if (copse[0].instanceColor) copse[0].instanceColor.needsUpdate = true;
   }
+  /* a few equal things of one chunk, shown between n and f metres */
+  const putIn = (g) => (list, geo, mat, n, f, shadow) => {
+    if (!list.length) return;
+    const l = items(list),
+      m = new THREE.InstancedMesh(geo, mat, l.n);
+    m.instanceMatrix.array.set(l.m);
+    if (l.c) m.instanceColor = new THREE.InstancedBufferAttribute(l.c, 3);
+    m.castShadow = !!shadow;
+    m.receiveShadow = true;
+    m.matrixAutoUpdate = false;
+    m.computeBoundingSphere();
+    g.add(m);
+    const c = m.boundingSphere.center;
+    (g.userData.cull ||= []).push({ m, n, f, x: c.x, z: c.z, r: m.boundingSphere.radius * 0.7 });
+  };
   function plant(c, g, near) {
     placeLandmarks(c, g, M, near);
     if (!c.treed) {
@@ -2794,7 +2818,12 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       ['lantern', offRoad(c, P.lanterns)],
     ]) {
       const q = items(l);
-      lightPools(l, kit[k].pool, lit, lampColor);
+      lightPools(
+        l.filter((q) => !q.dead),
+        kit[k].pool,
+        lit,
+        lampColor,
+      );
       for (const n of k === 'lamp' ? ['', 'Head'] : ['', 'Head', 'Glow']) pools.put(k + n, key, q);
     }
     if (lit.i.length) {
@@ -2803,7 +2832,11 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       g.add(m);
     }
     const cars = items(P.parked);
-    pools.put('parked', key, cars);
+    const other = (_, i) => !!carGeo2 && second(i);
+    pools.put('parked', key, items(P.parked.filter((t, i) => !other(t, i))));
+    if (carGeo2) pools.put('parked2', key, items(P.parked.filter(other)));
+    placeKiosks(c, putIn(g), M, city);
+    placePlates(c, g, M);
     pools.put('parkedShade', key, { n: cars.n, m: cars.m, c: null });
     pools.put('signal', key, items(offRoad(c, P.poles)));
     for (const i of [0, 1]) {
@@ -2833,6 +2866,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       if (k === 'lantern') small(k + 'Glow', kit[k].glow, kit.glow, 420, { r: 3, receive: false }); // lampPoints() lights the rest
     }
     small('parked', carGeo, VMat.car, 190, { cast: true, r: 3 });
+    if (carGeo2) small('parked2', carGeo2, VMat.car, 190, { cast: true, r: 3 });
     small('parkedShade', ...shadeKit, 110, { r: 3 });
     small('signal', kit.pole, barkM, 190, { r: 5 });
     for (const j of [0, 1, 2, 3]) small('disc' + j, kit.disc[j % 2], sigM[j], 220, { r: 5, receive: false });
@@ -2883,6 +2917,8 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     () => {
       buildPaths();
       buildLineside(world, M);
+      planKiosks(stops);
+      planPlates();
     },
     () => {
       kit.high = [0, 1, 2].map((k) => crowns(k, [touch ? 34 : 46, touch ? 30 : 40, touch ? 36 : 45][k]));
@@ -2923,7 +2959,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       buildKokTobe(KC);
     },
     () => {
-      buildCars(world, touch ? 60 : 100);
+      buildCars(world, Math.round((touch ? 60 : 100) * THEN.cars));
       buildShade();
       buildPools();
       buildPeds(world, touch ? 55 : 90);
@@ -2968,6 +3004,8 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       d = null;
     }
     load(d);
+    const s = arrive(); // came here from the same place in another year
+    if (s) Object.assign(G.p, { x: s[0], z: s[1], yaw: s[2] });
     let i = 0;
     const next = () => {
       if (i < jobs.length) {
@@ -2979,7 +3017,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
         undergrowth();
         G.ready = true;
         $('go').disabled = false;
-        $('go').textContent = d ? 'Back to the city' : 'Walk out onto Tole Bi';
+        $('go').textContent = d ? 'Back to the city' : `Walk out onto ${YEAR < 1993 ? 'Komsomolskaya' : 'Tole Bi'}`;
         $('load').hidden = true;
         requestAnimationFrame((t) => {
           last = t;
@@ -3018,6 +3056,17 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     G.mute = !G.mute;
     $('snd').textContent = G.mute ? 'Sound off' : 'Sound on';
   };
+  const spot = () => [G.p.x, G.p.z, G.p.yaw];
+  eraButtons($('when'));
+  eraButtons($('erab'), () => (G.p.top ? null : spot()));
+  $('whent').textContent = ERA.t;
+  $('era').textContent = ERA.label;
+  $('era').classList.toggle('then', ERA !== ERAS[0]);
+  $('era').onclick = () => {
+    $('eras').hidden = !$('eras').hidden;
+    $('era').setAttribute('aria-expanded', !$('eras').hidden);
+    $('hud').classList.toggle('choosing', !$('eras').hidden);
+  };
   $('keys').hidden = touch;
   $('touchhelp').hidden = !touch;
   const h = window.claude?.hot;
@@ -3037,6 +3086,9 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       map,
       net,
       W,
+      YEAR,
+      kiosks,
+      plates,
       moveKokTobe,
       paths,
       stops,

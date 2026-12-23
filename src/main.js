@@ -2,8 +2,10 @@
 import './style.css';
 import { loadMap, loadNet } from './map.js';
 import { loadRange } from './range.js';
+import { loadEra } from './era.js';
 
 Promise.all([loadMap(), loadNet(), loadRange()])
+  .then(loadEra)
   .then(() => import('./game.js'))
   .catch((e) => {
     console.error(e);

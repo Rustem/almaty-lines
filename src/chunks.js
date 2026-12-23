@@ -6,6 +6,7 @@ import { col } from './city.js';
 import { farOut, skins } from './landmarks/index.js';
 import { covered, streetscape } from './streetscape.js';
 import { house, squareOf } from './facades.js';
+import { buildingsThen } from './era.js';
 
 const SURF = {
   // material, colour, height above the carriageway, colour from afar
@@ -159,7 +160,7 @@ function ledge(out, a, e, nx, nz, l, top, gy, skin) {
 }
 /* a footprint in a landmark's dress; ordinary ones are drawn by house() in facades.js */
 function building(q, ox, oz, near, out, solids, fine) {
-  const skin = skins.get(q.id); // a landmark's own dress; null: modelled by hand
+  const skin = q.was ? undefined : skins.get(q.id); // a landmark's own dress; null: modelled by hand
   if (skin === null && (near || farOut.has(q.id))) return;
   if (!skin) return house(q, ox, oz, near, out, solids, fine, hash);
   const rings = [q.p, ...(q.o || [])].map((r) => {
@@ -322,6 +323,7 @@ export class City {
       const r = await fetch(`data/c/${c.k}.json`);
       if (!r.ok) throw new Error(r.status);
       c.d = await r.json();
+      buildingsThen(c.d);
       c.d.buildings = c.d.buildings.filter(
         (q) => !this.replaced.has(q.id) && !this.clear?.(c.x + q.p[0] / 10, c.z + q.p[1] / 10),
       );

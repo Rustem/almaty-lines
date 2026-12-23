@@ -4,6 +4,8 @@ import { clamp, lerp } from './math.js';
 import { H, map, net } from './map.js';
 import { on } from './world.js';
 import { hash, onSurface } from './chunks.js';
+import { THEN } from './era.js';
+import { PAINTS, second } from './cars-then.js';
 
 const CELL = 128;
 let grid; // street pieces by cell, to find those near the player
@@ -77,7 +79,7 @@ function point(l, d) {
 let seed = 77;
 const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const cars = [];
-let carMesh;
+let carMesh, carMesh2;
 // e.h: room left on a one-way street for trams or buses coming the other way
 const lanesOf = (e) =>
     e.one ? clamp(e.h ? Math.round((e.l * (e.w - e.h)) / e.w) : e.l, 1, 4) : clamp(Math.round(e.l / 2), 1, 3),
@@ -154,13 +156,19 @@ function spawn(c, p, far) {
   c.on = null;
   c.x = c.z = 1e6;
 }
-function buildCars(world, geo, mat, n) {
+function buildCars(world, geo, mat, n, geo2) {
   carMesh = new THREE.InstancedMesh(geo, mat, n);
   carMesh.castShadow = true;
   carMesh.frustumCulled = false;
   world.add(carMesh);
+  if (geo2) {
+    carMesh2 = new THREE.InstancedMesh(geo2, mat, n); // the other model of the time
+    carMesh2.castShadow = true;
+    carMesh2.frustumCulled = false;
+    world.add(carMesh2);
+  }
   const C = new THREE.Color(),
-    pal = [
+    pal = PAINTS || [
       '#f3f2ee',
       '#f3f2ee',
       '#e4e2da',
@@ -174,10 +182,11 @@ function buildCars(world, geo, mat, n) {
     ];
   for (let i = 0; i < n; i++) {
     cars.push({ i, vm: 8 + rnd() * 5, x: 1e6, z: 1e6, v: 0, yaw: 0, on: null });
-    carMesh.setColorAt(i, C.set(pal[(rnd() * pal.length) | 0]));
+    (carMesh2 && second(i) ? carMesh2 : carMesh).setColorAt(i, C.set(pal[(rnd() * pal.length) | 0]));
   }
 }
-const _m = new THREE.Matrix4(),
+const _none = new THREE.Matrix4().makeScale(0, 0, 0),
+  _m = new THREE.Matrix4(),
   _q = new THREE.Quaternion(),
   _v = new THREE.Vector3(),
   _s = new THREE.Vector3(),
@@ -254,9 +263,16 @@ function updateCars(dt, G, fleet, green) {
   for (const c of cars) {
     const k = c.on ? clamp(c.age / 0.8, 0.01, 1) : 0.001;
     _q.setFromEuler(_e.set(-Math.atan(c.on ? grade(c.x, c.z, c.yaw) : 0), c.yaw, 0));
-    carMesh.setMatrixAt(c.i, _m.compose(_v.set(c.x, c.on ? H(c.x, c.z) : -99, c.z), _q, _s.set(k, k, k)));
+    _m.compose(_v.set(c.x, c.on ? H(c.x, c.z) : -99, c.z), _q, _s.set(k, k, k));
+    if (!carMesh2) carMesh.setMatrixAt(c.i, _m);
+    else {
+      const b = second(c.i);
+      (b ? carMesh2 : carMesh).setMatrixAt(c.i, _m);
+      (b ? carMesh : carMesh2).setMatrixAt(c.i, _none);
+    }
   }
   carMesh.instanceMatrix.needsUpdate = true;
+  if (carMesh2) carMesh2.instanceMatrix.needsUpdate = true;
 }
 
 /* ---------- people: they follow pavements, turn at corners and cross ---------- */
@@ -357,7 +373,7 @@ function furnish(solid) {
       (n === 0 || n === 1 ? b.signals[n] : b[n]).push([x, z, ...r]);
     };
   const away = (yaw, side) => [-Math.cos(yaw) * side, Math.sin(yaw) * side];
-  const paint = ['#e4e2da', '#f3f2ee', '#c9ccce', '#8f9699', '#2c3035', '#17191c', '#8c2f28', '#31546f'];
+  const paint = PAINTS || ['#e4e2da', '#f3f2ee', '#c9ccce', '#8f9699', '#2c3035', '#17191c', '#8c2f28', '#31546f'];
   for (const e of net.edges) {
     const h = (k) => hash(e.i + ':' + k),
       l = measure(Array.from({ length: e.p.length / 2 }, (_, i) => [e.p[i * 2], e.p[i * 2 + 1]])),
@@ -371,6 +387,7 @@ function furnish(solid) {
       for (let s = 16, i = 0; s < e.len - 8; s += e.k < 5 ? 15 : 21, i++) {
         const side = e.one && e.w > 9 ? 1 : i % 2 ? 1 : -1;
         if (side > 0 && e.one && i % 2) continue;
+        if (h('post' + i) > THEN.poles) continue;
         const m = e.lamps?.[i] ?? [0, 0]; // moved off a car park or a driveway, by tools/osm/verge.py
         if (!m) continue;
         const q = at(s + m[0], side * (e.w / 2 + (m[1] ? 0.8 + m[1] / 10 : 0.36))); // between the kerb and the aryk
@@ -382,15 +399,24 @@ function furnish(solid) {
           ...away(q[2], side),
           e.s ?? 'e' + e.i,
           e.w,
+          h('lit' + i) >= THEN.lit, // out of order
         );
       }
     if ((e.k === 6 || e.k === 5) && e.w > 6.4)
       for (let s = A.w / 2 + 10; s < e.len - B.w / 2 - 10; s += 6.4)
         for (const side of [-1, 1]) {
           const r = h(s.toFixed(1) + side);
-          if (r > 0.3) continue;
+          if (r > 0.3 * THEN.parked) continue;
           const q = at(s, side * (e.w / 2 - 1));
-          add('parked', q[0], q[1], 1, q[2] + (side < 0 && !e.one ? Math.PI : 0), 0, paint[(r * 26.6) | 0]);
+          add(
+            'parked',
+            q[0],
+            q[1],
+            1,
+            q[2] + (side < 0 && !e.one ? Math.PI : 0),
+            0,
+            paint[((r / 0.3 / THEN.parked) * (paint.length - 0.02)) | 0],
+          );
           solid(q[0] - 1.1, q[1] - 1.1, q[0] + 1.1, q[1] + 1.1);
         }
     for (const [k, n, end] of [
@@ -443,7 +469,7 @@ function offRoad(c, list) {
         Z = z + oz * d;
       if (X < c.x || Z < c.z || X >= c.x + S || Z >= c.z + S) break;
       if (!free(c, X, Z) || (d && onSurface(c, 'aryk', X, Z))) continue;
-      out.push(Object.assign([X, Z, yaw], { s: q[5] })); // s: the street, which decides the colour of its lamps
+      out.push(Object.assign([X, Z, yaw], { s: q[5], dead: q[7] })); // s: the street, which decides the colour of its lamps
       break;
     }
   }

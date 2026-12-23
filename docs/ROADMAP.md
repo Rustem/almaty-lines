@@ -148,10 +148,12 @@ low-detail city for distance.
 
 Play and look at the city as it was: **Now, 2000, 1990-95**. `src/era.js` holds the year; `?year=1992` works already.
 
-- [ ] Choose the period on the title screen
-- [ ] Landmarks and other buildings appear and disappear by year (`from` / `to`)
-- [ ] Transport of the time: tram network and old rolling stock, no metro before 2011, the old two-cabin Kok-Tobe cable car
-- [ ] Street names, cars, clothes, kiosks, trees and signs of the time
+- [x] Choose the period on the title screen, and in the game, on the same spot
+- [x] Landmarks and other buildings appear and disappear by year (`docs/research/eras.md`; most undated towers go by a rule)
+- [ ] Transport of the time: tram network and old rolling stock, no metro before 2011
+- [x] The old two-cabin Kok-Tobe cable car (before 2015; towers and hilltop estimated)
+- [x] Street names and name plates, cars, kiosks, lamps of the time
+- [ ] Clothes, trees, banners and flags of the time; roads that were not built yet
 - Every dated fact goes in `data/facts/eras.json` with its source and `verified` or `estimated`
 
 ## Phase 6: Making it a game people keep

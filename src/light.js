@@ -122,6 +122,7 @@ export function lampPoints(props, beyond) {
   const put = (seed, k) => c.push(...lampColor(seed).map((v) => v * k));
   for (const b of props.values())
     for (const l of b.lamps) {
+      if (l[7]) continue;
       p.push(l[0] + Math.sin(l[2]) * 1.8, H(l[0], l[1]) + 8.9, l[1] + Math.cos(l[2]) * 1.8);
       put(l[5], l[6] > 17 ? 3.6 : l[6] > 12 ? 2 : 0.75); // the wide avenues are the bright lines
     }

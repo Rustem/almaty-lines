@@ -196,7 +196,7 @@ export function buildRange() {
   float hollow=(t.b*255.-128.)/110.,d=length(r),
     k=vn(w.xz*.0021)*.55+vn(w.xz*.0083)*.45,fine=mix(.5,vn(w.xz*.047),exp(-d*.00018)),h=w.y+sea+(k-.5)*260.;
   // just inside the edge of the map this mesh has not sunk far enough yet and would cover the streets
-  vec2 e_=abs((w.xz-box.xy)/box.zw-.5)*box.zw-box.zw*.5;float in0=max(e_.x,e_.y);if(in0<-.5&&in0>-400.&&length(r.xz)<reach*.8)discard;
+  vec2 e_=abs((w.xz-box.xy)/box.zw-.5)*box.zw-box.zw*.5;float in0=max(e_.x,e_.y);if(in0<-.5&&length(r.xz)<reach*.8)discard;
   // town and gardens, dry foothills, spruce on the shaded slopes, meadows, rock
   vec2 b=(w.xz-box.xy)/box.zw,g=abs(b-.5);float past=max(max(g.x*box.z-box.z*.5,g.y*box.w-box.w*.5),0.);
   vec3 real=texture2D(town,clamp(b,.002,.998),past>0.?4.:0.).rgb;real=mix(real,lawn(real),smoothstep(-.005,.02,real.g-real.r));
