@@ -16,10 +16,10 @@ export const PLACES = [
     'Abay Opera House',
     214,
     765,
-    212,
-    668,
+    231,
+    679,
     'Opened in 1941. Look up past the roof: that is the Zailiysky Alatau.',
-    { yaw: 0 },
+    { yaw: -0.15 },
   ),
   P(
     'cathedral',
@@ -99,7 +99,9 @@ export const PLACES = [
     'A yellow eight-sided tower with a thin green spire, on the corner of Panfilov and Tole Bi.',
     { yaw: 2.3 },
   ),
-  P('tsum', 'TsUM', -120, -700, -108, -655, 'The department store of the 1960s, on the walking part of Zhibek Zholy.'),
+  P('tsum', 'TsUM', -120, -700, -84, -672, 'The department store of the 1960s, on the walking part of Zhibek Zholy.', {
+    yaw: -1.8,
+  }),
   P('bazaar', 'Green Bazaar', 978, -812, 940, -772, 'The big market hall under nine pyramid roofs.', { yaw: 2.75 }),
   P(
     'glory',

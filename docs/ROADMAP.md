@@ -90,8 +90,8 @@ point.
 being told which one it is.
 
 **Status, 23 December 2026:** facades by type, age and colour on every footprint, with shops on real shop streets;
-landmarks modelled from photos, each checked by an independent reviewer. Still plain: Kok-Tobe's park and tower,
-the gondola stations, the Panfilov promenade, Bukhar Zhyrau boulevard. The owner confirms all landmarks together.
+28 landmarks modelled from photos, nearly all checked by an independent reviewer, Kok-Tobe's tower and park among them.
+Still plain: the Panfilov promenade, Bukhar Zhyrau boulevard. The owner confirms all landmarks together.
 
 ## Phase 3: Transport
 
@@ -186,6 +186,8 @@ languages (Russian and Kazakh matter for this audience), saving, loading screens
 and a launch page. The promo-video tool in `tools/reel/` films real gameplay for adverts.
 
 ## Questions for the owner
+
+About single places: `docs/QUESTIONS.md`. What was shown at the first milestone: `docs/milestone-1/index.html`.
 
 Ask these in plain words, with pictures where you can. The first changes almost everything else.
 
