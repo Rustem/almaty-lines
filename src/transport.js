@@ -5,50 +5,15 @@ import { H, KERB, map, nearestRoad, net } from './map.js';
 import { groundAt, hold, on, pushOut } from './world.js';
 import { buildCars as carsOn, carMesh, cars, updateCars as moveCars, walkOn } from './streets.js';
 import { rnd, rr, pick, Batch, canvasTex, solid } from './city.js';
+import { stands } from './era.js';
+import { CLOTH, HAIR, MAXPAX, SKIN, showCrowd, slideDoors, vehicleMesh, VMat } from './vehicles.js';
 import { TOPWALK } from './koktobe.js';
 
-const RED = '#c0322a',
-  CREAM = '#f1e6cc';
+// colours are for the map, signs and shelters; the vehicles themselves are in vehicles.js
 const LINES = {
-  tram: {
-    no: '4',
-    kind: 'Tram',
-    color: '#c0322a',
-    L: 14.4,
-    vmax: 10.5,
-    acc: 1.0,
-    n: 6,
-    a: RED,
-    b: CREAM,
-    stripe: '#e9c25a',
-    head: '4 · ТӨЛЕ БИ – БАЙЗАҚОВ',
-  },
-  trolley: {
-    no: '9',
-    kind: 'Trolleybus',
-    color: '#2b6fb0',
-    L: 11.8,
-    vmax: 11.5,
-    acc: 1.3,
-    n: 3,
-    a: '#2f6ea8',
-    b: '#e9eef0',
-    stripe: '#f3f0e4',
-    head: '9 · ДОСТЫҚ – КБТУ',
-  },
-  bus: {
-    no: '2',
-    kind: 'Bus',
-    color: '#d99a1c',
-    L: 10.6,
-    vmax: 12,
-    acc: 1.15,
-    n: 3,
-    a: '#e0a321',
-    b: '#f4eee0',
-    stripe: '#a4382b',
-    head: '2 · ОПЕРА – БҰҚАР ЖЫРАУ',
-  },
+  tram: { kind: 'Tram', color: '#b98a00', vmax: 11.5, acc: 1.0 },
+  trolley: { kind: 'Trolleybus', color: '#2b6fb0', vmax: 11.5, acc: 1.3 },
+  bus: { kind: 'Bus', color: '#1d8a35', vmax: 12, acc: 1.15 },
 };
 
 /* A closed line from net.json, resampled every metre, with speed limits, stops and signal lines */
@@ -57,6 +22,7 @@ class Path {
     const S = LINES[L.mode],
       pts = L.p;
     this.line = L.mode;
+    this.poles = L.poles || [];
     this.name = `${S.kind} ${L.no}`;
     this.p = [];
     let carry = 0;
@@ -83,6 +49,22 @@ class Path {
       if (d > Math.PI) d = 2 * Math.PI - d;
       this.v[i] = d < 0.03 ? 99 : clamp(1.75 / Math.sqrt(d / 8), 3.2, 99);
     }
+    // rails that leave the carriageway (the Zhetysu loop) lie as high as the ground beside it, each rail by itself
+    this.rail = [-0.76, 0.76].map((o) => {
+      const h = new Float32Array(N);
+      if (L.mode !== 'tram') return h;
+      const off = this.p.map(([x, z], i) => {
+        const d = this.dir(i),
+          q = nearestRoad(x - Math.cos(d) * o, z + Math.sin(d) * o, 14, (r) => r.k !== 'pedestrian');
+        return !q || q.d > q.road.w / 2 - 0.25 ? KERB : 0;
+      });
+      // up before the edge and down after it, never under the ground
+      for (let i = 0; i < N; i++)
+        for (let k = -3; k <= 3; k++)
+          h[i] += Math.max(...[-3, -2, -1, 0, 1, 2, 3].map((j) => off[(i + k + j + N) % N])) / 7;
+      return h;
+    });
+    this.up = this.rail[0].map((h, i) => (h + this.rail[1][i]) / 2);
     this.gates = L.gates.map(([s, phase]) => ({ s: Math.round(s * k) % N, ns: phase === 0 }));
     this.stops = L.stops.map(([n, s]) => {
       const i = Math.round(s * k) % N;
@@ -98,8 +80,16 @@ class Path {
         path: this,
       };
     });
-    const ends = [this.stops[0], this.stops[this.stops.length >> 1]].map((q) => (q?.kk || q?.name || '').toUpperCase());
-    this.S = { ...S, no: L.no, head: `${L.no} · ${ends.join(' – ')}`, n: Math.max(3, Math.round(N / 2100)) };
+    const ends = (L.ends || [this.stops[0], this.stops[this.stops.length >> 1]].map((q) => q?.kk || q?.name || '')).map(
+      (q) => q.toUpperCase().replace(/ (КӨШЕСІ|ДАҢҒЫЛЫ)$/, ''),
+    );
+    this.S = {
+      ...S,
+      look: L.look,
+      no: L.no,
+      head: `${L.no} · ${ends.join(' – ')}`,
+      n: Math.max(3, Math.round(N / 2100)),
+    };
   }
   /* metres from the line to the right-hand kerb */
   kerb(i) {
@@ -145,7 +135,7 @@ class Path {
 const paths = [],
   stops = [];
 function buildPaths() {
-  for (const l of net.lines) paths.push(new Path(l));
+  for (const l of net.lines) if (stands({ from: l.since, to: l.until })) paths.push(new Path(l));
   for (const p of paths) stops.push(...p.stops);
 }
 
@@ -168,7 +158,19 @@ function buildLineside(world, M) {
     fresh = (q, r) => {
       const k = Math.round(q[0] / r) + ',' + Math.round(q[1] / r);
       return !wired.has(k + '|' + r) && wired.add(k + '|' + r);
-    };
+    },
+    track = new Map(), // metres of tram track already drawn
+    laid = (...q) =>
+      q.every(([x, z]) => {
+        const a = Math.round(x),
+          b = Math.round(z);
+        for (let i = -1; i < 2; i++)
+          for (let j = -1; j < 2; j++) {
+            const o = track.get(a + i + ',' + (b + j));
+            if (o && Math.hypot(o[0] - x, o[1] - z) < 0.6) return true;
+          }
+        return false;
+      });
   B.lift = H;
   for (const p of paths) {
     const N = p.len,
@@ -182,15 +184,31 @@ function buildLineside(world, M) {
     if (tram)
       for (let i = 0; i < N; i += 2) {
         const j = Math.min(N, i + 2);
+        if (laid(p.p[i], p.p[j % N])) continue; // another line's track
+        // worn paving between and beside the rails, flush with the road
+        for (const o of [-0.62, 0.62]) {
+          const q = [side(i, o - 0.62), side(i, o + 0.62), side(j, o + 0.62), side(j, o - 0.62)];
+          B.quad(
+            'track',
+            ...q.map((q) => [q[0], 0.012, q[1]]),
+            [0, 1, 0],
+            ['#6d6963', '#67635e', '#726e67'][(i >> 2) % 3],
+          );
+        }
         for (const o of [-0.76, 0.76])
           for (const [h, y, c] of [
             [0.05, 0.03, '#b9bcc0'],
             [0.16, 0.02, '#4a4643'],
           ]) {
-            const q = [side(i, o - h), side(i, o + h), side(j, o + h), side(j, o - h)].map((q) => [q[0], y, q[1]]);
-            B.quad('plain', ...q, [0, 1, 0], c);
+            const q = [side(i, o - h), side(i, o + h), side(j, o + h), side(j, o - h)].map((q, k) => [
+              q[0],
+              y + p.rail[o < 0 ? 0 : 1][k < 2 ? i : j % N],
+              q[1],
+            ]);
+            B.quad('track', ...q, [0, 1, 0], c);
           }
       }
+    if (tram) for (const q of p.p) track.set(Math.round(q[0]) + ',' + Math.round(q[1]), q);
     for (let i = 0; i < N; i += 5) {
       if (!fresh(side(i, 0), 4)) continue;
       for (const o of tram ? [0] : [-0.3, 0.3]) {
@@ -199,16 +217,20 @@ function buildLineside(world, M) {
         w([a[0], 5.75, a[1]], [b[0], 5.75, b[1]]);
       }
     }
-    for (let i = 0; i < N; i += 30) {
-      const bend = Math.abs(Math.sin(p.dir(i + 6) - p.dir(i - 6)));
+    // poles stand at the real kerb, beyond car parks and side roads: found by tools/osm/verge.py
+    for (let k = 0; k < p.poles.length; k += 2) {
+      const i = p.poles[k],
+        bend = Math.abs(Math.sin(p.dir(i + 6) - p.dir(i - 6)));
       if (bend > 0.06 || p.gates.some((g) => p.ahead(g.s, i) < 34 || p.ahead(i, g.s) < 6)) continue;
-      const a = side(i, p.kerb(i) + 0.7);
+      const a = side(i, p.poles[k + 1] / 10);
       if (!fresh(a, 16)) continue;
       B.cyl('plain', a[0], 0, a[1], 0.12, 7, '#6f7b78', 7, 0.08);
       const e = side(i, tram ? 0 : -0.4);
       w([a[0], 6.7, a[1]], [e[0], 5.78, e[1]]);
     }
   }
+  zhetysuPlatform(B);
+  const signs = new Map(); // one picture for every sign that reads the same
   for (const s of stops) {
     const d = s.yaw,
       rx = -Math.cos(d),
@@ -245,33 +267,42 @@ function buildLineside(world, M) {
         solid(X - 0.5, Z - 0.1, X + 0.5, Z + 0.1);
       }
     }
-    const px = s.x + rx * (hw + 0.6) + fx * (s.quiet ? 5.4 : 4),
-      pz = s.z + rz * (hw + 0.6) + fz * (s.quiet ? 5.4 : 4);
+    let px, pz;
+    for (let f = 4; f < 12; f += 1.4) {
+      px = s.x + rx * (hw + 0.6) + fx * f;
+      pz = s.z + rz * (hw + 0.6) + fz * f;
+      if (!poles.some((q) => Math.hypot(q[0] - px, q[1] - pz) < 1.2)) break; // signs of other lines
+    }
+    poles.push([px, pz]);
     B.cyl('plain', px, 0, pz, 0.045, 3, '#d8dbdc', 6);
     s.signX = px;
     s.signZ = pz;
-    const t = canvasTex(
-      256,
-      160,
-      (g, W, H) => {
-        g.fillStyle = '#fffdf5';
-        g.fillRect(0, 0, W, H);
-        g.fillStyle = c;
-        g.fillRect(0, 0, W, 92);
-        g.fillStyle = '#fff';
-        g.font = '800 80px Unbounded,Arial';
-        g.textAlign = 'center';
-        g.fillText({ tram: 'T', trolley: 'Ш', bus: 'A' }[s.path.line] + s.path.S.no, W / 2, 76);
-        g.fillStyle = '#1c1c1c';
-        g.font = '700 25px "Golos Text",Arial';
-        g.fillText(s.kk || s.name, W / 2, 132, 244);
-      },
-      false,
-    );
-    const m = new THREE.Mesh(signGeo, new THREE.MeshLambertMaterial({ map: t })),
-      back = new THREE.Mesh(signGeo, m.material);
-    back.rotation.y = Math.PI;
-    m.add(back);
+    const key = s.path.line + s.path.S.no + (s.kk || s.name),
+      paint = () =>
+        canvasTex(
+          256,
+          160,
+          (g, W, H) => {
+            g.fillStyle = '#fffdf5';
+            g.fillRect(0, 0, W, H);
+            g.fillStyle = c;
+            g.fillRect(0, 0, W, 92);
+            g.fillStyle = '#fff';
+            g.font = '800 80px Unbounded,Arial';
+            g.textAlign = 'center';
+            g.fillText({ tram: 'T', trolley: 'Ш', bus: 'A' }[s.path.line] + s.path.S.no, W / 2, 76);
+            g.fillStyle = '#1c1c1c';
+            g.font = '700 25px "Golos Text",Arial';
+            g.fillText(s.kk || s.name, W / 2, 132, 244);
+          },
+          false,
+        );
+    const m = new THREE.Mesh(signGeo, blank);
+    // two hundred signs: each is painted the first time it comes into view
+    m.onBeforeRender = () => {
+      m.material = signs.get(key) || signs.set(key, new THREE.MeshLambertMaterial({ map: paint() })).get(key);
+      m.onBeforeRender = () => {};
+    };
     m.position.set(px, H(px, pz) + 2.75, pz);
     m.rotation.y = d + Math.PI;
     world.add(m);
@@ -293,10 +324,40 @@ function buildLineside(world, M) {
     world.add(new THREE.LineSegments(g, wm));
   }
 }
-const signGeo = new THREE.PlaneGeometry(1.1, 0.69);
+/* Zhetysu terminus: a low platform of cracked slabs beside the loop, as in the photo of 2008-09. Which side it stood on
+   and its length are estimated. */
+function zhetysuPlatform(B) {
+  const s = stops.find((q) => q.path.line === 'tram' && q.ru === 'Жетысу');
+  if (!s) return;
+  const p = s.path;
+  for (let i = -8; i < 9; i++) {
+    const [x, z] = p.p[(s.s + i * 2 + p.len) % p.len],
+      d = p.dir(s.s + i * 2);
+    B.at(x - Math.cos(d) * 2.75, z + Math.sin(d) * 2.75, d);
+    B.box('plain', 0, 0.1, 0, 2.5, 0.16, 1.94, ['#a5a198', '#989489', '#aca79c'][Math.abs(i * 7) % 3]);
+  }
+  B.at();
+}
+const poles = [],
+  blank = new THREE.MeshLambertMaterial({ color: 0xfffdf5 }),
+  // front and back of a stop sign in one mesh
+  signGeo = (() => {
+    const f = new THREE.PlaneGeometry(1.1, 0.69),
+      g = new THREE.BufferGeometry(),
+      join = (k, n, m) => {
+        const a = f.attributes[k].array;
+        g.setAttribute(k, new THREE.Float32BufferAttribute([...a, ...[...a].map((v, i) => v * m[i % n])], n));
+      };
+    join('position', 3, [-1, 1, -1]);
+    join('normal', 3, [-1, 1, -1]);
+    join('uv', 2, [1, 1]);
+    const ix = [...f.index.array];
+    g.setIndex([...ix, ...ix.map((i) => i + 4)]);
+    return g;
+  })();
 /* arrivals: seconds until each vehicle reaches a stop, from its distance, the stops on the way and
    the junctions. The three rates per line were fitted to the game's own traffic (about 9 s off on average). */
-const RATE = { tram: [0.088, 17.07, 8.96], trolley: [0.099, 13.98, 5.62], bus: [0.103, 11.39, 3.52] };
+const RATE = { tram: [0.115, 12.27, 3.43], trolley: [0.099, 13.88, 5.76], bus: [0.1, 14.0, 4.38] };
 function arrivals(q) {
   const p = q.path,
     r = RATE[p.line],
@@ -323,407 +384,8 @@ const towards = (q) => {
   return s[(s.indexOf(q) + 1) % s.length].name;
 };
 
-/* ---------- vehicle bodies. Local axes: +z forward, -x is the kerb (door) side ---------- */
-const VMat = {};
-function vehicleMesh(kind, S) {
-  const L = S.L,
-    H = L / 2,
-    W = 1.25,
-    B = new Batch(false),
-    inn = '#d8d2c2',
-    tram = kind === 'tram',
-    bus = kind === 'bus';
-  const F0 = 0.34,
-    FL = 0.86,
-    SILL = 1.72,
-    HEAD = 2.62,
-    TOP = 2.98;
-  const doors = tram
-    ? [
-        [-5.2, -3.9],
-        [-0.65, 0.65],
-        [4.2, 5.4],
-      ]
-    : bus
-      ? [
-          [-3.3, -2.0],
-          [3.55, 4.65],
-        ]
-      : [
-          [-4.9, -3.6],
-          [-0.3, 1.0],
-          [4.1, 5.2],
-        ];
-  const skin = (x0, z0, x1, z1, y0, y1, c) => {
-    const nx = z1 - z0,
-      nz = x0 - x1,
-      s = nx * (x0 + x1) + nz * (z0 + z1) < 0 ? -1 : 1,
-      l = Math.hypot(nx, nz),
-      ux = (nx / l) * s,
-      uz = (nz / l) * s;
-    B.quad('v', [x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0], [ux, 0, uz], c);
-    const k = 0.045;
-    B.quad(
-      'v',
-      [x0 - ux * k, y0, z0 - uz * k],
-      [x1 - ux * k, y0, z1 - uz * k],
-      [x1 - ux * k, y1, z1 - uz * k],
-      [x0 - ux * k, y1, z0 - uz * k],
-      [-ux, 0, -uz],
-      inn,
-    );
-  };
-  const glassQ = (x0, z0, x1, z1, y0, y1) =>
-    B.quad(
-      'glass',
-      [x0, y0, z0],
-      [x1, y0, z1],
-      [x1, y1, z1],
-      [x0, y1, z0],
-      [Math.abs(x0 + x1) > 0.1 ? x0 + x1 : 0, 0, z0 + z1],
-      '#fff',
-    );
-  const face = (x0, z0, x1, z1, win = true, pillar = 0.07) => {
-    skin(x0, z0, x1, z1, F0, 1.32, S.a);
-    skin(x0, z0, x1, z1, 1.32, 1.44, S.stripe);
-    skin(x0, z0, x1, z1, 1.44, SILL, tram ? S.b : S.a);
-    skin(x0, z0, x1, z1, HEAD, TOP, S.b);
-    if (!win) return skin(x0, z0, x1, z1, SILL, HEAD, S.b);
-    const l = Math.hypot(x1 - x0, z1 - z0),
-      t = pillar / l,
-      m = (q) => [x0 + (x1 - x0) * q, z0 + (z1 - z0) * q];
-    skin(x0, z0, ...m(t), SILL, HEAD, S.b);
-    skin(...m(1 - t), x1, z1, SILL, HEAD, S.b);
-    glassQ(...m(t), ...m(1 - t), SILL, HEAD);
-  };
-  const e = 0.75,
-    side = (x, gaps) => {
-      let z = -H + e;
-      const end = H - e,
-        cut = [...gaps, [end, end]];
-      for (const [a, b] of cut) {
-        const n = Math.max(1, Math.round((a - z) / 1.45));
-        if (a - z > 0.05)
-          for (let i = 0; i < n; i++) face(x, z + ((a - z) * i) / n, x, z + ((a - z) * (i + 1)) / n, a - z > 0.5);
-        if (b > a) skin(x, a, x, b, HEAD, TOP, S.b);
-        z = b;
-      }
-    };
-  side(W, []);
-  side(-W, doors);
-  const nose = tram ? 0.82 : 0.98;
-  for (const s of [-1, 1]) {
-    face(W, s * (H - e), nose, s * H, true);
-    face(-W, s * (H - e), -nose, s * H, true);
-    face(-nose, s * H, nose, s * H, true, 0.05);
-  }
-  // domed roof
-  const pr = [
-      [W, TOP],
-      [W - 0.1, TOP + 0.14],
-      [0.85, TOP + 0.26],
-      [0.4, TOP + 0.32],
-      [0, TOP + 0.33],
-    ],
-    rc = tram ? '#c9beab' : '#dcdcd6',
-    E = H - 0.55;
-  for (let i = 0; i < 4; i++)
-    for (const s of [-1, 1]) {
-      const a = pr[i],
-        b = pr[i + 1];
-      B.quad(
-        'v',
-        [s * a[0], a[1], -E],
-        [s * a[0], a[1], E],
-        [s * b[0], b[1], E],
-        [s * b[0], b[1], -E],
-        [s * 0.4, 1, 0],
-        rc,
-      );
-      for (const f of [-1, 1]) {
-        const ax = i ? a[0] * 0.82 : nose;
-        B.quad(
-          'v',
-          [s * a[0], a[1], f * E],
-          [s * ax, TOP + (i ? a[1] - TOP : 0) * 0.6, f * H],
-          [s * b[0] * 0.8, TOP + (b[1] - TOP) * 0.6, f * H],
-          [s * b[0], b[1], f * E],
-          [0, 1, f],
-          rc,
-        );
-      }
-    }
-  for (const f of [-1, 1])
-    B.quad('v', [-W, TOP, f * (H - e)], [W, TOP, f * (H - e)], [nose, TOP, f * H], [-nose, TOP, f * H], [0, 1, 0], rc);
-  B.quad(
-    'v',
-    [-W + 0.05, TOP - 0.01, -E],
-    [W - 0.05, TOP - 0.01, -E],
-    [W - 0.05, TOP - 0.01, E],
-    [-W + 0.05, TOP - 0.01, E],
-    [0, -1, 0],
-    '#ece6d6',
-  );
-  B.quad('v', [-W, FL, -E], [W, FL, -E], [W, FL, E], [-W, FL, E], [0, 1, 0], '#7c5e46');
-  B.box('v', 0, 0.3, 0, 2.2, 0.5, L - 1.8, '#25272a');
-  // ends of the floor, seats, rails
-  for (const s of [-1, 1]) {
-    for (let z = -H + 1.4; z < H - 3; z += 0.95) {
-      if (s < 0 && doors.some((d) => z > d[0] - 0.55 && z < d[1] + 0.45)) continue;
-      const c = tram ? '#a26a3a' : bus ? '#7d3f34' : '#3f5f78',
-        w = s > 0 ? 0.86 : 0.5,
-        x = s * (W - 0.08 - w / 2);
-      B.box('v', x, FL, z, w * 0.5, 0.42, 0.3, '#4a4a48');
-      B.box('v', x, FL + 0.42, z, w, 0.08, 0.45, c);
-      B.box('v', x, FL + 0.48, z - 0.22, w, 0.5, 0.07, c);
-    }
-    B.box('v', s * 0.55, 2.72, 0, 0.035, 0.035, L - 3.2, '#d9b13b');
-  }
-  for (const [a, b] of doors)
-    for (const z of [a - 0.08, b + 0.08]) B.cyl('v', -W + 0.42, FL, z, 0.02, 2.05, '#d9b13b', 6);
-  for (const [a, b] of doors) {
-    B.box('v', -W + 0.16, F0, (a + b) / 2, 0.3, 0.26, b - a, '#6f7475');
-    B.box('v', -W + 0.33, F0, (a + b) / 2, 0.04, FL - F0 - 0.005, b - a, '#8c8f8c');
-    B.box('v', -W + 0.06, FL + 0.001, (a + b) / 2, 0.1, 0.01, b - a, '#e0b83a');
-    B.box('v', -W + 0.42, FL + 1.12, b + 0.08, 0.12, 0.2, 0.09, '#b8382c');
-  }
-  for (let z = -H + 1.9; z < H - 3; z += 0.62)
-    for (const s of [-1, 1]) {
-      const x = s * 0.55;
-      B.box('v', x, 2.52, z, 0.012, 0.2, 0.03, '#3a3530');
-      B.box('v', x, 2.43, z, 0.02, 0.02, 0.13, '#efe6d0');
-      for (const q of [-0.055, 0.055]) B.box('v', x, 2.43, z + q, 0.02, 0.1, 0.02, '#efe6d0');
-    }
-  const cz = H - 1.75;
-  B.box('v', 0.55, FL, cz - 0.85, 1.3, 1.05, 0.05, '#b9ad97');
-  B.box('v', 0.62, FL, cz - 0.3, 0.5, 0.5, 0.5, '#333');
-  B.box('v', 0.62, FL + 0.5, cz - 0.52, 0.5, 0.7, 0.1, '#2c2c2c');
-  B.box('v', 0.1, FL, H - 0.72, 2, 0.78, 0.5, '#59605c');
-  B.box('v', 0.55, FL + 0.78, H - 0.75, 0.9, 0.1, 0.4, '#2b2e2e');
-  for (let i = 0; i < 4; i++)
-    B.box('v', 0.25 + i * 0.18, FL + 0.88, H - 0.72, 0.07, 0.05, 0.07, ['#d33', '#3b5', '#fc3', '#eee'][i]);
-  if (tram) {
-    B.box('v', 0.95, FL + 0.75, H - 1.1, 0.22, 0.3, 0.22, '#6c6f6c');
-    B.box('v', 0.9, FL + 1.05, H - 1.1, 0.34, 0.04, 0.05, '#caa24a');
-  }
-  // running gear
-  const wheel = (x, z, r) => {
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * 6.283,
-        b = ((i + 1) / 14) * 6.283,
-        y = r,
-        A = [Math.cos(a) * r, Math.sin(a) * r],
-        D = [Math.cos(b) * r, Math.sin(b) * r],
-        s = Math.sign(x);
-      B.quad(
-        'v',
-        [x, y, z],
-        [x, y + A[1], z + A[0]],
-        [x, y + D[1], z + D[0]],
-        [x, y, z],
-        [s, 0, 0],
-        i % 7 ? '#2a2a2b' : '#3a3a3b',
-      );
-      B.quad(
-        'v',
-        [x, y + A[1], z + A[0]],
-        [x - s * 0.3, y + A[1], z + A[0]],
-        [x - s * 0.3, y + D[1], z + D[0]],
-        [x, y + D[1], z + D[0]],
-        [0, Math.sin(a), Math.cos(a)],
-        '#1c1c1d',
-      );
-      const k = 0.5,
-        h = s * 0.012;
-      B.quad(
-        'v',
-        [x + h, y, z],
-        [x + h, y + A[1] * k, z + A[0] * k],
-        [x + h, y + D[1] * k, z + D[0] * k],
-        [x + h, y, z],
-        [s, 0, 0],
-        '#a9adb0',
-      );
-    }
-  };
-  if (tram)
-    for (const z of [-H * 0.55, H * 0.55])
-      for (const q of [-0.85, 0.85]) for (const s of [-1, 1]) wheel(s * 1.0, z + q, 0.36);
-  else for (const z of [-H * 0.52, H * 0.56]) for (const s of [-1, 1]) wheel(s * (W + 0.02), z, 0.49);
-  B.box('v', 0, 0.42, H + 0.04, 1.7, 0.22, 0.12, '#9da2a3');
-  B.box('v', 0, 0.42, -H - 0.04, 1.7, 0.22, 0.12, '#9da2a3'); // bumpers
-  const lampsF = tram ? [0] : [-0.72, 0.72];
-  for (const x of lampsF)
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * 6.283,
-        b = ((i + 1) / 12) * 6.283,
-        r = tram ? 0.19 : 0.14,
-        y = 1.02,
-        z = H + 0.03;
-      B.quad(
-        'head',
-        [x, y, z],
-        [x + Math.cos(a) * r, y + Math.sin(a) * r, z],
-        [x + Math.cos(b) * r, y + Math.sin(b) * r, z],
-        [x, y, z],
-        [0, 0, 1],
-      );
-    }
-  for (const s of [-1, 1]) B.box('tail', s * 0.72, 0.95, -H - 0.02, 0.22, 0.13, 0.05, '#fff');
-  for (let z = -H + 2; z < H - 2; z += 2.2) B.box('inlamp', 0, TOP - 0.05, z, 0.22, 0.04, 1.1, '#fff');
-  if (tram) {
-    for (const s of [-1, 1]) {
-      const y = TOP + 0.35;
-      B.box('v', s * 0.6, y - 0.05, 0, 0.06, 0.06, 1.6, '#444');
-    }
-    B.box('v', 0, 5.68, 0, 1.5, 0.05, 0.12, '#333');
-    for (const f of [-1, 1])
-      for (const s of [-0.55, 0.55]) {
-        B.quad(
-          'v',
-          [s - 0.02, 3.35, 0],
-          [s + 0.02, 3.35, 0],
-          [s + 0.02, 4.5, f * 1.05],
-          [s - 0.02, 4.5, f * 1.05],
-          [0, 0.1, f],
-          '#444',
-        );
-        B.quad(
-          'v',
-          [s - 0.02, 4.5, f * 1.05],
-          [s + 0.02, 4.5, f * 1.05],
-          [s + 0.02, 5.68, 0],
-          [s - 0.02, 5.68, 0],
-          [0, 0.1, f],
-          '#444',
-        );
-        B.quad(
-          'v',
-          [s - 0.02, 3.35, 0],
-          [s + 0.02, 3.35, 0],
-          [s + 0.02, 4.5, f * 1.05],
-          [s - 0.02, 4.5, f * 1.05],
-          [0, -0.1, -f],
-          '#444',
-        );
-      }
-    B.box('v', 0, TOP + 0.3, 3.4, 1.2, 0.3, 1.8, '#8d8778');
-  }
-  if (kind === 'trolley') {
-    B.box('v', 0, TOP + 0.3, -1.4, 1.3, 0.25, 3, '#b9bcb6');
-    B.box('v', 0, TOP + 0.3, 2.8, 1.2, 0.22, 1.8, '#b9bcb6');
-  }
-  if (bus) for (const z of [-2.6, 1.4]) B.box('v', 0, TOP + 0.3, z, 0.8, 0.12, 0.9, '#c9c4b4');
-  const g = new THREE.Group();
-  for (const m of B.build(VMat, g)) if (m.material !== VMat.v) m.castShadow = false;
-  // destination blinds
-  const bt = canvasTex(
-    1024,
-    128,
-    (c, w, h) => {
-      c.fillStyle = '#17191a';
-      c.fillRect(0, 0, w, h);
-      c.fillStyle = '#ffe9a8';
-      c.font = '700 78px "Golos Text",Arial';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(S.head, w / 2, h / 2 + 4, 980);
-    },
-    false,
-  );
-  const bm = new THREE.MeshBasicMaterial({ map: bt }),
-    bf = new THREE.Mesh(new THREE.PlaneGeometry(nose * 1.9, 0.25), bm);
-  bf.position.set(0, 2.8, H + 0.025);
-  g.add(bf);
-  const bs = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.25), bm);
-  bs.position.set(-W - 0.02, 2.8, 2.4);
-  bs.rotation.y = -Math.PI / 2;
-  g.add(bs);
-  // sliding doors
-  g.userData.doors = [];
-  for (const [a, b] of doors)
-    for (const s of [0, 1]) {
-      const w = (b - a) / 2,
-        D = new Batch(false),
-        c = tram ? S.b : S.a;
-      const f = (y0, y1, z0, z1, m) => {
-        D.quad(m, [0, y0, z0], [0, y0, z1], [0, y1, z1], [0, y1, z0], [-1, 0, 0], c);
-        if (m === 'v') D.quad(m, [0.04, y0, z0], [0.04, y0, z1], [0.04, y1, z1], [0.04, y1, z0], [1, 0, 0], inn);
-      };
-      f(F0 + 0.05, 1.35, 0.02, w - 0.02, 'v');
-      f(HEAD - 0.1, HEAD, 0.02, w - 0.02, 'v');
-      f(1.35, HEAD - 0.1, 0.02, 0.09, 'v');
-      f(1.35, HEAD - 0.1, w - 0.09, w - 0.02, 'v');
-      f(1.35, HEAD - 0.1, 0.09, w - 0.09, 'glass');
-      const d = new THREE.Group();
-      D.build(VMat, d, { shadow: false });
-      d.position.set(-W - 0.03, 0, a + s * w);
-      d.userData = { z: a + s * w, dz: (s ? 1 : -1) * (w - 0.1) };
-      g.add(d);
-      g.userData.doors.push(d);
-    }
-  g.userData.doorZ = doors.map((d) => (d[0] + d[1]) / 2);
-  if (kind === 'trolley') {
-    g.userData.poles = [-1, 1].map((s) => {
-      const m = new THREE.Mesh(poleGeo, VMat.pole);
-      m.castShadow = true;
-      g.add(m);
-      return m;
-    });
-  }
-  // riders
-  g.userData.riders = [];
-  const rs = [];
-  for (let z = -H + 1.4; z < H - 3; z += 0.95) {
-    rs.push([0.95, z], [0.55, z]);
-    if (!doors.some((d) => z > d[0] - 0.55 && z < d[1] + 0.45)) rs.push([-0.92, z]);
-  }
-  rs.sort(() => rnd() - 0.5);
-  for (const [x, z] of rs.slice(0, 11)) {
-    const P = new Batch(false),
-      c = pick(CLOTH),
-      sk = pick(SKIN);
-    P.box('v', 0, 0, 0, 0.4, 0.52, 0.24, c, 'b');
-    P.box('v', 0, -0.04, 0.22, 0.36, 0.14, 0.4, '#3a3f4a');
-    P.box('v', 0, 0.55, 0.01, 0.19, 0.24, 0.2, sk);
-    P.box('v', 0, 0.74, -0.02, 0.22, 0.1, 0.24, pick(HAIR));
-    const q = new THREE.Group();
-    P.build(VMat, q, { shadow: false });
-    q.position.set(x, FL + 0.52, z);
-    q.userData.seat = [x, z];
-    g.add(q);
-    g.userData.riders.push(q);
-  }
-  g.userData.seats = rs;
-  g.userData.doorR = doors;
-  // what a person walking inside bumps into: [x0, z0, x1, z1]
-  const W0 = [];
-  for (const [x, z] of rs)
-    if (x !== 0.55) W0.push(x > 0 ? [0.31, z - 0.26, 1.2, z + 0.26] : [-1.2, z - 0.26, -0.67, z + 0.26]);
-  W0.push([-0.1, H - 2.68, 1.3, H]);
-  W0.push([-1.3, H - 1.05, 1.3, H]);
-  W0.push([-1.3, -H, 1.3, -H + 0.35]);
-  g.userData.walls = W0;
-  return g;
-}
-const poleGeo = new THREE.CylinderGeometry(0.022, 0.035, 1, 5).translate(0, 0.5, 0).rotateX(Math.PI / 2);
-const CLOTH = [
-    '#b8433a',
-    '#2f5f8a',
-    '#e2d7bd',
-    '#4d6b4f',
-    '#d39b3c',
-    '#6a4a72',
-    '#37424c',
-    '#c96f8f',
-    '#7aa3b5',
-    '#8b5a3a',
-    '#f0eee6',
-  ],
-  SKIN = ['#e0b08c', '#cf9a74', '#e9c3a4', '#b98560'],
-  HAIR = ['#1d1713', '#2e2019', '#4b3323', '#8d8a86', '#1a1a1c'];
-
-const fleet = [];
+const fleet = [],
+  FLEET = { tram: 1001, trolley: 7000, bus: 5101 }; // fleet numbers start here
 const signalGreen = (t, ns) => {
   const p = t % 26;
   return ns ? p < 10.5 : p >= 13 && p < 23.5;
@@ -734,7 +396,9 @@ class Vehicle {
   constructor(path, s, world) {
     this.path = path;
     this.kind = path.line;
-    this.S = path.S;
+    const n = fleet.filter((o) => o.path === path).length; // its number on the line
+    this.g = vehicleMesh(this.kind, path.S, n, FLEET[this.kind] + fleet.filter((o) => o.kind === this.kind).length);
+    this.S = { ...path.S, ...this.g.userData.size };
     this.s = s;
     this.v = 0;
     this.x = this.z = this.yaw = 0;
@@ -745,14 +409,24 @@ class Vehicle {
     this.free = false;
     this.blend = 0;
     this.pax = 3 + ((rnd() * 6) | 0);
-    this.g = vehicleMesh(this.kind, this.S);
-    this.g.rotation.order = 'YXZ';
+    this.secs = this.g.userData.secs;
+    this.yaws = [0, 0]; // heading and slope of each half; the same twice for a car without a joint
+    this.grades = [0, 0];
     world.add(this.g);
-    this.pickNext();
     this.place();
+    // lines that share a track must not start on top of one another
+    for (
+      let k = 0;
+      k < 40 && fleet.some((o) => o.kind === this.kind && Math.hypot(o.x - this.x, o.z - this.z) < 26);
+      k++
+    ) {
+      this.s = (this.s - 14 + path.len) % path.len;
+      this.place();
+    }
+    this.pickNext();
     this.beam = new THREE.Mesh(beamGeo, VMat.beam);
     this.beam.position.set(0, 0.06, this.S.L / 2 + 7);
-    this.g.add(this.beam);
+    this.secs[0].add(this.beam);
     this.showPax();
   }
   pickNext(skip = 0) {
@@ -767,14 +441,14 @@ class Vehicle {
     }
   }
   showPax() {
-    this.g.userData.riders.forEach((r, i) => {
-      r.visible =
-        i < this.pax &&
-        !(this.hide && Math.hypot(r.userData.seat[0] - this.hide[0], r.userData.seat[1] - this.hide[1]) < 0.8);
-    });
+    const U = this.g.userData,
+      h = this.hide;
+    showCrowd(U, this.pax, h ? U.seats.findIndex((q) => Math.hypot(q[0] - h[0], q[1] - h[1]) < 0.1) : -1, !this.driver);
   }
   place(dt = 0) {
-    if (!this.free) {
+    const J = this.S.joint;
+    if (J) this.bend();
+    else if (!this.free) {
       const k = this.S.L * 0.27;
       this.path.at(this.s + k, _a);
       this.path.at(this.s - k, _b);
@@ -794,55 +468,83 @@ class Vehicle {
       this.z = z;
       this.yaw = y;
     }
-    const l = this.S.L * 0.36,
-      sn = Math.sin(this.yaw) * l,
-      cs = Math.cos(this.yaw) * l,
-      f = H(this.x + sn, this.z + cs),
-      b = H(this.x - sn, this.z - cs);
-    this.y = (f + b) / 2; // ground height under the middle
-    this.grade = (f - b) / (2 * l);
-    this.g.position.set(this.x, this.y, this.z);
-    this.g.rotation.set(-Math.atan(this.grade), this.yaw, 0);
-    for (const d of this.g.userData.doors) {
-      d.position.z = d.userData.z + d.userData.dz * this.door;
-      d.position.x = -1.28 - Math.min(0.05, this.door * 0.3);
+    if (!J) {
+      const l = this.S.L * 0.36,
+        sn = Math.sin(this.yaw) * l,
+        cs = Math.cos(this.yaw) * l,
+        f = H(this.x + sn, this.z + cs),
+        b = H(this.x - sn, this.z - cs);
+      this.y = (f + b) / 2 + (this.free ? 0 : this.path.up[this.s | 0]); // ground height under the middle
+      this.grade = (f - b) / (2 * l);
+      this.yaws[0] = this.yaws[1] = this.yaw;
+      this.grades[0] = this.grades[1] = this.grade;
     }
-    if (this.kind === 'trolley' && !this.free) {
+    this.g.position.set(this.x, this.y, this.z);
+    for (let i = 0; i < this.secs.length; i++) this.secs[i].rotation.set(-Math.atan(this.grades[i]), this.yaws[i], 0);
+    slideDoors(this.g.userData, this.S.hw, this.door);
+    if (this.kind === 'trolley') {
+      const by = this.g.userData.poleY,
+        bz = -0.9,
+        down = this.free;
       this.path.at(this.s - this.S.L * 0.27 - 4.2, _a);
       const h = this.path.dir(this.s - 7.4),
         c = Math.cos(this.yaw),
         n = Math.sin(this.yaw);
-      this.g.userData.poles.forEach((m, i) => {
+      for (let i = 0; i < 2; i++) {
         const o = i ? 0.3 : -0.3,
           wx = _a.x + Math.cos(h) * o - this.x,
           wz = _a.z - Math.sin(h) * o - this.z,
-          lx = wx * c - wz * n,
-          lz = wx * n + wz * c,
-          bx = o,
-          by = 3.5,
-          bz = -1.2;
-        m.position.set(bx, by, bz);
-        const dx = lx - bx,
+          dx = down ? 0 : wx * c - wz * n - o,
           dy = 5.75 - by,
-          dz = lz - bz,
-          l = Math.hypot(dx, dy, dz);
+          dz = down ? -6 : wx * n + wz * c - bz,
+          l = Math.hypot(dx, dy, dz),
+          m = this.g.userData.poles[i];
+        m.position.set(o * c + bz * n, by + bz * this.grade, -o * n + bz * c);
         m.scale.z = l;
-        m.rotation.set(-Math.asin(dy / l), Math.atan2(dx, dz), 0, 'YXZ');
-      });
+        m.rotation.set(-Math.asin(dy / l), this.yaw + Math.atan2(dx, dz), 0);
+      }
     }
   }
+  /* an articulated car: x, z is the joint, each half points along the track on its own side of it */
+  bend() {
+    const r = this.S.L * 0.36;
+    this.path.at(this.s, _b);
+    this.x = _b.x;
+    this.z = _b.z;
+    this.y = H(this.x, this.z) + this.path.up[this.s | 0];
+    for (const i of [0, 1]) {
+      const s = i ? -1 : 1;
+      this.path.at(this.s + r * s, _a);
+      this.yaws[i] = Math.atan2((_a.x - this.x) * s, (_a.z - this.z) * s);
+      this.grades[i] =
+        ((H(_a.x, _a.z) + this.path.up[((this.s + r * s + this.path.len) % this.path.len) | 0] - this.y) * s) / r;
+    }
+    this.yaw = this.yaws[0];
+    this.grade = this.grades[0];
+  }
+  /* heading at a place along the vehicle: it turns gradually across the joint */
+  yawAt(lz) {
+    const [a, b] = this.yaws;
+    if (!this.S.joint || lz > 0.7) return a;
+    if (lz < -0.7) return b;
+    return b + Math.atan2(Math.sin(a - b), Math.cos(a - b)) * (lz / 1.4 + 0.5);
+  }
+  gradeAt(lz) {
+    return this.grades[lz < 0 ? 1 : 0];
+  }
   local(lx, lz, o = {}) {
-    const c = Math.cos(this.yaw),
-      s = Math.sin(this.yaw);
-    o.x = this.x + lx * c + lz * s;
-    o.z = this.z - lx * s + lz * c;
+    const y = this.yaws[lz < 0 ? 1 : 0],
+      t = this.S.joint ? this.yawAt(lz) : y;
+    o.x = this.x + lx * Math.cos(t) + lz * Math.sin(y);
+    o.z = this.z - lx * Math.sin(t) + lz * Math.cos(y);
     return o;
   }
   toLocal(x, z) {
-    const c = Math.cos(this.yaw),
-      s = Math.sin(this.yaw),
-      dx = x - this.x,
-      dz = z - this.z;
+    const dx = x - this.x,
+      dz = z - this.z,
+      y = this.yaws[this.S.joint && dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw) < 0 ? 1 : 0],
+      c = Math.cos(y),
+      s = Math.sin(y);
     return [dx * c - dz * s, dx * s + dz * c];
   }
   update(dt, G) {
@@ -897,7 +599,7 @@ class Vehicle {
           this.req = null;
           const n = this.next,
             off = Math.min(this.pax, (rnd() * 4) | 0),
-            on = Math.min(n.wait, 11 - this.pax + off);
+            on = Math.min(n.wait, MAXPAX - this.pax + off);
           this.pax += on - off;
           n.wait += ((rnd() * 4) | 0) - on;
           n.wait = Math.max(0, n.wait);
@@ -915,9 +617,9 @@ class Vehicle {
           const d = p.ahead(this.s, o.s) - o.S.L / 2 - H;
           if (d < 45 && d > -H) lim = Math.min(lim, brake(Math.max(0, d - 3)));
         }
-      const chk = (x, z, r) => {
+      const chk = (x, z, r, far = 16) => {
         const [a, b] = this.toLocal(x, z);
-        if (Math.abs(a) < 1.5 + r && b > H - 0.5 && b < H + 16) {
+        if (Math.abs(a) < this.S.hw + 0.25 + r && b > H - 0.5 && b < H + far) {
           lim = Math.min(lim, brake(Math.max(0, b - H - 1.6 - r)));
           return b - H < 9;
         }
@@ -931,7 +633,7 @@ class Vehicle {
         if (o.free) chk(o.x, o.z, 2.6);
         else if (o.path !== p && Math.cos(o.yaw - this.yaw) > 0.7) {
           o.local(0, -o.S.L / 2, _a);
-          chk(_a.x, _a.z, 0.8);
+          chk(_a.x, _a.z, 0.8, o.kind === 'tram' && this.kind === 'tram' ? 45 : 16);
         }
       }
       for (const o of cars)
@@ -996,6 +698,7 @@ class Vehicle {
       this.free = true;
       this.steer = 0;
     }
+    this.showPax(); // the driver gets up
   }
   release() {
     this.driver = null;
@@ -1008,6 +711,7 @@ class Vehicle {
     this.v = Math.max(0, this.v);
     this.doorT = 0;
     this.pickNext(3);
+    this.showPax();
   }
 }
 const beamGeo = new THREE.PlaneGeometry(7, 14).rotateX(-Math.PI / 2).rotateY(Math.PI);

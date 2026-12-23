@@ -37,6 +37,7 @@ VIEWS = {
     'tram_stop':    "const s = stops.filter(s => s.path.line == 'tram')[2]; G.go({sx: s.sx, sz: s.sz, yaw: s.yaw + 2.6})",
     'night_street': "G.setTod(3, true); G.go({sx:-230, sz:-66, yaw:1.62})",
     'winter':       "G.setTod(0, true); G.winter = true; G.wint = 1; G.applyLight(); G.go({sx:180, sz:300, yaw:.1})",
+    'winter_track': "G.setTod(1, true); G.winter = true; G.wint = 1; G.applyLight(); G.go({sx:577, sz:100, yaw:.2}); G.p.pitch = -.25",
 }
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]

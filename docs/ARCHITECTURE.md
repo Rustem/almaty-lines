@@ -17,12 +17,13 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/streets.js` | Cars and walkers on the network; lamps, parked cars and signals per chunk (`furnish`). |
 | `src/places.js` | The sights: position, where you arrive, text. |
 | `src/landmarks/` | Places modelled by hand, one file each (`kbtu.js` is the example); `index.js` explains the format. |
-| `src/transport.js` | Lines, stops, rails and wires, vehicle bodies and interiors, `Vehicle`, arrival prediction. |
+| `src/transport.js` | Lines, stops, rails and wires, `Vehicle` (how they move, bend and are boarded), arrival prediction. |
+| `src/vehicles.js` | What trams, trolleybuses and buses look like, outside and inside, by type and year. |
 | `src/koktobe.js` | Gondola on its real line, hilltop park, TV tower. |
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
-| `tools/osm/` | `fetch.mjs` (downloads, once); `bake.py` (city.json and chunks) with `streetscape.py` (pavements, aryks, crossings, paint), `styles.py` (type, colour, shops of a building) and `roofs.py`; then `net.py` (net.json; reads the chunks, so run it after every bake). |
+| `tools/osm/` | `fetch.mjs` (downloads, once); `bake.py` (city.json and chunks) with `streetscape.py` (pavements, aryks, crossings, paint), `styles.py` (type, colour, shops of a building) and `roofs.py`; then `net.py` (net.json; reads the chunks, so run it after every bake) with `clear.py` (room beside the lines) and `verge.py` (where wire poles and lamps stand). |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -46,19 +47,14 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 
 ## What is real, estimated or placeholder
 
-- **From OpenStreetMap:** streets, names, footprints, trees, signals, metro and gondola line, trolleybus 19, 5 and 1.
+- **From OpenStreetMap:** streets, names, footprints, trees, signals, metro and gondola line, trolleybus 19, 5 and 1, bus 12.
+- **From research** (`docs/research/tram-history.md`): tram routes 4 and 6, their street order and stop names; stop places are estimated.
 - **From open elevation data:** ground heights, smoothed.
 - **Mapped street details:** 1,502 crossings, benches, bins, fences and their position, 21 km of ditches, river lines and
   the widths of the Esentai and Kishi Almaty (from the weirs across them), lane counts where tagged.
 - **Rules, not survey** (`tools/osm/streetscape.py`): pavements where none is mapped, 487 km of aryk, which aryks carry
   water, slab bridges, tree rows, lane lines on untagged main streets, channel depth and steps, weir height, looks of all
   fences, lamps, signals and benches. No bus bays are mapped, so there are none.
-- **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, trolleybus 1's way back along Tole Bi.
-- **Placeholder:** the tram's route and stops (waits for `docs/research/tram-history.md`), bus 2, building facades,
-- **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, trolleybus 1's way back along Tole Bi,
-  the type of every ordinary building.
-- **Placeholder:** the tram's route and stops (waits for `docs/research/tram-history.md`), bus 2,
-  every landmark's appearance, the hilltop park's layout, the mountain skyline.
 - Lines are edited in `data/facts/lines.json`; run `tools/osm/net.py`, then `tools/calibrate.py`.
 
 ## Ordinary buildings
@@ -86,6 +82,31 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - Verified: outlines, tagged floors, colours, years, roof shapes, places of business. Estimated: the type, colours without a
   tag, floor heights, balcony rhythm, sun-screen patterns, seeded shops, every courtyard side.
 - `facade()` in `city.js` still makes textures for landmarks. It paints on first use, so unused ones cost nothing.
+- **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, the course of bus 140 and bus 2, where trams
+  turn at the west edge of the map, colours of the older vehicles, all interiors, which trolleybuses ran in 1992 and 2000.
+- **Placeholder:** building facades,
+  every landmark's appearance, the hilltop park's layout, the mountain skyline.
+
+## Transit by year
+
+- `net.json` holds every line of every year with `since` / `until`; `buildPaths` keeps those that ran in `YEAR`.
+- `typeFor` in `vehicles.js` picks the vehicle: yellow articulated tram now, that and the red-and-cream one in 2000, only
+  the red-and-cream one in 1992; low-floor green trolleybus and bus now, the boxy high-floor ones before 2010.
+- To change a type, edit its row in `MODELS`. All vehicles of a type share their geometry; a vehicle adds only its numbers
+  and a range of the shared riders. Each is a few skinned meshes on one skeleton (`vehicleMesh`): sections, door leaves and
+  trolley booms are bones, and one material draws body, inside, lamps and signs, told apart by the attribute `kind`. So a
+  vehicle close by costs 6 draw calls, shadow included. Interiors are drawn within 45 m, or 90 m for the one you ride.
+- `net.py` moves lines sideways where a passing vehicle would come nearer than 0.6 m to a building (`tools/osm/clear.py`),
+  mostly round kiosks and shelters that stand in streets of estimated width. It reports `TOO TIGHT` and fails if a tram has
+  less than 0.5 m, a bus less than 0.3 m. `tools/playtest.py clearance` checks the same with the real vehicles, every year.
+- The long tram is modelled unbent, with z < 0 in its second half. `local`, `toLocal`, `yawAt` and `gradeAt` convert; use
+  them instead of `yaw` for anything at a place inside a vehicle. `S.hw`, `S.floor` and `S.eye` differ by type.
+- Wire poles and street lamps stand off the asphalt: `tools/osm/verge.py` (called by `net.py`) moves each outward past car
+  parks and side roads, or along the street past driveways, and writes the places to `net.json`. Run it again after `bake.py`.
+- Track is the material `track`: its paving whitens in snow like asphalt, whatever lies higher than 16 mm (grooves, rails)
+  stays clear. `dress(..., swept)` does this for any material.
+- Trams run on both tracks in the middle of the street. `h` on a one-way street in `net.json` is the width that cars leave
+  to transit coming the other way. Cars wait behind a tram that stands at a stop.
 
 ## Parts worth keeping
 

@@ -958,7 +958,8 @@ const DRESS = {
   mark: 'float s1=texture2D(uN,vW.xz*.021).r,s2=texture2D(uN,vW.xz*.37).r;c=mix(c*(.72+.4*s2),vec3(.11),smoothstep(.5,.68,s2)*(.35+.6*s1));',
   asph: 'float s1=texture2D(uN,vW.xz*.021).r,s2=texture2D(uN,vW.xz*.0063+.37).r,s3=texture2D(uN,vW.xz*.16).r;c*=.7+.36*s1+.2*s3;float k=1.-smoothstep(0.,.016,abs(s1-.47));c*=1.-.42*k*smoothstep(.42,.62,s2);float p=smoothstep(.655,.665,texture2D(uN,floor(vW.xz*vec2(.9,.9))/.9*.013+.11).r);c*=1.-.24*p;',
 };
-function dress(m, kind, snow = 0) {
+/* `swept`: surfaces higher than that above the ground stay free of snow */
+function dress(m, kind, snow = 0, swept = 0) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uSnow: U.uSnow, uN: U.uN });
     s.vertexShader = s.vertexShader
@@ -971,7 +972,7 @@ function dress(m, kind, snow = 0) {
       )
       .replace(
         '#include <color_fragment>',
-        `#include <color_fragment>\n{vec3 c=diffuseColor.rgb;${DRESS[kind]}c=mix(c,vec3(.86,.89,.95),smoothstep(.35,.75,vUp)*uSnow*${snow.toFixed(2)});diffuseColor.rgb=c;}`,
+        `#include <color_fragment>\n{vec3 c=diffuseColor.rgb;${DRESS[kind]}c=mix(c,vec3(.86,.89,.95),smoothstep(.35,.75,vUp)*uSnow*${snow.toFixed(2)}${swept ? `*step(vW.y,${swept.toFixed(3)})` : ''});diffuseColor.rgb=c;}`,
       );
     if (m.specularMap)
       s.fragmentShader = s.fragmentShader.replace(
@@ -979,7 +980,7 @@ function dress(m, kind, snow = 0) {
         'specularStrength*=.3+.7*pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.2);\n#include <envmap_fragment>',
       );
   };
-  m.customProgramCacheKey = () => kind + snow + !!m.specularMap;
+  m.customProgramCacheKey = () => kind + snow + swept + !!m.specularMap;
   return m;
 }
 const SHOPS = [
@@ -1064,6 +1065,8 @@ function makeMaterials(extra = {}) {
   const decal = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
   const M = {
     plain: dress(L({}), 'plain', 1),
+    // tram track: the paving whitens like the asphalt beside it, trams keep the rails and grooves clear
+    track: dress(L({}), 'plain', 0.32, 0.016),
     asph: surface(
       512,
       (g, S) => {
@@ -1371,6 +1374,7 @@ function makeMaterials(extra = {}) {
     }),
   };
   M.dash.userData.noCast =
+    M.track.userData.noCast =
     M.zebra.userData.noCast =
     M.water.userData.noCast =
     M.foam.userData.noCast =

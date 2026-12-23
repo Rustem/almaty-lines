@@ -63,7 +63,7 @@ point.
 - [x] Streets, footprints, trees, water, real heights, chunk streaming, collision, maps, street names
 - [x] Cars, walkers, signals, trolleybuses, bus and gondola on the real network
 - [ ] Lane markings, crossings, pavements beside every street, bridges, the Esentai's channel
-- [ ] Tram on its researched route
+- [x] Tram on its researched route
 - [ ] Chunk building off the main thread; draw calls under 250 on a busy street
 - [ ] Phone frame rate (needs the owner's phone)
 
