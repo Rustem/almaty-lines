@@ -675,7 +675,8 @@
           "en": {
             "name": "Nauryzbai Batyr Street",
             "short": "Nauryzbai Batyr",
-            "status": "estimated"
+            "status": "estimated",
+            "source": "derived"
           },
           "ru": {
             "name": "улица Наурызбай батыра",
@@ -2641,7 +2642,8 @@
           "en": {
             "name": "Karasai Batyr Street",
             "short": "Karasai Batyr",
-            "status": "estimated"
+            "status": "estimated",
+            "source": "derived"
           },
           "ru": {
             "name": "улица Карасай батыра",
@@ -4831,7 +4833,8 @@
           "en": {
             "name": "Bogenbai Batyr Street",
             "short": "Bogenbai Batyr",
-            "status": "estimated"
+            "status": "estimated",
+            "source": "derived"
           },
           "ru": {
             "name": "улица Богенбай батыра",
@@ -5724,7 +5727,8 @@
           "en": {
             "name": "Seifullin Avenue",
             "short": "Seifullin",
-            "status": "estimated"
+            "status": "estimated",
+            "source": "derived"
           },
           "ru": {
             "name": "проспект Сейфуллина",
