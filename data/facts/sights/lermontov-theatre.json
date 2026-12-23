@@ -1,0 +1,28 @@
+{
+  "slug": "lermontov-theatre",
+  "name": {
+    "en": "Lermontov Russian Drama Theatre",
+    "ru": "Русский театр драмы имени М. Ю. Лермонтова",
+    "kk": "М. Лермонтов атындағы орыс драма театры"
+  },
+  "osm": ["w51267943", "w1368043249"],
+  "x": 77,
+  "z": 1395,
+  "facing": 175,
+  "height_m": {
+    "value": 22,
+    "status": "estimated",
+    "source": "Stage tower, scaled from reference/lermontov-theatre/front-2007.jpg; the front parapet is about 15 m"
+  },
+  "floors": {
+    "value": 3,
+    "status": "verified",
+    "source": "OSM way 51267943 building:levels (the rear face has 5 storeys, ru.wikipedia)"
+  },
+  "built": {
+    "value": 1969,
+    "status": "verified",
+    "source": "https://archcode.kz/objects/view?id=14"
+  },
+  "blurb": "The Lermontov Theatre, 1969: white ribbed panels floating over a band of dark glass above Abay Avenue."
+}

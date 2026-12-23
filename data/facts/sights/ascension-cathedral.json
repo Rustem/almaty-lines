@@ -1,0 +1,12 @@
+{
+  "slug": "ascension-cathedral",
+  "name": { "en": "Ascension Cathedral", "ru": "Вознесенский собор", "kk": "Вознесенск шіркеуі" },
+  "osm": ["w50648292", "w1456470529", "w1456470530", "w1456470531", "w1456470532", "w1456470533", "w1456470534", "w1456470535", "w1456470536", "w1456470537"],
+  "x": 814.1,
+  "z": -337.7,
+  "facing": 265,
+  "height_m": { "value": 54, "status": "verified", "source": "ru.wikipedia (54 m overall); other sources say 44, 46 or 56" },
+  "floors": { "value": 2, "status": "verified", "source": "Two rows of windows on the main body, photos in reference/ascension-cathedral" },
+  "built": { "value": "1904-1907", "status": "verified", "source": "en.wikipedia, Ascension Cathedral, Almaty" },
+  "blurb": "Zenkov's wooden cathedral of 1907, with its diamond-tiled domes, rode out the great earthquake of 1911."
+}

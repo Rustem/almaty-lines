@@ -1,0 +1,12 @@
+{
+  "slug": "palace-republic",
+  "name": { "en": "Palace of the Republic", "ru": "Дворец Республики", "kk": "Республика сарайы" },
+  "osm": ["w53280121", "n2420909713", "w1263428387", "r19873400", "w1458466056", "w1458466031", "w1458466032"],
+  "x": 1321,
+  "z": 1390,
+  "facing": 264,
+  "height_m": { "value": 20, "status": "estimated", "source": "Scaled from reference/palace-republic/palace-2022.jpg; no published height found" },
+  "floors": { "value": 3, "status": "estimated", "source": "OpenStreetMap building:levels on w53280121; not readable from the glass facade" },
+  "built": { "value": 1970, "status": "verified", "source": "https://ru.wikipedia.org/wiki/Дворец_Республики_(Алма-Ата)" },
+  "blurb": "The Palace of the Republic and its great floating roof, with the poet Abay watching over the square."
+}

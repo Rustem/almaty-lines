@@ -1,0 +1,611 @@
+{
+ "routes": [
+  {
+   "mode": "trolleybus",
+   "ref": "1",
+   "osm": [
+    3065307,
+    18433031
+   ],
+   "running": true,
+   "headway_min": 5,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ ; headway estimated: https://transport-almaty.kz/about_project/transport/routes"
+  },
+  {
+   "mode": "trolleybus",
+   "ref": "5",
+   "osm": [
+    18636243
+   ],
+   "running": true,
+   "headway_min": 5,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ ; headway estimated: https://transport-almaty.kz/about_project/transport/routes"
+  },
+  {
+   "mode": "trolleybus",
+   "ref": "6",
+   "osm": [
+    18932297
+   ],
+   "running": true,
+   "headway_min": 10,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ ; headway estimated: OSM interval tag"
+  },
+  {
+   "mode": "trolleybus",
+   "ref": "7",
+   "osm": [
+    19582285
+   ],
+   "running": true,
+   "headway_min": 6,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ ; headway estimated: https://transport-almaty.kz/about_project/transport/routes"
+  },
+  {
+   "mode": "trolleybus",
+   "ref": "9",
+   "osm": [
+    19582286,
+    19795100
+   ],
+   "running": true,
+   "headway_min": 6,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ ; headway estimated: https://transport-almaty.kz/about_project/transport/routes"
+  },
+  {
+   "mode": "trolleybus",
+   "ref": "11",
+   "osm": [
+    19582287
+   ],
+   "running": true,
+   "headway_min": 10,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ ; headway estimated: https://transport-almaty.kz/about_project/transport/routes"
+  },
+  {
+   "mode": "trolleybus",
+   "ref": "12",
+   "osm": [],
+   "running": true,
+   "headway_min": 8,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ ; headway estimated: https://transport-almaty.kz/about_project/transport/routes"
+  },
+  {
+   "mode": "trolleybus",
+   "ref": "19",
+   "osm": [
+    14448769,
+    14449309
+   ],
+   "running": true,
+   "headway_min": 6,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ ; headway estimated: https://transport-almaty.kz/about_project/transport/routes"
+  },
+  {
+   "mode": "trolleybus",
+   "ref": "25",
+   "osm": [
+    14438692,
+    14438693
+   ],
+   "running": true,
+   "headway_min": 5,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ ; headway estimated: https://transport-almaty.kz/about_project/transport/routes"
+  },
+  {
+   "mode": "bus",
+   "ref": "12",
+   "osm": [
+    19321144
+   ],
+   "running": true,
+   "headway_min": 17,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "16",
+   "osm": [
+    19566691,
+    21453171
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "32",
+   "osm": [
+    3014422
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "37",
+   "osm": [
+    19566692
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "48",
+   "osm": [
+    19344612,
+    19566693,
+    21273118
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "59",
+   "osm": [
+    19566694
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "92",
+   "osm": [
+    3014420
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "98",
+   "osm": [
+    19571826
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "99",
+   "osm": [
+    19566695,
+    19579687,
+    19593349
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "112",
+   "osm": [
+    19571827,
+    19593133,
+    19603440
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "126",
+   "osm": [
+    19566696
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "201",
+   "osm": [
+    19566710
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "205",
+   "osm": [],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "206",
+   "osm": [
+    19566711
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "209",
+   "osm": [
+    21494534
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "210",
+   "osm": [
+    21494533
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "224",
+   "osm": [],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://informburo.kz/novosti/kakie-avtobusy-i-trolleibusy-izmeniat-marsruty-v-almaty-15-noiabria"
+  },
+  {
+   "mode": "bus",
+   "ref": "134",
+   "osm": [],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://kz.kursiv.media/2026-06-05/aina-na-dorogi-almaty-vyidut-novye-avtobusy-neprivychnogo-krasnogo-czveta/"
+  },
+  {
+   "mode": "bus",
+   "ref": "140",
+   "osm": [
+    21028272
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://kz.kursiv.media/2026-06-05/aina-na-dorogi-almaty-vyidut-novye-avtobusy-neprivychnogo-krasnogo-czveta/"
+  },
+  {
+   "mode": "bus",
+   "ref": "2",
+   "osm": [
+    3014432
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "4",
+   "osm": [
+    3014421
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "5",
+   "osm": [
+    19780502
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "17",
+   "osm": [
+    3457459,
+    19603436
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "21",
+   "osm": [
+    20638142
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "22",
+   "osm": [
+    19593131,
+    21659783
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "34",
+   "osm": [
+    2367770
+   ],
+   "running": null,
+   "headway_min": 6,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked ; headway estimated: https://transport-almaty.kz/about_project/transport/routes"
+  },
+  {
+   "mode": "bus",
+   "ref": "44",
+   "osm": [
+    5731390,
+    19571822
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "45",
+   "osm": [
+    19344613
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "55",
+   "osm": [
+    3068124
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "56",
+   "osm": [
+    21283316
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "62",
+   "osm": [
+    19571823,
+    19579691
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "66",
+   "osm": [
+    5727022,
+    19571824
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "73",
+   "osm": [
+    19603439
+   ],
+   "running": null,
+   "headway_min": 7,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked ; headway estimated: https://transport-almaty.kz/about_project/transport/routes"
+  },
+  {
+   "mode": "bus",
+   "ref": "79",
+   "osm": [
+    3065299
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "86",
+   "osm": [
+    3014433
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "100",
+   "osm": [
+    2850280
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "105",
+   "osm": [
+    3014431
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "107",
+   "osm": [
+    21390753
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "113",
+   "osm": [
+    19603441,
+    19716168
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "117",
+   "osm": [
+    2006314,
+    3060616,
+    19603442
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "120",
+   "osm": [
+    3428608,
+    21275817
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "121",
+   "osm": [
+    21301016
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "127",
+   "osm": [
+    21269592
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "130",
+   "osm": [
+    21030536
+   ],
+   "running": null,
+   "headway_min": null,
+   "status": "estimated",
+   "source": "OSM relation in the centre; current operation not checked"
+  },
+  {
+   "mode": "bus",
+   "ref": "141",
+   "osm": [
+    19579689,
+    21026333
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/"
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "auezov-theatre",
+  "name": {
+    "en": "Auezov Kazakh Drama Theatre",
+    "ru": "Казахский драматический театр имени М. Ауэзова",
+    "kk": "М. Әуезов атындағы Қазақ драма театры"
+  },
+  "osm": ["w42650899", "w1311709585", "n2410451848", "w1456436534", "w1456436535"],
+  "x": -2049.3,
+  "z": 1563.1,
+  "facing": 175,
+  "height_m": {
+    "value": 22,
+    "status": "estimated",
+    "source": "Scaled from reference/auezov-theatre/front-tyl-2018.jpg against the 63.5 m OSM front; main roof edge above the square. Stage tower about 32 m"
+  },
+  "floors": { "value": 5, "status": "verified", "source": "OSM building:levels on w42650899" },
+  "built": { "value": "1980", "status": "verified", "source": "https://archcode.kz/objects/view?id=8 (company moved in 1981)" },
+  "blurb": "The Auezov Theatre, home of Kazakh drama since 1981: a pale stone crown on tall white pylons above its fountains."
+}

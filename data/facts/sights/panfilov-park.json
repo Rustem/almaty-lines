@@ -1,0 +1,16 @@
+{
+  "slug": "panfilov-park",
+  "name": {
+    "en": "Panfilov Park and the Memorial of Glory",
+    "ru": "Парк имени 28 гвардейцев-панфиловцев, Мемориал Славы",
+    "kk": "28 гвардияшы-панфиловшылар атындағы саябақ, Даңқ мемориалы"
+  },
+  "osm": ["w54658163", "w1458041579", "n9812256546", "w208493040"],
+  "x": 983,
+  "z": -352,
+  "facing": 85,
+  "height_m": { "value": 13, "status": "estimated", "source": "Proportions in Wikimedia Commons photos scaled to the 13 m OSM footprint; top of central bronze, range 11-17" },
+  "floors": { "value": null, "status": "verified", "source": "A sculpture, not a building (OSM building:levels=1 on w1458041579 is not meaningful)" },
+  "built": { "value": 1975, "status": "verified", "source": "https://ru.wikipedia.org/wiki/Мемориал_Славы_(Алма-Ата)" },
+  "blurb": "The Memorial of Glory: bronze Panfilov guardsmen and an eternal flame, among the old trees of Panfilov Park."
+}

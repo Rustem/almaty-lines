@@ -1,0 +1,12 @@
+{
+  "slug": "almaty-2",
+  "name": { "en": "Almaty-2 Railway Station", "ru": "Вокзал Алматы-2", "kk": "Алматы-2 вокзалы" },
+  "osm": ["w142743485", "w1383257686", "w1383257687", "w1383257688", "w1383257689", "w1383257690", "w1248266563", "n1776951610"],
+  "x": -321,
+  "z": -1999,
+  "facing": 175,
+  "height_m": { "value": 14, "status": "estimated", "source": "Scaled from people in the photo https://commons.wikimedia.org/wiki/File:Almaty-2_station.jpg (top of the central attic, without lettering)" },
+  "floors": { "value": 2, "status": "estimated", "source": "Two storeys of windows in the Commons photos; OSM building parts give 1 to 3 levels" },
+  "built": { "value": 1939, "status": "verified", "source": "https://ru.wikipedia.org/wiki/Алматы-2_(станция)" },
+  "blurb": "Almaty-2 station, 1939: the marble gateway to the city, with Abylai Khan on horseback watching over its square."
+}

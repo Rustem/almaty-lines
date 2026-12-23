@@ -1,0 +1,28 @@
+{
+  "slug": "circus",
+  "name": {
+    "en": "Kazakh State Circus",
+    "ru": "Казахский государственный цирк",
+    "kk": "Қазақ мемлекеттік циркі"
+  },
+  "osm": ["w1456279296", "r19921495", "r19921496", "r19921497", "w1456279305", "n13121324233", "w453769175"],
+  "x": -2099,
+  "z": 1839,
+  "facing": 355,
+  "height_m": {
+    "value": 32,
+    "status": "estimated",
+    "source": "scaled from reference/circus/exterior-2018-flickr.jpg against the OSM 68.5 m diameter; OSM r19921497 says 31"
+  },
+  "floors": {
+    "value": 3,
+    "status": "estimated",
+    "source": "ground storey plus the two balcony levels described at https://archcode.kz/objects/view?id=7"
+  },
+  "built": {
+    "value": 1972,
+    "status": "verified",
+    "source": "https://ru.wikipedia.org/wiki/Казахский_государственный_цирк ; https://archcode.kz/objects/view?id=7"
+  },
+  "blurb": "The State Circus, open since 1972: a white drum under a yurt-like roof of little aluminium pyramids."
+}

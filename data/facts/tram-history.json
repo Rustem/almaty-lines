@@ -1,0 +1,693 @@
+{
+ "about": "Almaty tram routes 4 and 6 as they ran in 2013 to 2015, inside the mapped area. Metres, x east, z south, centre of the double track (tracks about 1.6 m either side, estimated). Corners are sharp here: round them to 20 to 25 m. Path runs west to Zhetysu; the return is the same street line, on the other track, after the anticlockwise loop. In stops, status is about the position; names in Russian are verified from captions on the source site, Kazakh names are the street names of today, not seen on tram signs. One point stands for the pair of stops.",
+ "routes": [
+  {
+   "ref": "4",
+   "from": "Aksay-4 (outside the map)",
+   "to": "Zhetysu",
+   "path": [
+    [-3640, 458.7],
+    [-3500, 451.6],
+    [-3250, 427.1],
+    [-3000, 402.6],
+    [-2750, 378.2],
+    [-2500, 352.8],
+    [-2250, 330.4],
+    [-2000, 305.6],
+    [-1750, 281.3],
+    [-1413.2, 249.8],
+    [-1398.4, 400],
+    [-1378.9, 600],
+    [-1359.5, 800],
+    [-1339.9, 1000],
+    [-1321.7, 1193.6],
+    [-1200, 1181.5],
+    [-900, 1150.3],
+    [-600, 1122.8],
+    [-300, 1095.5],
+    [0, 1066.9],
+    [300, 1037.4],
+    [659.8, 1002.0],
+    [650.4, 900],
+    [632.1, 700],
+    [614.1, 500],
+    [595.4, 300],
+    [577.1, 100],
+    [558.2, -100],
+    [541.1, -300],
+    [521.8, -500],
+    [502.4, -700],
+    [478.8, -950.1],
+    [600, -960.4],
+    [800, -978.1],
+    [1000, -996.1],
+    [1200, -1014.1],
+    [1400, -1032.2],
+    [1523.5, -1042.8],
+    [1517.3, -1100],
+    [1506.5, -1200],
+    [1495.8, -1300],
+    [1485.2, -1400],
+    [1474.4, -1500],
+    [1468.0, -1560.0],
+    [1470.0, -1565.0],
+    [1473.0, -1568.0],
+    [1565.0, -1582.0],
+    [1570.0, -1585.0],
+    [1572.0, -1593.0],
+    [1559.0, -1679.0],
+    [1556.0, -1684.0],
+    [1551.0, -1688.0],
+    [1546.0, -1688.0],
+    [1503.0, -1684.0],
+    [1471.0, -1678.0],
+    [1464.0, -1675.0],
+    [1459.0, -1670.0],
+    [1457.0, -1663.0],
+    [1463.7, -1600],
+    [1467.0, -1572.0]
+   ],
+   "stops": [
+    {
+     "name": {
+      "en": "Auezov",
+      "ru": "Ауэзова",
+      "kk": "Әуезов"
+     },
+     "x": -3366.5,
+     "z": 438.5,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Baizakov",
+      "ru": "Байзакова",
+      "kk": "Байзақов"
+     },
+     "x": -2666.1,
+     "z": 369.7,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Mukanov",
+      "ru": "Муканова",
+      "kk": "Мұқанов"
+     },
+     "x": -2381.8,
+     "z": 342.2,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Muratbaev",
+      "ru": "Муратбаева",
+      "kk": "Мұратбаев"
+     },
+     "x": -1987.2,
+     "z": 304.4,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Baitursynov",
+      "ru": "Байтурсынова",
+      "kk": "Байтұрсынұлы"
+     },
+     "x": -1468.7,
+     "z": 255.0,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Nikolsky Market",
+      "ru": "Никольский рынок",
+      "kk": "Никольск базары"
+     },
+     "x": -1375.1,
+     "z": 639.6,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Shevchenko",
+      "ru": "Шевченко",
+      "kk": "Шевченко"
+     },
+     "x": -1327.1,
+     "z": 1135.9,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Masanchi",
+      "ru": "Масанчи",
+      "kk": "Масанчи"
+     },
+     "x": -1010.1,
+     "z": 1161.8,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Seifullin",
+      "ru": "Сейфуллина",
+      "kk": "Сейфуллин"
+     },
+     "x": -750.4,
+     "z": 1136.6,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Nauryzbai Batyr",
+      "ru": "Наурызбай батыра",
+      "kk": "Наурызбай батыр"
+     },
+     "x": -449.9,
+     "z": 1109.1,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Abylai Khan",
+      "ru": "Абылай хана",
+      "kk": "Абылай хан"
+     },
+     "x": -46.0,
+     "z": 1071.3,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Furmanov (now Nazarbayev)",
+      "ru": "Фурманова",
+      "kk": "Фурманов"
+     },
+     "x": 330.1,
+     "z": 1034.4,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Kunaev",
+      "ru": "Кунаева",
+      "kk": "Қонаев"
+     },
+     "x": 604.2,
+     "z": 1007.5,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Kabanbai Batyr",
+      "ru": "Кабанбай батыра",
+      "kk": "Қабанбай батыр"
+     },
+     "x": 625.4,
+     "z": 625.1,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Tole Bi",
+      "ru": "Толе би",
+      "kk": "Төле би"
+     },
+     "x": 573.2,
+     "z": 59.0,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Zhibek Zholy",
+      "ru": "Жибек жолы",
+      "kk": "Жібек жолы"
+     },
+     "x": 499.5,
+     "z": -731.2,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Pushkin",
+      "ru": "Пушкина",
+      "kk": "Пушкин"
+     },
+     "x": 762.0,
+     "z": -974.7,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Green Bazaar",
+      "ru": "Зеленый базар",
+      "kk": "Көк базар"
+     },
+     "x": 900.3,
+     "z": -987.1,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line (midway between the pair)"
+    },
+    {
+     "name": {
+      "en": "Kairbekov",
+      "ru": "Каирбекова",
+      "kk": "Қайырбеков"
+     },
+     "x": 1425.0,
+     "z": -1034.3,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after, just before the turn into Zhetysu Street"
+    },
+    {
+     "name": {
+      "en": "Ashimbaev",
+      "ru": "Ашимбаева",
+      "kk": "Әшімбаев"
+     },
+     "x": 1477.9,
+     "z": -1468.0,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Zhetysu (terminus)",
+      "ru": "Жетысу",
+      "kk": "Жетісу"
+     },
+     "x": 1503.0,
+     "z": -1684.0,
+     "status": "estimated",
+     "note": "position: guess, on the Arykova side of the loop; platform and dispatcher side unknown"
+    }
+   ],
+   "status": "verified",
+   "source": "Street sequence verified (almaty-tramway.narod.ru/lines.html and ru.wikipedia, agreeing). Points are the 2026 OSM street centre line, both carriageways averaged; the terminal loop is OSM abandoned-tram ways 1109212300 to 1109212303. Stop names: http://almaty-tramway.narod.ru/line_004.html",
+   "outside_map": {
+    "streets": [
+     "Momyshuly",
+     "Tole Bi"
+    ],
+    "stops_ru_west_to_east": [
+     "Аксай",
+     "Хлебзавод",
+     "Момыш улы",
+     "мкр. Аксай 1, 2",
+     "Саина",
+     "Казахтелеком",
+     "Таксопарк",
+     "а/в Сайран",
+     "озеро Сайран",
+     "Тлендиева",
+     "Тастак",
+     "Т. Озала",
+     "Розыбакиева",
+     "Гагарина",
+     "Жарокова"
+    ],
+    "status": "estimated",
+    "note": "names verified, order is that of the captions; Tlendiev, Tastak and Ozal may be in a different order"
+   }
+  },
+  {
+   "ref": "6",
+   "from": "Orbita (outside the map)",
+   "to": "Zhetysu",
+   "path": [
+    [-3406.7, 3358.5],
+    [-3458.5, 2806.0],
+    [-3509.0, 2279.2],
+    [-3592.0, 1408.0],
+    [-3500, 1399.0],
+    [-3200, 1370.3],
+    [-2900, 1342.4],
+    [-2600, 1312.8],
+    [-2300, 1281.3],
+    [-2000, 1255.5],
+    [-1700, 1229.5],
+    [-1321.7, 1193.6],
+    [-1339.9, 1000],
+    [-1359.5, 800],
+    [-1378.9, 600],
+    [-1398.4, 400],
+    [-1413.2, 249.8],
+    [-1417.9, 200],
+    [-1437.6, 0],
+    [-1457.7, -200],
+    [-1477.1, -400],
+    [-1497.1, -600],
+    [-1512.3, -757.6],
+    [-1400, -768.0],
+    [-1200, -784.6],
+    [-1000, -804.3],
+    [-800, -825.2],
+    [-600, -843.8],
+    [-400, -864.1],
+    [-200, -884.9],
+    [0, -904.7],
+    [200, -925.2],
+    [478.8, -950.1],
+    [600, -960.4],
+    [800, -978.1],
+    [1000, -996.1],
+    [1200, -1014.1],
+    [1400, -1032.2],
+    [1523.5, -1042.8],
+    [1517.3, -1100],
+    [1506.5, -1200],
+    [1495.8, -1300],
+    [1485.2, -1400],
+    [1474.4, -1500],
+    [1468.0, -1560.0],
+    [1470.0, -1565.0],
+    [1473.0, -1568.0],
+    [1565.0, -1582.0],
+    [1570.0, -1585.0],
+    [1572.0, -1593.0],
+    [1559.0, -1679.0],
+    [1556.0, -1684.0],
+    [1551.0, -1688.0],
+    [1546.0, -1688.0],
+    [1503.0, -1684.0],
+    [1471.0, -1678.0],
+    [1464.0, -1675.0],
+    [1459.0, -1670.0],
+    [1457.0, -1663.0],
+    [1463.7, -1600],
+    [1467.0, -1572.0]
+   ],
+   "stops": [
+    {
+     "name": {
+      "en": "Timiryazev",
+      "ru": "Тимирязева",
+      "kk": "Тимирязев"
+     },
+     "x": -3406.7,
+     "z": 3358.5,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Bukhar Zhyrau Boulevard",
+      "ru": "Бульвар Бухар Жырау",
+      "kk": "Бұқар жырау бульвары"
+     },
+     "x": -3458.5,
+     "z": 2806.0,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Satpaev",
+      "ru": "Сатпаева",
+      "kk": "Сәтбаев"
+     },
+     "x": -3509.0,
+     "z": 2279.2,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Abay",
+      "ru": "Абая",
+      "kk": "Абай"
+     },
+     "x": -3552.8,
+     "z": 1820.0,
+     "status": "estimated",
+     "note": "position: guess, Abay Avenue crossing is outside the map extract"
+    },
+    {
+     "name": {
+      "en": "Zharokov",
+      "ru": "Жарокова",
+      "kk": "Жароков"
+     },
+     "x": -3559.9,
+     "z": 1404.9,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Auezov",
+      "ru": "Ауэзова",
+      "kk": "Әуезов"
+     },
+     "x": -3182.9,
+     "z": 1368.7,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Manas",
+      "ru": "Манаса",
+      "kk": "Манас"
+     },
+     "x": -2849.7,
+     "z": 1337.4,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Baizakov",
+      "ru": "Байзакова",
+      "kk": "Байзақов"
+     },
+     "x": -2399.8,
+     "z": 1291.8,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Mukanov",
+      "ru": "Муканова",
+      "kk": "Мұқанов"
+     },
+     "x": -2110.0,
+     "z": 1265.0,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Shagabutdinov",
+      "ru": "Шагабутдинова",
+      "kk": "Шағабутдинов"
+     },
+     "x": -1743.9,
+     "z": 1233.3,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Shevchenko",
+      "ru": "Шевченко",
+      "kk": "Шевченко"
+     },
+     "x": -1327.1,
+     "z": 1135.9,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Nikolsky Market",
+      "ru": "Никольский рынок",
+      "kk": "Никольск базары"
+     },
+     "x": -1375.1,
+     "z": 639.6,
+     "status": "estimated",
+     "note": "INFERRED for route 6: source lists it on route 4 only, but both used this track"
+    },
+    {
+     "name": {
+      "en": "Tole Bi",
+      "ru": "Толе би",
+      "kk": "Төле би"
+     },
+     "x": -1409.2,
+     "z": 289.9,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Gogol",
+      "ru": "Гоголя",
+      "kk": "Гоголь"
+     },
+     "x": -1467.5,
+     "z": -300.9,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line (midway between the pair; depot entrance side)"
+    },
+    {
+     "name": {
+      "en": "Baitursynov",
+      "ru": "Байтурсынова",
+      "kk": "Байтұрсынұлы"
+     },
+     "x": -1490.0,
+     "z": -759.7,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Seifullin",
+      "ru": "Сейфуллина",
+      "kk": "Сейфуллин"
+     },
+     "x": -910.2,
+     "z": -813.7,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Nauryzbai Batyr",
+      "ru": "Наурызбай батыра",
+      "kk": "Наурызбай батыр"
+     },
+     "x": -609.8,
+     "z": -842.9,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Abylai Khan",
+      "ru": "Абылай хана",
+      "kk": "Абылай хан"
+     },
+     "x": -180.0,
+     "z": -886.9,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Kunaev",
+      "ru": "Кунаева",
+      "kk": "Қонаев"
+     },
+     "x": 439.9,
+     "z": -946.6,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line"
+    },
+    {
+     "name": {
+      "en": "Pushkin",
+      "ru": "Пушкина",
+      "kk": "Пушкин"
+     },
+     "x": 762.0,
+     "z": -974.7,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Green Bazaar",
+      "ru": "Зеленый базар",
+      "kk": "Көк базар"
+     },
+     "x": 900.3,
+     "z": -987.1,
+     "status": "estimated",
+     "note": "position: same-named present-day bus stop, moved onto the track line (midway between the pair)"
+    },
+    {
+     "name": {
+      "en": "Kairbekov",
+      "ru": "Каирбекова",
+      "kk": "Қайырбеков"
+     },
+     "x": 1425.0,
+     "z": -1034.3,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after, just before the turn into Zhetysu Street"
+    },
+    {
+     "name": {
+      "en": "Ashimbaev",
+      "ru": "Ашимбаева",
+      "kk": "Әшімбаев"
+     },
+     "x": 1477.9,
+     "z": -1468.0,
+     "status": "estimated",
+     "note": "position: crossing of the street it is named after"
+    },
+    {
+     "name": {
+      "en": "Zhetysu (terminus)",
+      "ru": "Жетысу",
+      "kk": "Жетісу"
+     },
+     "x": 1503.0,
+     "z": -1684.0,
+     "status": "estimated",
+     "note": "position: guess, on the Arykova side of the loop; platform and dispatcher side unknown"
+    }
+   ],
+   "status": "verified",
+   "source": "Street sequence verified (almaty-tramway.narod.ru/lines.html and ru.wikipedia, agreeing). Points are the 2026 OSM street centre line, both carriageways averaged; the terminal loop is OSM abandoned-tram ways 1109212300 to 1109212303. Stop names: http://almaty-tramway.narod.ru/line_006.html. Zharokov between z 1408 and z 2279 is a straight line across a gap in the extract (estimated).",
+   "outside_map": {
+    "streets": [
+     "Saina",
+     "Toraigyrov",
+     "Kablukov",
+     "Utepov"
+    ],
+    "stops_ru_west_to_east": [
+     "мкр. Орбита",
+     "Жазылбека",
+     "Саина",
+     "Поликлиника",
+     "Мустафина",
+     "Навои",
+     "Торайгырова",
+     "Мельникайте",
+     "Профилакторий",
+     "Школа",
+     "Розыбакиева",
+     "Гагарина",
+     "Донорская"
+    ],
+    "status": "estimated",
+    "note": "names verified, order is that of the captions"
+   }
+  }
+ ]
+}

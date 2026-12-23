@@ -1,0 +1,24 @@
+{
+  "slug": "republic-square",
+  "name": { "en": "Republic Square", "ru": "Площадь Республики", "kk": "Республика алаңы" },
+  "osm": ["w334078355", "r3244397", "w334078294", "w1457790002", "w1457790014", "w1457790015", "w1457790005", "w1457790006"],
+  "x": 186,
+  "z": 1909,
+  "facing": 180,
+  "height_m": {
+    "value": 29,
+    "status": "estimated",
+    "source": "Independence Monument top of figure from OSM part w1457552931; sources give a 28 m stele (https://e-history.kz/ru/kazakhstanika/show/10496). facing is also estimated, from the 2024 photo"
+  },
+  "floors": {
+    "value": 6,
+    "status": "verified",
+    "source": "City hall: https://ru.wikipedia.org/wiki/Здание_Акимата_города_Алматы and reference/republic-square/city-hall-2015.jpg"
+  },
+  "built": {
+    "value": "Square 1980, city hall 1976-1979 (rebuilt 2023), monument 1996, square re-landscaped 2026",
+    "status": "verified",
+    "source": "https://ru.wikipedia.org/wiki/Здание_Акимата_города_Алматы, https://en.wikipedia.org/wiki/Republic_Square,_Almaty, https://www.nur.kz/society/2397640-kak-vyglyadit-ploshchad-respubliki-v-almaty-posle-blagoustroystva-foto/"
+  },
+  "blurb": "Republic Square: the Golden Warrior stands on his column, with the city hall and the mountains rising behind him."
+}

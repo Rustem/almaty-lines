@@ -1,0 +1,12 @@
+{
+  "slug": "arman-cinema",
+  "name": { "en": "Arman Cinema", "ru": "Кинотеатр «Арман»", "kk": "«Арман» кинотеатры" },
+  "osm": ["w51155743", "w1458466061", "w1458466062", "w1458466063", "w1458466064", "w1458466065", "w1458466066"],
+  "x": 1180.4,
+  "z": 1520.7,
+  "facing": 355,
+  "height_m": { "value": 8.5, "status": "estimated", "source": "OSM part w1458466061 gives 8 m to the roof; photo proportions; excludes the glass pyramid (12 m in OSM)" },
+  "floors": { "value": 2, "status": "verified", "source": "OSM building:levels on w1458466061" },
+  "built": { "value": "1968", "status": "verified", "source": "https://archcode.kz/objects/view?id=61 (opened 3 September 1968)" },
+  "blurb": "Arman, 1968: a windowless white cinema like a block of mountain ice, wrapped in great carved reliefs."
+}

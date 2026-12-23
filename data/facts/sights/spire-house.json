@@ -1,0 +1,28 @@
+{
+  "slug": "spire-house",
+  "name": {
+    "en": "House with the Spire (former Kazpotrebsoyuz building)",
+    "ru": "Дом со шпилем (бывшее здание Казпотребсоюза)",
+    "kk": "Қазтұтынуодағы ғимараты"
+  },
+  "osm": ["w50568015"],
+  "x": 170,
+  "z": 61,
+  "facing": 222,
+  "height_m": {
+    "value": 33,
+    "status": "estimated",
+    "source": "Tip of spire, within about 10%; wings about 12 m to the cornice. Measured from https://commons.wikimedia.org/wiki/File:Almaly,_Almaty_(P1180222).jpg using its GPS, focal length and the OSM outline"
+  },
+  "floors": {
+    "value": 3,
+    "status": "verified",
+    "source": "Wings: OSM way 50568015 and https://archcode.kz/objects/view?id=53, which gives the corner tower 5 floors (Wikipedia says 6)"
+  },
+  "built": {
+    "value": "1953-1957",
+    "status": "verified",
+    "source": "https://ru.wikipedia.org/wiki/Здание_Казпотребсоюза ; archcode.kz gives 1957, kursiv.media gives 1955"
+  },
+  "blurb": "Built in the 1950s for the co-operatives' union, this yellow corner house is known for its tower and green spire."
+}

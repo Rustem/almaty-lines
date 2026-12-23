@@ -1,0 +1,28 @@
+{
+  "slug": "national-library",
+  "name": {
+    "en": "National Library of Kazakhstan",
+    "ru": "Национальная библиотека Республики Казахстан",
+    "kk": "Қазақстан Республикасының Ұлттық кітапханасы"
+  },
+  "osm": ["r19950012", "r19950013", "w1457810705", "w1457810706", "w1457810707", "w1457810708"],
+  "x": -4,
+  "z": 1588,
+  "facing": 356,
+  "height_m": {
+    "value": 16,
+    "status": "estimated",
+    "source": "Scaled from people in reference/national-library/library-2017b.jpg (+/-1.5 m); OSM r19950013 says 13"
+  },
+  "floors": {
+    "value": 3,
+    "status": "verified",
+    "source": "https://archcode.kz/objects/view?id=13 (three storeys above a basement)"
+  },
+  "built": {
+    "value": "1967-1970",
+    "status": "verified",
+    "source": "kk.wikipedia article on the library; https://archcode.kz/objects/view?id=13 gives 1970"
+  },
+  "blurb": "The National Library, old 'Pushkinka': a long glass hall of books closing the view up Abylai Khan Avenue."
+}

@@ -1,0 +1,12 @@
+{
+  "slug": "hotel-kazakhstan",
+  "name": { "en": "Hotel Kazakhstan", "ru": "Гостиница «Казахстан»", "kk": "Қазақстан қонақ үйі" },
+  "osm": ["r19439823", "r19440397", "w1272215124"],
+  "x": 1184,
+  "z": 1204,
+  "facing": 265,
+  "height_m": { "value": 102, "status": "verified", "source": "https://www.skyscrapercenter.com/building/hotel-kazakhstan/5320" },
+  "floors": { "value": 26, "status": "verified", "source": "https://en.wikipedia.org/wiki/Hotel_Kazakhstan" },
+  "built": { "value": 1977, "status": "verified", "source": "https://archcode.kz/objects/view?id=1" },
+  "blurb": "Hotel Kazakhstan, 1977: the tall tower with the golden crown, built to stand up to strong earthquakes."
+}

@@ -1,0 +1,28 @@
+{
+  "slug": "opera",
+  "name": {
+    "en": "Abay Opera and Ballet Theatre",
+    "ru": "Театр оперы и балета имени Абая",
+    "kk": "Абай атындағы опера және балет театры"
+  },
+  "osm": ["r6609239"],
+  "x": 216,
+  "z": 779,
+  "facing": 355,
+  "height_m": {
+    "value": 33,
+    "status": "estimated",
+    "source": "OSM way 1459045484 (stage tower); the front parapet is about 23 m, scaled from a photo"
+  },
+  "floors": {
+    "value": 3,
+    "status": "verified",
+    "source": "https://ru.wikipedia.org/wiki/Казахский_национальный_театр_оперы_и_балета_имени_Абая ; OSM building:levels on the parts"
+  },
+  "built": {
+    "value": 1941,
+    "status": "verified",
+    "source": "https://ru.wikipedia.org/wiki/Казахский_национальный_театр_оперы_и_балета_имени_Абая (OSM says 1949, Wikidata 1934)"
+  },
+  "blurb": "The Abay Opera, open since 1941: a yellow front, white square columns, a golden frieze and fountains."
+}

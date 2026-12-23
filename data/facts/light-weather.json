@@ -1,0 +1,109 @@
+{
+ "observer": {
+  "lat": 43.25574,
+  "lon": 76.94313,
+  "alt_m": 813,
+  "note": "KBTU; bearing clockwise from true north; elevation above level, with curvature and refraction k=0.13; positions computed, visibility past nearer ridges not checked"
+ },
+ "peaks": [
+  {
+   "name": "Talgar Peak (Пик Талгар)",
+   "bearing_deg": 115.3,
+   "elevation_deg": 6.51,
+   "height_m": 4979,
+   "distance_km": 35.7,
+   "status": "verified",
+   "source": "https://www.wikidata.org/wiki/Q608494"
+  },
+  {
+   "name": "Furmanov Peak (Пик Фурманова)",
+   "bearing_deg": 130.0,
+   "elevation_deg": 6.9,
+   "height_m": 3053,
+   "distance_km": 18.3,
+   "status": "estimated",
+   "source": "https://wildticketasia.com/ru/1727-furmanov-peak.html (commercial source)"
+  },
+  {
+   "name": "Kok-Tobe hill (Көктөбе)",
+   "bearing_deg": 133.3,
+   "elevation_deg": 4.92,
+   "height_m": 1130,
+   "distance_km": 3.7,
+   "status": "verified",
+   "source": "https://www.wikidata.org/wiki/Q1795699 (often quoted 1100 m)"
+  },
+  {
+   "name": "Almaty Peak, ex Komsomol / Nursultan (Алматинский пик)",
+   "bearing_deg": 142.7,
+   "elevation_deg": 8.45,
+   "height_m": 4376,
+   "distance_km": 23.7,
+   "status": "verified",
+   "source": "coords https://www.wikidata.org/wiki/Q4362537 (gives 4331 m); 4376 m https://www.nur.kz/society/2029318-pik-nursultan-bez-oglaski-pereimenovali-v-pik-almatinskiy/"
+  },
+  {
+   "name": "Manshuk Mametova Peak",
+   "bearing_deg": 145.3,
+   "elevation_deg": 7.79,
+   "height_m": 4190,
+   "distance_km": 24.4,
+   "status": "verified",
+   "source": "https://www.wikidata.org/wiki/Q16432664 (Wikipedia list says 4144 m)"
+  },
+  {
+   "name": "Abai Peak",
+   "bearing_deg": 145.5,
+   "elevation_deg": 8.13,
+   "height_m": 4010,
+   "distance_km": 22.1,
+   "status": "verified",
+   "source": "https://www.wikidata.org/wiki/Q18235277"
+  },
+  {
+   "name": "Amangeldy Peak",
+   "bearing_deg": 145.9,
+   "elevation_deg": 8.05,
+   "height_m": 3999,
+   "distance_km": 22.3,
+   "status": "verified",
+   "source": "https://www.wikidata.org/wiki/Q4362532"
+  },
+  {
+   "name": "Kumbel (Кумбель)",
+   "bearing_deg": 155.4,
+   "elevation_deg": 8.25,
+   "height_m": 3200,
+   "distance_km": 16.3,
+   "status": "estimated",
+   "source": "coords from one tourism page (43 07 20 N 77 01 37 E); height 3200-3230 m varies"
+  },
+  {
+   "name": "Molodaya Gvardiya Peak",
+   "bearing_deg": 157.4,
+   "elevation_deg": 6.71,
+   "height_m": 4402,
+   "distance_km": 30.0,
+   "status": "verified",
+   "source": "https://www.wikidata.org/wiki/Q12543775"
+  },
+  {
+   "name": "Sovetov Peak (Пик Советов)",
+   "bearing_deg": 163.6,
+   "elevation_deg": 7.35,
+   "height_m": 4317,
+   "distance_km": 26.8,
+   "status": "verified",
+   "source": "https://www.wikidata.org/wiki/Q18044922"
+  },
+  {
+   "name": "Big Almaty Peak (Большой Алматинский пик)",
+   "bearing_deg": 182.0,
+   "elevation_deg": 7.24,
+   "height_m": 3680,
+   "distance_km": 22.3,
+   "status": "verified",
+   "source": "https://www.wikidata.org/wiki/Q16431929"
+  }
+ ]
+}

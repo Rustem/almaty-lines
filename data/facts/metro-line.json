@@ -1,0 +1,410 @@
+{
+ "about": "Metro Line 1, listed north-east to south-west. x east, z south, game metres. axis_deg: platform axis, clockwise from north. travel_s: arrival to arrival including dwell, same both ways. Researched 2026-12-23.",
+ "stations": [
+  {
+   "name": {
+    "en": "Raiymbek batyr",
+    "ru": "Райымбек батыра",
+    "kk": "Райымбек батыр"
+   },
+   "x": 124,
+   "z": -1707,
+   "axis_deg": 176,
+   "platform": "island",
+   "platform_width_m": 10,
+   "depth_m": 9,
+   "length_m": 104,
+   "opened": "2011-12-01",
+   "entrances": [
+    1709527343,
+    1709527362,
+    1709527363,
+    1843825789,
+    2640232862,
+    2640232865
+   ],
+   "escalator_rise_len_m": null,
+   "in_map_box": true,
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Райымбек_батыра_(станция_метро)",
+   "note": "no escalator found in photos by the station dossier; fixed stair (docs/research/metro-raiymbek-batyr.md)"
+  },
+  {
+   "name": {
+    "en": "Zhibek Zholy",
+    "ru": "Жибек Жолы",
+    "kk": "Жібек Жолы"
+   },
+   "x": 232,
+   "z": -529,
+   "axis_deg": 174,
+   "platform": "island",
+   "platform_width_m": 19.8,
+   "depth_m": 30,
+   "length_m": 104,
+   "opened": "2011-12-01",
+   "entrances": [
+    2641610553,
+    2641610554
+   ],
+   "escalator_rise_len_m": [
+    28.5,
+    57
+   ],
+   "in_map_box": true,
+   "status": "verified",
+   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/ZZ"
+  },
+  {
+   "name": {
+    "en": "Almaly",
+    "ru": "Алмалы",
+    "kk": "Алмалы"
+   },
+   "x": 322,
+   "z": 411,
+   "axis_deg": 176,
+   "platform": "island",
+   "platform_width_m": 19.8,
+   "depth_m": 30,
+   "length_m": 104,
+   "opened": "2011-12-01",
+   "entrances": [
+    2641610374,
+    4900029434
+   ],
+   "escalator_rise_len_m": [
+    29,
+    58
+   ],
+   "in_map_box": true,
+   "status": "verified",
+   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/ALM"
+  },
+  {
+   "name": {
+    "en": "Abay",
+    "ru": "Абая",
+    "kk": "Абай"
+   },
+   "x": 428,
+   "z": 1462,
+   "axis_deg": 43,
+   "platform": "island",
+   "platform_width_m": 15.2,
+   "depth_m": 78,
+   "length_m": 104,
+   "opened": "2011-12-01",
+   "entrances": [
+    1843825780,
+    1843825781,
+    2634540547
+   ],
+   "escalator_rise_len_m": [
+    46,
+    92
+   ],
+   "in_map_box": true,
+   "status": "verified",
+   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/ABA",
+   "note": "official depth 78 does not fit its own 46 m escalator rise; build from the escalator (estimated about 50)"
+  },
+  {
+   "name": {
+    "en": "Baikonur",
+    "ru": "Байконур",
+    "kk": "Байқоңыр"
+   },
+   "x": -1163,
+   "z": 1606,
+   "axis_deg": 84,
+   "platform": "island",
+   "platform_width_m": 15.2,
+   "depth_m": 20,
+   "length_m": 104,
+   "opened": "2011-12-01",
+   "entrances": [
+    2747763309,
+    2747763310,
+    2747763313
+   ],
+   "escalator_rise_len_m": [
+    20,
+    40
+   ],
+   "in_map_box": true,
+   "status": "verified",
+   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/BKNR"
+  },
+  {
+   "name": {
+    "en": "Auezov Theatre",
+    "ru": "Театр имени Мухтара Ауэзова",
+    "kk": "Мұхтар Әуезов атындағы театр"
+   },
+   "x": -2121,
+   "z": 1715,
+   "axis_deg": 86,
+   "platform": "island",
+   "platform_width_m": 15.2,
+   "depth_m": 30,
+   "length_m": 104,
+   "opened": "2011-12-01",
+   "entrances": [
+    1843825775,
+    1843825777,
+    1843825779
+   ],
+   "escalator_rise_len_m": [
+    27,
+    54
+   ],
+   "in_map_box": true,
+   "status": "verified",
+   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/TEATR"
+  },
+  {
+   "name": {
+    "en": "Alatau",
+    "ru": "Алатау",
+    "kk": "Алатау"
+   },
+   "x": -3703,
+   "z": 1905,
+   "axis_deg": 85,
+   "platform": "side",
+   "platform_width_m": 5.4,
+   "depth_m": 5,
+   "length_m": 104,
+   "opened": "2011-12-01",
+   "entrances": [
+    1676480494,
+    2751688871,
+    2751688874,
+    2751688878,
+    4895203663,
+    4895203668,
+    12488501935
+   ],
+   "escalator_rise_len_m": null,
+   "in_map_box": false,
+   "status": "verified",
+   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/ALA ; depth: https://news.metro.ru/yg060526.html"
+  },
+  {
+   "name": {
+    "en": "Sayran",
+    "ru": "Сайран",
+    "kk": "Сайран"
+   },
+   "x": -5382,
+   "z": 2120,
+   "axis_deg": 63,
+   "platform": "island",
+   "platform_width_m": 15.2,
+   "depth_m": 16,
+   "length_m": 110.3,
+   "opened": "2015-04-18",
+   "entrances": [
+    3198722959,
+    3198724594,
+    3198729170,
+    3198729681
+   ],
+   "escalator_rise_len_m": null,
+   "in_map_box": false,
+   "status": "verified",
+   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/SRN",
+   "note": "depth disputed: official 16, ru.wikipedia and metro.ru 11"
+  },
+  {
+   "name": {
+    "en": "Moskva",
+    "ru": "Москва",
+    "kk": "Мәскеу"
+   },
+   "x": -6161,
+   "z": 2802,
+   "axis_deg": 44,
+   "platform": "island",
+   "platform_width_m": 15.2,
+   "depth_m": 20,
+   "length_m": 110.3,
+   "opened": "2015-04-18",
+   "entrances": [
+    3198748064,
+    3465488535,
+    3467515597,
+    3467515598
+   ],
+   "escalator_rise_len_m": null,
+   "in_map_box": false,
+   "status": "verified",
+   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/MSK",
+   "note": "depth disputed: official 20, metro.ru 11"
+  },
+  {
+   "name": {
+    "en": "Saryarka",
+    "ru": "Сарыарка",
+    "kk": "Сарыарқа"
+   },
+   "x": -6895,
+   "z": 3558,
+   "axis_deg": 45,
+   "platform": "island",
+   "platform_width_m": null,
+   "depth_m": 33,
+   "length_m": 110,
+   "opened": "2022-05-30",
+   "entrances": [
+    9354799012,
+    9354799013
+   ],
+   "escalator_rise_len_m": null,
+   "in_map_box": false,
+   "status": "verified",
+   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/SA"
+  },
+  {
+   "name": {
+    "en": "Bauyrzhan Momyshuly",
+    "ru": "Бауыржан Момышулы",
+    "kk": "Бауыржан Момышұлы"
+   },
+   "x": -8549,
+   "z": 4371,
+   "axis_deg": 74,
+   "platform": "island",
+   "platform_width_m": null,
+   "depth_m": 16.2,
+   "length_m": 108,
+   "opened": "2022-05-30",
+   "entrances": [
+    9342515575,
+    9342540610,
+    9342563050,
+    9342563051,
+    9352835589,
+    9352837166
+   ],
+   "escalator_rise_len_m": null,
+   "in_map_box": false,
+   "status": "verified",
+   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/BM",
+   "note": "depth from https://news.metro.ru/yg060526.html"
+  },
+  {
+   "name": {
+    "en": "Qalqaman",
+    "ru": "Калкаман",
+    "kk": "Қалқаман"
+   },
+   "x": -10781,
+   "z": 5084,
+   "axis_deg": 73,
+   "platform": "island",
+   "platform_width_m": null,
+   "depth_m": 18,
+   "length_m": 104,
+   "opened": "2026-12-01",
+   "entrances": [
+    14458337128,
+    14458337129,
+    14458337130
+   ],
+   "escalator_rise_len_m": null,
+   "in_map_box": false,
+   "status": "estimated",
+   "source": "https://news.metro.ru/yg060526.html",
+   "note": "depth from metro.ru; length assumed; platform type estimated"
+  }
+ ],
+ "travel_s": [
+  {
+   "from": "Raiymbek batyr",
+   "to": "Zhibek Zholy",
+   "s": 140,
+   "track_m": 1204
+  },
+  {
+   "from": "Zhibek Zholy",
+   "to": "Almaly",
+   "s": 130,
+   "track_m": 943
+  },
+  {
+   "from": "Almaly",
+   "to": "Abay",
+   "s": 150,
+   "track_m": 1176
+  },
+  {
+   "from": "Abay",
+   "to": "Baikonur",
+   "s": 190,
+   "track_m": 1650
+  },
+  {
+   "from": "Baikonur",
+   "to": "Auezov Theatre",
+   "s": 140,
+   "track_m": 964
+  },
+  {
+   "from": "Auezov Theatre",
+   "to": "Alatau",
+   "s": 170,
+   "track_m": 1596
+  },
+  {
+   "from": "Alatau",
+   "to": "Sayran",
+   "s": 160,
+   "track_m": 1707
+  },
+  {
+   "from": "Sayran",
+   "to": "Moskva",
+   "s": 160,
+   "track_m": 1044
+  },
+  {
+   "from": "Moskva",
+   "to": "Saryarka",
+   "s": 150,
+   "track_m": 1054
+  },
+  {
+   "from": "Saryarka",
+   "to": "Bauyrzhan Momyshuly",
+   "s": 200,
+   "track_m": 1862
+  },
+  {
+   "from": "Bauyrzhan Momyshuly",
+   "to": "Qalqaman",
+   "s": 240,
+   "track_m": 2345
+  }
+ ],
+ "travel_status": "verified (official timetable; track_m measured on OSM relation 5555280)",
+ "travel_source": "https://metroalmaty.kz/ru/poor-vision/schedule/ALM",
+ "headway_s": {
+  "weekday_peak_min": 204,
+  "weekday_peak_average": 306,
+  "weekday_shoulder_average": 385,
+  "weekday_daytime": 583,
+  "weekday_late": 583,
+  "weekend_daytime": 680,
+  "weekend_early_late": 816,
+  "status": "verified",
+  "source": "https://metroalmaty.kz/ru/poor-vision/schedule/ALM"
+ },
+ "hours": {
+  "open": "06:20",
+  "close": "00:00",
+  "status": "verified",
+  "source": "https://metroalmaty.kz/ru/operating-mode"
+ }
+}

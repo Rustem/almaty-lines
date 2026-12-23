@@ -1,0 +1,28 @@
+{
+  "slug": "central-state-museum",
+  "name": {
+    "en": "Central State Museum",
+    "ru": "Центральный государственный музей Казахстана",
+    "kk": "Қазақстан мемлекеттік орталық музейі"
+  },
+  "osm": ["w444574821"],
+  "x": 618,
+  "z": 2207,
+  "facing": 265,
+  "height_m": {
+    "value": 39,
+    "status": "verified",
+    "source": "https://archcode.kz/objects/view?id=5 and https://vlast.kz/gorod/25991-kak-stroilsa-centralnyj-gosudarstvennyj-muzej.html (top of the main dome; the parapet is about 18.5 m, estimated; OSM's 12 m is wrong)"
+  },
+  "floors": {
+    "value": 3,
+    "status": "verified",
+    "source": "https://en.wikipedia.org/wiki/Central_State_Museum_of_Kazakhstan"
+  },
+  "built": {
+    "value": 1985,
+    "status": "verified",
+    "source": "https://csmrk.kz/en/category/history-of-the-museum (exposition opened February 1986 per vlast.kz)"
+  },
+  "blurb": "The Central State Museum, 1985: a big blue dome, pale shell-stone arches and golden doors."
+}

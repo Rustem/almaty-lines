@@ -1,0 +1,16 @@
+{
+  "slug": "central-stadium",
+  "name": {
+    "en": "Central Stadium and Baluan Sholak Sports Palace",
+    "ru": "Центральный стадион и Дворец спорта имени Балуана Шолака",
+    "kk": "Орталық стадион және Балуан Шолақ атындағы спорт сарайы"
+  },
+  "osm": ["r9099497", "w1456509345", "w1456509333", "w51275649", "w1458064120", "w1458064121", "w1458064122", "w1458064123", "w1458064124", "w1458064125"],
+  "x": -1540.1,
+  "z": 1925.6,
+  "facing": 354,
+  "height_m": { "value": 12, "status": "estimated", "source": "stadium outer wall: OSM r9099497 height=12, photo scale agrees; west canopy 20.1 m (OSM w1456509333); Sports Palace main part 13 m (OSM w1458064120)" },
+  "floors": { "value": 3, "status": "verified", "source": "https://ru.wikipedia.org/wiki/Центральный_стадион_(Алма-Ата) (stadium; OSM building:levels says 2)" },
+  "built": { "value": "1958", "status": "verified", "source": "https://archcode.kz/objects/view?id=86 (stadium; Sports Palace 1967, ru.wikipedia)" },
+  "blurb": "Central Stadium, 1958: a grey oval with a tall columned gate, and beside it the white Baluan Sholak Sports Palace."
+}

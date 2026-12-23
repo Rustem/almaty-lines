@@ -1,0 +1,28 @@
+{
+  "slug": "academy-sciences",
+  "name": {
+    "en": "Academy of Sciences of Kazakhstan",
+    "ru": "Академия наук Казахстана",
+    "kk": "Қазақстан Ғылым академиясы"
+  },
+  "osm": ["r19894300", "w1454393217"],
+  "x": 814,
+  "z": 1096,
+  "facing": 354,
+  "height_m": {
+    "value": 28,
+    "status": "estimated",
+    "source": "Scaled from the 30 m OSM width of the central block in reference/academy-sciences/front-2012.jpg (OSM says 16)"
+  },
+  "floors": {
+    "value": 5,
+    "status": "estimated",
+    "source": "OSM building:levels of the central block (way 1454393222); the wings are 4"
+  },
+  "built": {
+    "value": 1957,
+    "status": "verified",
+    "source": "https://vlast.kz/gorod/19362-nesbyvsaasa-stalinskaa-alma-ata-cast-ii.html"
+  },
+  "blurb": "The Academy of Sciences, finished in 1957: a great pointed arch, a white-columned loggia and a golden zodiac fountain beside it."
+}
