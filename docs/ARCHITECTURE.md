@@ -203,7 +203,7 @@ is right without knowing about years.
 - **`arrivals()`**: predicts seconds to each stop from distance, stops and junctions on the way.
   The three constants per line were fitted by `tools/calibrate.py` against the simulation. Refit
   them whenever routes, speeds or signals change. `comingIn(v, s, time)` is the closer look at the last 260 m, with the real
-  signal times. **`departures(x, z)`** gives the stop near a place: `{ stop, m, lines: [{ no, to, kind, waits }] }`, waits in
+  signal times. **`departures(x, z)`** gives the stop near a place, or null: `{ name, x, z, yaw, stops, lines: [{ mode, no, name, color, to, waits, stop }] }`, waits in
   seconds, 0 for open doors. Two signs at one shelter are one stop (`stop.group`).
 - **Waving** (`nextBy`, `G.wave` in `game.js`, `Vehicle.wave` in `transport.js`): what comes within 15 s is offered and stays
   offered until it has gone by. A wave is a place on the line, not a moment: the vehicle brakes for that metre, or opens
