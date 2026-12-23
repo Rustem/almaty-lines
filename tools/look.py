@@ -32,7 +32,7 @@ with browser() as b:
         except Exception as e:
             print(n, 'ERROR', str(e)[:300]); continue
         pg.wait_for_timeout(150); pg.evaluate('G.render()')
-        pg.screenshot(path=str(out / f'{n}.jpg'), type='jpeg', quality=88)
+        pg.screenshot(path=str(out / f'{n}.jpg'), type='jpeg', quality=88, timeout=120000)
         shots.append(n); print(f'{n:14s} {info[0]} draw calls, {info[1]} triangles', flush=True)
 srv.shutdown()
 if shots:

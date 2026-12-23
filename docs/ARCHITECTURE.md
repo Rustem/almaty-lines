@@ -22,8 +22,11 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/koktobe.js` | Gondola on its real line, hilltop park, TV tower. |
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
+| `src/range.js` | The land around the city out to the real crest, its colours and snow, and the air (`AIR`, `hazy()`). |
+| `src/outskirts.js` | The city past the edge of the map: invented houses and trees on the real slope, made when somebody comes near. |
+| `src/light.js` | Sun position by month and hour, snow line, street lamps, lit windows far off, TV tower lights, rain and snow. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
-| `tools/osm/` | `fetch.mjs` (downloads, once); `bake.py` (city.json and chunks) with `streetscape.py` (pavements, aryks, crossings, paint), `styles.py` (type, colour, shops of a building) and `roofs.py`; then `net.py` (net.json; reads the chunks, so run it after every bake) with `clear.py` (room beside the lines) and `verge.py` (where wire poles and lamps stand). |
+| `tools/osm/` | `fetch.mjs` (downloads, once); `bake.py` (city.json and chunks) with `streetscape.py` (pavements, aryks, crossings, paint), `styles.py` (type, colour, shops of a building) and `roofs.py`; then `net.py` (net.json; reads the chunks, so run it after every bake) with `clear.py` (room beside the lines) and `verge.py` (where wire poles and lamps stand); `fetch-range.mjs` and `skyline.py` (range.*, the mountains). |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -44,6 +47,39 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - Nothing may stand in the carriageway: `bake.py` keeps trees, benches and bins behind the kerb, `offRoad()` in
   `streets.js` moves or drops lamps and signals when a chunk is planted, and the `streets` playtest checks the whole map.
 - `level()` flattens the grid under Kok-Tobe's park before anything is built.
+
+## Mountains, air and light
+
+- `tools/osm/skyline.py` turns open elevation data into one mesh (22k triangles, one draw call) from under the city to 48 km,
+  detailed only where some viewpoint in the city can see it. Run it after `bake.py`: it joins that ground at the map edge.
+  It prints the known peaks against the result; they agree within about 0.2 degrees.
+- The vertex shader keeps each point's true direction from the camera and only pulls the distance in, so the skyline is
+  right from every street and from Kok-Tobe. Under the streamed city (`LAND.reach`) the mesh steps down out of sight;
+  past it, `range-city.webp` shows the mapped city from above.
+- `airFog()` replaces three.js's fog for every ordinary material by the air of `range.js`, before tone mapping, by distance alone.
+  City, mapped city and plain so end in one haze colour. Two different hazes make an edge that looks like a lake.
+- In the streets the fog closes the view at `FAR`, and the land fades with it near the horizon only. High up (`G.high`) the
+  fog opens and the air alone hides things. Air thins with height, so the crest floats above winter smog. Use `hazy()` for
+  anything that must stay visible across the city.
+- The four times of day get their sun from `sunAt()` for the month: September, or `?month=1` to `12`. Snow uses January.
+  The night light (moon) is invented.
+- Past the edge of the map the ground, houses and trees are invented (`outskirts.js`); the haze there is thinner than in the
+  streets and thins upward (`veil()`), so there is no wall of fog. Anything standing out there needs `hazy(m, true)`.
+  Streets that leave the map follow their mapped line, then run straight on; houses, fences and trees keep clear of them.
+  Within `reach` the trees are whole (`thicket()`, two draws for all), farther out they are four cards each.
+- In a cabin height counts from the lower station (`G.high`), not from the hillside below, or the haze stays shut on the way up.
+- `hill()` says where Kok-Tobe and the foothills begin. The same rule runs in the shaders of the near city, the far city and
+  the mountains, with one pair of colours per month (`season()`), so a hill keeps its colour across the map edge.
+- Broad-leaved crowns have two shapes, with leaves and bare (`crowns()`, `undress()`): bare from November to March and
+  whenever snow lies. Bare twigs are blended, not cut out, so that they do not flicker far away; with distance they close
+  into dark tufts (`BARE`), or a leafless city looks treeless from above. `uDead` turns lawns and yards brown in those months.
+- Snow at night is lit by grey light, not by the blue moon, and lawns and pavements get the same lamp glow (estimated).
+- Seen from high up at night the ground goes nearly black (`aloft()`); wide streets have brighter lamps than narrow ones.
+- Every street lamp in the city is one `Points` draw, only at night. Lamps and windows stay dark at golden hour. `U.uGlow` in `dress()` warms walls and roads.
+- Rain and snow move in their shader; nothing is uploaded per frame.
+- **Estimated:** snow line by month, colours of the slopes, haze strength, lamps, houses, fences, trees and the far ends of streets beyond the map, brown of lawns and yards, share of orange lamps,
+  most trees on Kok-Tobe (the map has few, photographs show it wooded), colours of the hills by month,
+  colours and rhythm of the tower's show.
 
 ## What is real, estimated or placeholder
 

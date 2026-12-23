@@ -55,8 +55,10 @@ def open_game(b, url, width=1000, height=600, mobile=False, start=True):
         page.route('**/three.min.js', lambda r: r.fulfill(path=str(THREE), content_type='text/javascript'))
     if os.environ.get('OFFLINE'):
         page.route('**/fonts.g*/**', lambda r: r.abort())
+    page.add_init_script("addEventListener('error', () => { window.broken = 1 }); addEventListener('unhandledrejection', () => { window.broken = 1 })")
     page.goto(url)
-    page.wait_for_function('window.G && G.ready', timeout=180000)
+    page.wait_for_function('window.broken || (window.G && G.ready)', timeout=90000)
+    if not page.evaluate('!!(window.G && G.ready)'): raise SystemExit('the game did not start, see PAGE ERROR above')
     page.evaluate(HELPERS + ';0')
     if start:
         page.evaluate("G.start(); document.getElementById('title').hidden = true; adv(4)")

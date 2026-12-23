@@ -461,11 +461,13 @@ export function covered(covers, x, z) {
 /* ---------- lamplight on the ground ---------- */
 /* Squares of light that lie on the ground: each is cut along the folds of the terrain, so that it bends with it and no
    slope swallows a part. list: [x, z, yaw] of the lamps; pool: size and distance in front; out: { p, u, i }. */
-export function lightPools(list, [size, ahead], out) {
+export function lightPools(list, [size, ahead], out, tint) {
   const C = map.cell,
     r = size / 2;
-  for (const [x, z, yaw] of list) {
-    const s = Math.sin(yaw),
+  for (const l of list) {
+    const [x, z, yaw] = l,
+      k = tint(l.s),
+      s = Math.sin(yaw),
       c = Math.cos(yaw),
       X = x + s * ahead,
       Z = z + c * ahead;
@@ -487,6 +489,7 @@ export function lightPools(list, [size, ahead], out) {
       for (const [a, b] of q) {
         const dx = a - X,
           dz = b - Z;
+        out.c.push(...k);
         out.p.push(a, H(a, b) + KERB + 0.1, b); // over the slabs of the aryks
         out.u.push(0.5 + (dx * c - dz * s) / size, 0.5 + (dx * s + dz * c) / size);
       }
@@ -510,6 +513,7 @@ export function poolGeometry(o) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(o.u, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3));
   g.setIndex(o.i);
   g.computeBoundingSphere();
   return g;

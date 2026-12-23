@@ -1,6 +1,7 @@
 /* Almaty Lines - the city: streets, blocks, landmarks, river, trees.
    Units are metres. x grows east, z grows SOUTH (towards the mountains, "up" in Almaty).
    The real street order is kept; distances are roughly halved. */
+import { HILL, HILL_GLSL } from './range.js';
 import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
 
@@ -913,7 +914,13 @@ const monumental = (g, e, W, H) => {
   part(g, '#8b7a63', 200, 0, H - 22, W, 22);
 };
 /* shared weathering: big soft stains, rain streaks, dirt near the ground, cracks and repairs in asphalt, snow */
-const U = { uSnow: { value: 0 }, uN: { value: null }, uT: { value: 0 } };
+const U = {
+  uSnow: { value: 0 },
+  uN: { value: null },
+  uT: { value: 0 },
+  uWet: { value: 0 },
+  uGlow: { value: new THREE.Color(0) },
+};
 function softNoise() {
   const S = 256,
     f = new Float32Array(S * S);
@@ -953,26 +960,42 @@ const DRESS = {
   wall: 'float s1=texture2D(uN,vec2((vW.x+vW.z)*.013,vW.y*.021)).r,s2=texture2D(uN,vec2((vW.x+vW.z)*.19,vW.y*.011)).r;c*=.86+.28*s1;c*=mix(1.,.8+.3*s2,smoothstep(.35,.7,s1));c*=mix(1.,.6+.35*s2,smoothstep(2.4+s1*1.6,0.,vW.y));',
   plain: 'float s1=texture2D(uN,vec2((vW.x+vW.z)*.05,vW.y*.04+vW.z*.03)).r;c*=.89+.22*s1;',
   ground: 'float s1=texture2D(uN,vW.xz*.017).r,s2=texture2D(uN,vW.xz*.11).r;c*=.76+.3*s1+.18*s2;',
+  yard: 'float s1=texture2D(uN,vW.xz*.017).r,s2=texture2D(uN,vW.xz*.11).r;c*=.76+.3*s1+.18*s2;c*=mix(vec3(1.),vec3(.68,.63,.57),uDead);', // damp earth without leaves over it
   grass:
     'float s1=texture2D(uN,vW.xz*.03).r,s2=texture2D(uN,vW.xz*.21).r;c*=.7+.6*s2;c=mix(c,c*vec3(1.32,1.12,.62),smoothstep(.5,.8,s1)*.75);',
   mark: 'float s1=texture2D(uN,vW.xz*.021).r,s2=texture2D(uN,vW.xz*.37).r;c=mix(c*(.72+.4*s2),vec3(.11),smoothstep(.5,.68,s2)*(.35+.6*s1));',
   asph: 'float s1=texture2D(uN,vW.xz*.021).r,s2=texture2D(uN,vW.xz*.0063+.37).r,s3=texture2D(uN,vW.xz*.16).r;c*=.7+.36*s1+.2*s3;float k=1.-smoothstep(0.,.016,abs(s1-.47));c*=1.-.42*k*smoothstep(.42,.62,s2);float p=smoothstep(.655,.665,texture2D(uN,floor(vW.xz*vec2(.9,.9))/.9*.013+.11).r);c*=1.-.24*p;',
 };
+/* street light on what stands beside the road: strongest low on the walls, on lawns only when snow throws it back; snow keeps
+   the glow low so that the pools under the lamps stand out */
+const GLOW = {
+  grass: '.15*uSnow',
+  wall: 'exp(-max(vW.y,0.)*.16)',
+  asph: '(.55-.35*uSnow)',
+  ground: '(.4-.25*uSnow)',
+  yard: '(.4-.25*uSnow)',
+};
 /* `swept`: surfaces higher than that above the ground stay free of snow */
 function dress(m, kind, snow = 0, swept = 0) {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uSnow: U.uSnow, uN: U.uN });
+    Object.assign(s.uniforms, { uSnow: U.uSnow, uN: U.uN, uWet: U.uWet, uGlow: U.uGlow, uDead: HILL.uDead });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float gy;varying vec3 vW;varying float vUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vW.y-=gy;vUp=normal.y;');
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vW;varying float vUp;uniform float uSnow;uniform sampler2D uN;',
+        (kind === 'yard' ? 'uniform float uDead;\n' : '') +
+          '#include <common>\nvarying vec3 vW;varying float vUp;uniform float uSnow,uWet;uniform vec3 uGlow;uniform sampler2D uN;',
       )
       .replace(
         '#include <color_fragment>',
-        `#include <color_fragment>\n{vec3 c=diffuseColor.rgb;${DRESS[kind]}c=mix(c,vec3(.86,.89,.95),smoothstep(.35,.75,vUp)*uSnow*${snow.toFixed(2)}${swept ? `*step(vW.y,${swept.toFixed(3)})` : ''});diffuseColor.rgb=c;}`,
+        `#include <color_fragment>\n{vec3 c=diffuseColor.rgb;${DRESS[kind]}c=mix(c,vec3(.86,.89,.95),smoothstep(.35,.75,vUp)*uSnow*${snow.toFixed(2)}${swept ? `*step(vW.y,${swept.toFixed(3)})` : ''});c*=1.-uWet*.42*smoothstep(.35,.75,vUp);diffuseColor.rgb=c;}`,
+      );
+    if (GLOW[kind])
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*uGlow*${GLOW[kind]};`,
       );
     if (m.specularMap)
       s.fragmentShader = s.fragmentShader.replace(
@@ -980,6 +1003,24 @@ function dress(m, kind, snow = 0, swept = 0) {
         'specularStrength*=.3+.7*pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.2);\n#include <envmap_fragment>',
       );
   };
+  if (kind === 'grass') {
+    // lawns of the map turn into the dry grass and woods of the hill
+    const f = m.onBeforeCompile;
+    m.onBeforeCompile = (s, r) => {
+      f(s, r);
+      Object.assign(s.uniforms, HILL);
+      s.vertexShader = s.vertexShader
+        .replace('attribute float gy;', 'attribute float gy;varying float vG;')
+        .replace('vW.y-=gy;', 'vG=gy;vW.y-=gy;');
+      s.fragmentShader = s.fragmentShader
+        .replace('varying vec3 vW;', 'varying vec3 vW;varying float vG;')
+        .replace('uniform sampler2D uN;', 'uniform sampler2D uN;\n' + HILL_GLSL)
+        .replace(
+          DRESS.grass,
+          DRESS.grass + 'c=lawn(c);c=mix(c,hillTone(vW.xz,1.)*(.55+3.2*c.g),hillAt(vec3(vW.x,vG,vW.z)));',
+        );
+    };
+  }
   m.customProgramCacheKey = () => kind + snow + swept + !!m.specularMap;
   return m;
 }
@@ -1098,7 +1139,7 @@ function makeMaterials(extra = {}) {
       },
       0.016,
       'ground',
-      0.7,
+      0.88,
     ),
     grass: surface(
       512,
@@ -1133,7 +1174,7 @@ function makeMaterials(extra = {}) {
         grit(g, S, 13000, 'rgba(30,25,15,.2)', 'rgba(255,250,235,.16)', 2.4, 70);
       },
       0.01,
-      'ground',
+      'yard',
       1,
     ),
     conc: surface(

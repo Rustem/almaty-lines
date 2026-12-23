@@ -10,6 +10,23 @@ import { W, groundAt, hold as keepIn, on, pushOut, solid } from './world.js';
 import { furnish, offRoad } from './streets.js';
 import { Pools, items } from './pool.js';
 import { lightPools, poolGeometry, streetKit, streetMaterials } from './streetscape.js';
+import { AIR, HILL, LAND, airFog, buildRange, hazy, hill, season } from './range.js';
+import { buildOutskirts } from './outskirts.js';
+import {
+  LAMPS,
+  LEAFLESS,
+  MONTH,
+  NIGHT,
+  WINTER,
+  farCity,
+  lampColor,
+  lampPoints,
+  placeSun,
+  snowline,
+  sunAt,
+  towerLight,
+  weather,
+} from './light.js';
 import { facades, placeLandmarks, settleLandmarks } from './landmarks/index.js';
 import { PLACES as LANDMARKS } from './places.js';
 import {
@@ -33,7 +50,7 @@ import {
   updatePeds,
   peds,
 } from './transport.js';
-import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
+import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
 
 {
   const $ = (id) => document.getElementById(id),
@@ -50,6 +67,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     fares: 0,
     tod: 1,
     winter: false,
+    rain: false,
     view: 0,
   });
   const SAVE = 'almaty-lines-v2';
@@ -70,7 +88,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   cam.rotation.order = 'YXZ';
   const world = new THREE.Group();
   scene.add(world);
-  scene.fog = new THREE.Fog(0xffffff, 120, FAR);
+  airFog();
+  scene.fog = new THREE.Fog(0xffffff, 120, FAR); // switches the fog on; AIR says how much of it there is
   const sun = new THREE.DirectionalLight(0xffffff, 3),
     hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1.5);
   scene.add(sun, sun.target, hemi);
@@ -91,6 +110,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     cam.aspect = w / h;
     cam.fov = w < h ? 76 : 64;
     cam.updateProjectionMatrix();
+    LAMPS.px.value = (h * ratio) / 600;
   }
   addEventListener('resize', size);
 
@@ -153,9 +173,11 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   const skyU = {
     top: { value: new THREE.Color() },
     hor: { value: new THREE.Color() },
+    low: { value: new THREE.Color() }, // the haze over the land, darker than the sky when seen from above at night
     sunC: { value: new THREE.Color() },
     sunD: { value: new THREE.Vector3() },
     night: { value: 0 },
+    cl: { value: 0 }, // 1: overcast
     t: { value: 0 },
     n: {
       value: canvasTex(
@@ -200,13 +222,13 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       uniforms: skyU,
       vertexShader:
         'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 d;uniform vec3 top,hor,sunC,sunD;uniform float night,t;uniform sampler2D n;
+      fragmentShader: `varying vec3 d;uniform vec3 top,hor,low,sunC,sunD;uniform float night,t,cl;uniform sampler2D n;
   void main(){vec3 v=normalize(d);float h=max(v.y,0.);vec3 c=mix(hor,top,pow(smoothstep(0.,.62,h),.6));float s=max(dot(v,sunD),0.);
-  c+=sunC*(pow(s,700.)*3.+pow(s,24.)*.22+pow(s,4.)*.1)*(1.-night*.75);
-  vec2 q=v.xz/(v.y+.16)*.16;float f=texture2D(n,q+t*.0012).r*.65+texture2D(n,q*2.7-t*.0016).r*.35;f=smoothstep(.5,.78,f)*smoothstep(.02,.22,v.y);
-  c=mix(c,mix(hor*1.02+sunC*.16,vec3(.05,.06,.1),night),f*.75);
+  c+=sunC*(pow(s,700.)*3.+pow(s,24.)*.22+pow(s,4.)*.1)*(1.-night*.75)*(1.-cl*.9);
+  vec2 q=v.xz/(v.y+.16)*.16;float f=texture2D(n,q+t*.0012).r*.65+texture2D(n,q*2.7-t*.0016).r*.35;f=smoothstep(.5-cl*.5,.78-cl*.3,f)*smoothstep(.02,.22,v.y);
+  c=mix(c,mix(hor*1.02+sunC*.16,vec3(.05,.06,.1),night),f*(.75+cl*.2));
   vec2 g=floor(v.xz/(v.y+.3)*260.);float r=fract(sin(dot(g,vec2(12.98,78.23)))*43758.5);c+=step(.9965,r)*night*(1.-f)*smoothstep(.05,.3,v.y)*.8;
-  gl_FragColor=vec4(c,1.);
+  c=mix(c*low/max(hor,vec3(.001)),c,smoothstep(-.02,.11,v.y));gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   }`,
@@ -215,117 +237,14 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   sky.renderOrder = -2;
   scene.add(sky);
 
-  let ridgeline;
-  const mtU = {
-    haze: { value: new THREE.Color() },
-    sunC: { value: new THREE.Color() },
-    sunD: skyU.sunD,
-    amb: { value: new THREE.Color() },
-    snow: { value: 0 },
-    hz: { value: 0.5 },
-  };
-  {
-    // Zailiysky Alatau, with Kok-Tobe at the south-east
-    const hsh = (x, y) => {
-        const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-        return s - Math.floor(s);
-      },
-      vn = (x, y) => {
-        const i = Math.floor(x),
-          j = Math.floor(y),
-          u = x - i,
-          v = y - j,
-          a = u * u * (3 - 2 * u),
-          b = v * v * (3 - 2 * v);
-        return lerp(lerp(hsh(i, j), hsh(i + 1, j), a), lerp(hsh(i, j + 1), hsh(i + 1, j + 1), a), b);
-      };
-    const ridge = (x, y) => {
-      let s = 0,
-        a = 0.5,
-        f = 1,
-        w = 1;
-      for (let o = 0; o < 6; o++) {
-        let n = 1 - Math.abs(vn(x * f, y * f) * 2 - 1);
-        n *= n;
-        s += n * a * w;
-        w = clamp(n * 1.6, 0, 1);
-        a *= 0.52;
-        f *= 2.05;
-      }
-      return s;
-    };
-    const nx = 300,
-      ny = 64,
-      pos = [],
-      idx = [];
-    for (let j = 0; j <= ny; j++)
-      for (let i = 0; i <= nx; i++) {
-        const a = lerp(-1.75, 1.75, i / nx),
-          t = j / ny,
-          R = lerp(1150, 4300, t),
-          x = Math.sin(a) * R * 1.1,
-          z = Math.cos(a) * R + 120,
-          up = clamp((t - 0.06) / 0.72, 0, 1),
-          side = 1 - 0.55 * Math.pow(Math.abs(a) / 1.75, 2.2);
-        let h =
-          24 +
-          Math.pow(up, 1.25) * (430 + 900 * ridge(x / 1150 + 7.3, z / 1150 + 2.1)) * side +
-          up * 55 * ridge(x / 260, z / 260);
-        if (t > 0.85) h *= 1 - (t - 0.85) * 2;
-        pos.push(x, h, z);
-      }
-    for (let j = 0; j < ny; j++)
-      for (let i = 0; i < nx; i++) {
-        const a = j * (nx + 1) + i,
-          b = a + nx + 1;
-        idx.push(a, a + 1, b, a + 1, b + 1, b);
-      }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    const m = new THREE.Mesh(
-      g,
-      new THREE.ShaderMaterial({
-        side: THREE.DoubleSide,
-        uniforms: mtU,
-        vertexShader:
-          'varying vec3 n,w;varying float d;void main(){n=normal;w=position;vec4 p=modelViewMatrix*vec4(position,1.);d=-p.z;gl_Position=projectionMatrix*p;}',
-        fragmentShader: `varying vec3 n,w;varying float d;uniform vec3 haze,sunC,sunD,amb;uniform float snow,hz;
-    float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
-    void main(){vec3 N=normalize(n);if(N.y<0.)N=-N;float k=vn(w.xz*.02)*.5+vn(w.xz*.07)*.3+vn(w.xz*.21)*.2,h=w.y+(k-.5)*190.;
-    vec3 c=mix(vec3(.30,.36,.15),vec3(.10,.19,.10),smoothstep(70.,240.,h));c=mix(c,vec3(.27,.31,.16),smoothstep(330.,450.,h));c=mix(c,vec3(.33,.29,.27)*(.75+k*.6),smoothstep(430.,560.,h));
-    float s=smoothstep(610.-snow*520.,760.-snow*480.,h+N.y*150.-60.)*smoothstep(.34,.6,N.y+k*.18);c=mix(c,vec3(.93,.95,1.),s);
-    vec3 l=amb*(.6+.4*N.y)+sunC*max(dot(N,sunD),0.);c*=l;float a=1.-exp(-d*.00031*hz*2.);a=max(a,smoothstep(150.,20.,w.y)*.85);gl_FragColor=vec4(mix(c,haze,clamp(a,0.,.94)),1.);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    }`,
-      }),
-    );
-    m.renderOrder = -1;
-    scene.add(m);
-    ridgeline = m;
-  }
-
-  /* clear-air materials for the hill: no street fog, only the same soft haze as the mountains */
-  function hazy(m) {
-    m.fog = false;
-    const f = m.onBeforeCompile,
-      k = m.customProgramCacheKey.bind(m);
-    m.onBeforeCompile = (s, r) => {
-      f.call(m, s, r);
-      s.uniforms.uHaze = mtU.haze;
-      s.uniforms.uHz = mtU.hz;
-      s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uHaze;uniform float uHz;')
-        .replace(
-          '#include <tonemapping_fragment>',
-          'gl_FragColor.rgb=mix(gl_FragColor.rgb,uHaze,1.-exp(-length(vViewPosition)*.0011*uHz));\n#include <tonemapping_fragment>',
-        );
-    };
-    m.customProgramCacheKey = () => k() + 'hz';
-    return m;
-  }
+  /* the real range, see range.js */
+  LAND.sunD = skyU.sunD;
+  LAND.glow = U.uGlow;
+  const range = buildRange();
+  range.material.uniforms.sunD = skyU.sunD;
+  scene.add(range);
+  let glow; // the round shine of the lanterns
+  let lamps; // every street lamp as a point of light
 
   /* ---------- instanced greenery, lamps, benches ---------- */
   const cull = [];
@@ -385,7 +304,48 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     );
   }
   const spray = [sprayTex(false), sprayTex(true)];
+  /* a bare bough: grows from the middle of the lower edge and forks into thin twigs */
+  const boughs = (() => {
+    const w = TMAP,
+      cv = document.createElement('canvas');
+    cv.width = cv.height = w;
+    const g = cv.getContext('2d');
+    g.scale(w / 256, w / 256);
+    g.lineCap = 'round';
+    const grow = (x, y, a, l, d) => {
+      const X = x + Math.cos(a) * l,
+        Y = y + Math.sin(a) * l;
+      g.strokeStyle = ['#7c7067', '#75695f', '#6c6056', '#61554b', '#584d44'][d];
+      g.lineWidth = [1.5, 1.7, 2.3, 3.4, 5][d];
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo((x + X) / 2 + (rt() - 0.5) * l * 0.25, (y + Y) / 2, X, Y);
+      g.stroke();
+      if (!d) return;
+      grow(X, Y, a + (rt() - 0.5) * 0.35, l * 0.8, d - 1);
+      for (const s of [-1, 1]) grow(X, Y, a + s * (0.4 + rt() * 0.4), l * (0.62 + rt() * 0.2), d - 1);
+      if (d < 4)
+        grow(x + (X - x) * 0.5, y + (Y - y) * 0.5, a + (rt() < 0.5 ? -1 : 1) * (0.5 + rt() * 0.4), l * 0.6, d - 1);
+    };
+    grow(128, 254, -1.57, 66, 4);
+    // the clear part must have the colour of the twigs too, or the smaller copies get black edges
+    const im = g.getImageData(0, 0, w, w),
+      d = im.data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 40) [d[i], d[i + 1], d[i + 2]] = [121, 109, 100];
+    const t = new THREE.DataTexture(new Uint8Array(d.buffer), w, w);
+    t.flipY = true;
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  })();
+  /* bare twigs thin out to nothing in the small copies of the texture; far off the crown closes into a dark tuft instead */
+  const BARE = { value: 0 };
   const leaf = (c, map, sway) => {
+    const spruce = map === spray[1];
     const m = new THREE.MeshLambertMaterial({
       map,
       color: c,
@@ -395,11 +355,22 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     });
     m.onBeforeCompile = (s) => {
       s.uniforms.uT = U.uT;
+      s.uniforms.uSnow = U.uSnow;
+      s.uniforms.uBare = BARE;
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nuniform float uT;')
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph=instanceMatrix[3].x*.21+instanceMatrix[3].z*.17;transformed.xz+=vec2(sin(uT*1.1+ph+position.y*.35),cos(uT*.9+ph*1.3+position.x))*${sway}*(position.y-1.);transformed.y+=sin(uT*2.7+ph+position.x*3.)*${sway}*.9;\n#endif`,
+        );
+      // snow on the upper side of the spruce branches, frost on bare twigs
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uSnow,uBare;')
+        .replace(
+          '#include <color_fragment>',
+          spruce
+            ? '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.9),uSnow*(gl_FrontFacing?.7+.25*smoothstep(.15,.4,sampledDiffuseColor.r):.6*smoothstep(.38,.55,sampledDiffuseColor.r)));'
+            : '#include <color_fragment>\nfloat far=uBare*smoothstep(45.,260.,length(vViewPosition));diffuseColor.a=min(1.,diffuseColor.a*(1.+3.2*far));diffuseColor.rgb*=1.-.4*far;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.75,.8),uSnow*.1);',
         );
       s.fragmentShader = s.fragmentShader
         .replace(
@@ -411,8 +382,9 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
           '#if NUM_DIR_LIGHTS>0\noutgoingLight+=diffuseColor.rgb*vec3(1.05,1.1,.55)*directionalLights[0].color*pow(max(dot(normalize(vViewPosition),-directionalLights[0].direction),0.),3.)*.13;\n#endif\n#include <opaque_fragment>',
         );
     };
-    m.customProgramCacheKey = () => 'leaf' + sway;
+    m.customProgramCacheKey = () => 'leaf' + sway + spruce;
     m.userData.c = new THREE.Color(c);
+    m.userData.leaves = map;
     return m;
   };
   const leafM = [
@@ -420,6 +392,28 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       leaf('#8fa95a', spray[0], '.014'),
       leaf('#58806a', spray[1], '.004'),
     ],
+    // trees past the edge of the map: whole ones within `reach` of the eye, cheap crowns beyond
+    reach = { value: touch ? 170 : 260 },
+    within = (m, op) => {
+      const f = m.onBeforeCompile,
+        k = m.customProgramCacheKey();
+      m.onBeforeCompile = (s, r) => {
+        f.call(m, s, r);
+        s.uniforms.reach = reach;
+        s.vertexShader = s.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float reach;')
+          .replace(
+            '#include <project_vertex>',
+            `if(distance(instanceMatrix[3].xz,cameraPosition.xz)${op}reach)transformed*=0.;\n#include <project_vertex>`,
+          );
+      };
+      m.customProgramCacheKey = () => k + op;
+      return m;
+    },
+    groveM = within(hazy(leaf('#7d9a4c', spray[0], '.0'), true), '<'),
+    groveN = within(hazy(leaf('#7d9a4c', spray[0], '.011'), true), '>='),
+    groveB = within(hazy(L({ vertexColors: true }), true), '>='),
+    leafy = () => [leafM[0], leafM[1], groveM, groveN, KC.hillLeaf?.[0]].filter(Boolean),
     barkM = L({ vertexColors: true });
   function crown(kind, n) {
     const g = { p: [], n: [], u: [], c: [], i: [] },
@@ -493,6 +487,78 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     G2.setAttribute('color', new THREE.Float32BufferAttribute(g.c, 3));
     G2.setIndex(g.i);
     return G2;
+  }
+  /* the same tree without leaves: boughs that start at the trunk and reach outward, few enough to see through */
+  function bare(kind, n) {
+    const p = [],
+      nn = [],
+      u = [],
+      c = [],
+      ix = [],
+      d = new THREE.Vector3(),
+      a = new THREE.Vector3(),
+      r = new THREE.Vector3(),
+      wide = n < 8 ? 1.35 : 1;
+    for (let k = 0; k < n; k++) {
+      const v = (k + 0.5) / n,
+        t = k * 2.39996,
+        e = kind ? 1.18 + 0.2 * v : 0.5 + 0.95 * v + (rt() - 0.5) * 0.3,
+        y = kind ? 2 + v * 8.4 : 2.6 + v * 1.9,
+        l = kind ? 3.6 - v * 0.6 : 4.1 + rt() * 0.7 - Math.abs(v - 0.5),
+        w = ((kind ? 1.5 : 3.3) * wide) / 2,
+        o = p.length / 3;
+      d.set(Math.cos(t) * Math.cos(e), Math.sin(e), Math.sin(t) * Math.cos(e));
+      r.set(rt() - 0.5, rt() - 0.5, rt() - 0.5);
+      a.crossVectors(d, r).normalize();
+      for (const [i, j] of [
+        [-1, 0],
+        [1, 0],
+        [1, 1],
+        [-1, 1],
+      ]) {
+        const X = a.x * w * i + d.x * l * j,
+          Z = a.z * w * i + d.z * l * j;
+        p.push(X, y + a.y * w * i + d.y * l * j, Z);
+        r.set(X, 1.5, Z).normalize();
+        nn.push(r.x * 0.7, r.y * 0.7 + 0.3, r.z * 0.7);
+        u.push((i + 1) / 2, j);
+        c.push(1, 1, 1);
+      }
+      ix.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    g.setIndex(ix);
+    return g;
+  }
+  /* A crown with and without leaves. Broad-leaved crowns change geometry and material together, see undress(). */
+  let isBare = false;
+  const crowns = (kind, n) => {
+    const g = crown(kind, n);
+    if (kind < 2) {
+      g.userData.pair = [g, bare(kind, n < 20 ? n : Math.round(n * 0.5))];
+      g.userData.pair[1].userData.pair = g.userData.pair;
+    }
+    return g;
+  };
+  const dressed = (g) => (g.userData.pair && isBare ? g.userData.pair[1] : g);
+  /* leaves off or on. Bare twigs are blended, not cut out: far away they melt into a thin even haze and do not flicker */
+  function undress(now) {
+    if (now === isBare) return;
+    isBare = now;
+    BARE.value = +now;
+    for (const m of leafy()) {
+      m.map = now ? boughs : m.userData.leaves;
+      m.alphaTest = now ? 0.04 : 0.33;
+      m.transparent = now;
+      m.depthWrite = !now;
+      m.forceSinglePass = true; // both sides in one draw
+      m.needsUpdate = true;
+    }
+    world.traverse((o) => o.isInstancedMesh && o.geometry.userData.pair && (o.geometry = dressed(o.geometry)));
   }
   /* trunk with a flared foot and boughs reaching into the crown */
   function trunk(kind) {
@@ -587,7 +653,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       sx /= a.length;
       sz /= a.length;
       for (const [g, m, n, f, sh] of parts) {
-        const I = new THREE.InstancedMesh(g, m, a.length);
+        const I = new THREE.InstancedMesh(dressed(g), m, a.length);
         a.forEach((t, i) => {
           const s = t.length > 3 ? t[2] : 1,
             r = t.length > 3 ? t[3] : t[2];
@@ -607,7 +673,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     }
     return out;
   }
-  let glow, flakes;
+  let drops;
   let envDirty = true,
     envAt = -9;
   const nightMat = new THREE.MeshBasicMaterial({ color: 0xe8e4d4 });
@@ -664,18 +730,19 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       top: '#0a1330',
       hor: '#2c3556',
       sun: '#9db4ea',
-      si: 0.95,
+      si: 0.75,
       el: 0.7,
       az: 0.5,
       hs: '#6d80b8',
       hg: '#7a6450',
-      hi: 2.5,
+      hi: 1.8,
       night: 1,
       hz: 0.5,
       ex: 1.1,
     },
   ];
   const cur = {};
+  let moon = 1; // strength of the sun or moon before aloft() dims it
   const colr = (h) => new THREE.Color(h);
   for (const t of TOD) for (const k of ['top', 'hor', 'sun', 'hs', 'hg']) t[k] = colr(t[k]);
   function setTod(k, snap) {
@@ -687,31 +754,49 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     }
     $('tod').textContent = t.n;
   }
+  placeSun(TOD);
+  const NIGHTLY = (n) => clamp((n - 0.3) / 0.6, 0, 1),
+    SNOWLIT = colr('#87878d'),
+    GREY = colr('#9aa9b8'),
+    PALE = colr('#d3dae0'),
+    STREET = colr('#ffd9a8'),
+    // leaves by season (estimated): fresh in spring, dusty in late summer, yellow in October
+    LEAF = new THREE.Color(...(MONTH === 10 ? [1.7, 0.95, 0.5] : MONTH > 7 ? [0.85, 0.74, 0.72] : [1, 1, 1])),
+    OVER = [colr('#8d979f'), colr('#b4bcc1')];
   function applyLight() {
     const c = cur,
-      w = G.wint || 0;
-    skyU.top.value.copy(c.top).lerp(colr('#9aa9b8'), w * 0.55 * (1 - c.night));
-    skyU.hor.value.copy(c.hor).lerp(colr('#d3dae0'), w * 0.5 * (1 - c.night));
+      w = G.wint || 0,
+      r = G.wet || 0,
+      day = 1 - c.night,
+      top = skyU.top.value.copy(c.top).lerp(GREY, w * 0.55 * day),
+      hor = skyU.hor.value.copy(c.hor).lerp(PALE, w * 0.5 * day),
+      el = lerp(c.el, c.elW, w),
+      az = lerp(c.az, c.azW, w),
+      ce = Math.cos(el);
+    top.lerp(OVER[0], r * 0.85 * day);
+    hor.lerp(OVER[1], r * 0.8 * day);
+    skyU.cl.value = r;
     skyU.sunC.value.copy(c.sun);
     skyU.night.value = c.night > 0.3 ? (c.night - 0.3) / 0.7 : 0;
-    const ce = Math.cos(c.el);
-    skyU.sunD.value.set(Math.sin(c.az) * ce, Math.sin(c.el), Math.cos(c.az) * ce); // az 0 is south
-    if (Math.abs(c.az) < 1) skyU.sunD.value.set(Math.sin(c.az) * ce, Math.sin(c.el), Math.cos(c.az) * ce);
-    sun.color.copy(c.sun);
-    sun.intensity = c.si * (1 - w * 0.25);
-    hemi.color.copy(c.hs);
+    skyU.sunD.value.set(Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce); // az 0 is south, east positive
+    // snow by night is grey, not blue: city light and low cloud, hardly any moon (estimated)
+    const pale = w * NIGHTLY(c.night);
+    sun.color.copy(c.sun).lerp(SNOWLIT, pale * 0.85);
+    moon = c.si * (1 - w * 0.25) * (1 - r * 0.8);
+    hemi.color.copy(c.hs).lerp(SNOWLIT, pale * 0.85);
     hemi.groundColor.copy(c.hg);
-    hemi.intensity = c.hi;
-    scene.fog.color.copy(skyU.hor.value);
-    scene.fog.near = lerp(130, 50, w);
-    scene.fog.far = lerp(FAR, FAR * 0.8, w);
+    moon *= 1 - pale * 0.55;
     renderer.toneMappingExposure = c.ex;
-    mtU.haze.value.copy(skyU.hor.value).lerp(skyU.top.value, 0.32);
-    mtU.sunC.value.copy(c.sun).multiplyScalar(c.si * 0.3);
-    mtU.amb.value.copy(c.hs).multiplyScalar(c.hi * 0.2);
-    mtU.snow.value = w;
-    mtU.hz.value = c.hz;
-    const n = clamp((c.night - 0.1) / 0.6, 0, 1);
+    // the air: smog in winter, a grey curtain in rain
+    AIR.aBlue.value.copy(hor).lerp(top, 0.52);
+    AIR.aAir.value.x = c.hz * 5.5e-4 * lerp(1, 2.6, w) * lerp(1, 5, r);
+    AIR.aAir.value.y = lerp(320, 190, w);
+    LAND.snow.value = w;
+    LAND.snowline.value = lerp(snowline, Math.min(snowline, 900), w);
+    const n = NIGHTLY(c.night); // dark at golden hour (0.25): the sun is still up
+    NIGHT.value = n;
+    U.uWet.value = r * (1 - w);
+    aloft();
     for (const m of M.facades) m.emissiveIntensity = n * 1.25;
     M.signs.emissiveIntensity = n * 0.8;
     M.lamp.color.set(n > 0.3 ? 0xfff0d0 : 0xcfd2cc);
@@ -729,19 +814,43 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       glow.material.opacity = n * 0.8;
       glow.material.visible = n > 0.02;
     }
-    poolM.opacity = n * 0.8;
+    if (lamps) lamps.visible = n > 0.02;
+    poolM.opacity = n * 0.7;
     poolM.visible = n > 0.02;
     snowMix(w);
     M.brook.visible = w < 0.5; // aryks run from spring to autumn (estimated)
+    if (drops) {
+      drops.snow.visible = w > 0.15;
+      drops.rain.visible = r > 0.05 && w < 0.5;
+      drops.snow.material.uniforms.k.value = w;
+      drops.rain.material.uniforms.k.value = r;
+      drops.snow.material.uniforms.light.value.setScalar(lerp(0.9, 0.35, n));
+      drops.rain.material.uniforms.light.value.setScalar(lerp(0.72, 0.3, n));
+    }
     for (const m of M.facades) m.reflectivity = lerp(0.68, 0.18, n);
     envDirty = true;
+  }
+  /* From high up a city at night is black with lights in it; down in the street the eye gets used to the dark. */
+  function aloft() {
+    const park = G.p.top && !G.gon && G.p.y < KT.TOP + 5, // standing between the lamps of the park
+      n = NIGHT.value * (G.high || 0),
+      k = cur.hi * (1 - n * (park ? 0.6 : 0.78)) * (1 - 0.38 * NIGHT.value * (G.wint || 0));
+    hemi.intensity = k;
+    LAND.up.value.copy(hemi.color).multiplyScalar(k);
+    LAND.down.value.copy(hemi.groundColor).multiplyScalar(k);
+    sun.intensity = moon * (1 - n * 0.6);
+    LAND.sunC.value.copy(sun.color).multiplyScalar(sun.intensity);
+    scene.fog.color.copy(skyU.hor.value).multiplyScalar(1 - n * 0.72);
+    AIR.aHor.value.copy(scene.fog.color);
+    skyU.low.value.copy(scene.fog.color);
+    U.uGlow.value.copy(STREET).multiplyScalar(NIGHT.value * (park ? 0.35 : 0.42 * (1 - n * 0.6)));
   }
   /* added light must fade out in the fog, not take on its colour: that would show the square it is painted on */
   const fadeInFog = (m) => {
     m.onBeforeCompile = (s) => {
       s.fragmentShader = s.fragmentShader.replace(
-        '#include <fog_fragment>',
-        '#ifdef USE_FOG\ngl_FragColor.rgb*=1.-smoothstep(fogNear,fogFar,vFogDepth);\n#endif',
+        '#include <tonemapping_fragment>',
+        '#ifdef USE_FOG\ngl_FragColor.rgb*=1.-vAir.a;\n#endif\n#ifdef TONE_MAPPING\ngl_FragColor.rgb=toneMapping(gl_FragColor.rgb);\n#endif',
       );
     };
     m.customProgramCacheKey = () => 'fadeInFog';
@@ -754,14 +863,15 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     opacity: 0,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    color: 0xffc070,
+    vertexColors: true, // the lamps of each street have their colour
     map: canvasTex(
       64,
       64,
       (g) => {
         const q = g.createRadialGradient(32, 32, 0, 32, 32, 32);
         q.addColorStop(0, '#fff');
-        q.addColorStop(0.4, '#666');
+        q.addColorStop(0.35, '#8a8a8a');
+        q.addColorStop(0.7, '#2c2c2c');
         q.addColorStop(1, '#000');
         g.fillStyle = q;
         g.fillRect(0, 0, 64, 64);
@@ -771,13 +881,11 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   });
   function snowMix(w) {
     U.uSnow.value = w;
-    leafM.forEach((m, i) =>
-      m.color.copy(m.userData.c).lerp(colr(i === 2 ? '#a9bdb8' : '#dfe4ea'), w * (i === 2 ? 0.6 : 0.9)),
-    );
-    if (KC.hillLeaf)
-      for (const i of [0, 2])
-        KC.hillLeaf[i].color.copy(KC.hillLeaf[i].userData.c).lerp(colr(i ? '#a9bdb8' : '#dfe4ea'), w * (i ? 0.6 : 0.9));
-    if (flakes) flakes.visible = w > 0.15;
+    // broad-leaved trees stand bare from November to March, and whenever snow lies; spruces carry it, see leaf()
+    undress(LEAFLESS || w > 0.5);
+    HILL.uDead.value = LEAFLESS ? 1 : w;
+    bladeM.color.set(LEAFLESS ? '#8a7d6c' : '#b4c86e');
+    for (const m of leafy()) isBare ? m.color.setRGB(0.5, 0.47, 0.45) : m.color.copy(m.userData.c).multiply(LEAF);
   }
 
   /* ---------- sound, all synthesised ---------- */
@@ -819,6 +927,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     snd.city = noise('lowpass', 420);
     snd.river = noise('bandpass', 1100, 0.5);
     snd.roll = noise('lowpass', 300);
+    snd.rain = noise('highpass', 1800, 0.3);
     const o = AC.createOscillator(),
       o2 = AC.createOscillator(),
       f = AC.createBiquadFilter(),
@@ -923,10 +1032,11 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       set(snd.eng.g, 0);
       set(snd.roll.g, 0);
     }
+    set(snd.rain.g, (G.wet || 0) * (G.ride || G.gon ? 0.12 : 0.3));
     bird -= dt;
     if (bird < 0) {
       bird = rr(2, 7);
-      if (cur.night < 0.5 && !G.winter && !G.ride) {
+      if (cur.night < 0.5 && !G.winter && !G.rain && !G.ride) {
         const f = rr(2600, 4200);
         for (let i = 0; i < 4; i++) tone(f * rr(0.9, 1.15), i * 0.11, 0.08, 0.018);
       }
@@ -1627,6 +1737,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     fares: G.fares,
     tod: G.tod,
     winter: G.winter,
+    rain: G.rain,
     p: [G.p.x, G.p.z, G.p.yaw],
   });
   const mapX = (x) => mx(clamp(x, map.x0 + 40, map.x1 - 40)),
@@ -1642,6 +1753,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     Object.assign(G, { stamps: d.stamps || {}, rides: d.rides || {}, fares: d.fares | 0 });
     if (d.tod >= 0) G.tod = d.tod;
     G.winter = !!d.winter;
+    G.rain = !!d.rain && !d.winter;
     count();
   }
   function count() {
@@ -2066,12 +2178,12 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   function reflect() {
     envDirty = false;
     envAt = G.time;
-    const f = flakes?.visible,
+    const f = [drops, lamps].flatMap((o) => (o === drops ? [o.rain, o.snow] : [o])).map((o) => [o, o.visible]),
       sp = sky.position.clone(),
       k = lerp(1, 0.06, clamp(cur.night, 0, 1));
     townM.color.setScalar(k * 0.8);
     floor.material.color.setScalar(k * 0.35);
-    if (flakes) flakes.visible = false;
+    for (const [o] of f) o.visible = false;
     world.visible = false;
     town.visible = floor.visible = true;
     sky.position.set(0, 0, 0);
@@ -2082,7 +2194,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     town.visible = floor.visible = false;
     world.visible = true;
     sky.position.copy(sp);
-    if (flakes) flakes.visible = f;
+    for (const [o, v] of f) o.visible = v;
   }
   for (const m of [...M.facades, M.water, M.brook, M.gold, M.tint, VMat.car, VMat.glass]) m.envMap = cubeRT.texture;
 
@@ -2207,8 +2319,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
           x = (i + h) * C,
           z = (j + hash2(j, i)) * C,
           d = Math.hypot(x - px, z - pz);
-        if (d > R || hash2(x, z) > thin || !on('grass', x, z)) continue;
-        const s = (0.55 + h * 0.75) * clamp((R - d) / 4, 0.05, 1);
+        if (d > R || hash2(x, z) > thin || !on('grass', x, z) || hill(x, z, H(x, z)) > 0.4) continue;
+        const s = (LEAFLESS ? 0.5 : 1) * (0.55 + h * 0.75) * clamp((R - d) / 4, 0.05, 1);
         blades.setMatrixAt(
           n++,
           X4.compose(P3.set(x, H(x, z) + KERB - 0.01, z), QQ.setFromAxisAngle(UP, h * 6.28), S3.set(1, s, 1)),
@@ -2341,10 +2453,11 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
 
   /* ---------- visibility and loop ---------- */
   let statics = [];
+  const RIDE = 0.55; // in a cabin the streamed city reaches less far than from the park, to keep the draw calls down
   function visible() {
     const x = cam.position.x,
       z = cam.position.z;
-    const hi = (G.high || 0) * (touch ? 0.7 : 1),
+    const hi = (G.high || 0) * (touch ? 0.7 : 1) * (G.gon ? RIDE : 1),
       V = FAR * (1 + hi * 2.1);
     for (const c of statics) {
       const d = Math.hypot(c.x - x, c.z - z);
@@ -2365,6 +2478,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       v.nr = n;
     }
     for (const s of stops) s.sign.visible = Math.hypot(s.x - x, s.z - z) < 160;
+    outskirts?.(x, z, lerp(FAR * 1.6, touch ? 1000 : 1300, hi), lerp(FAR * 0.75, touch ? 800 : 1200, hi));
+    thicket(x, z);
     if (!city) return;
     city.update(x, z, 1, Math.min(V, touch ? 1500 : 2300));
     pools.update(cam, G.low, 1 + hi * 2.1);
@@ -2422,7 +2537,13 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       G.wint = lerp(G.wint || 0, w, k);
       ch = true;
     }
+    const r = G.rain && !G.winter ? 1 : 0;
+    if (Math.abs((G.wet || 0) - r) > 0.002) {
+      G.wet = lerp(G.wet || 0, r, k);
+      ch = true;
+    }
     if (ch) applyLight();
+    towerLight(G.time);
     if (!G.started) {
       const a = G.time * 0.02;
       cam.position.set(60 + Math.sin(a) * 6, H(60, -330) + 42, -330);
@@ -2431,33 +2552,33 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     else if (G.ride) rideCam(dt);
     else walk(dt);
     {
-      const h = clamp((cam.position.y - (p1.top ? H(...KT.A) : H(cam.position.x, cam.position.z)) - 22) / 90, 0, 1);
+      const h = clamp(
+        (cam.position.y - (p1.top || G.gon ? H(...KT.A) : H(cam.position.x, cam.position.z)) - 22) / 90,
+        0,
+        1,
+      );
       G.high = h;
       const w = G.wint || 0;
-      scene.fog.near = lerp(lerp(130, 50, w), 500, h);
-      scene.fog.far = lerp(lerp(FAR, FAR * 0.8, w), 2700, h);
+      scene.fog.near = AIR.aAir.value.z = lerp(lerp(130, 50, w), 200, h);
+      scene.fog.far = AIR.aAir.value.w = lerp(lerp(FAR, FAR * 0.8, w), lerp(7000, 4200, w), h);
+      if (NIGHT.value) aloft();
+      AIR.aStreet.value.x = 1 - h;
+      LAND.reach.value = lerp(FAR, touch ? 1500 : 2300, G.gon ? h * RIDE : h);
+      LAMPS.reach.value = lerp(FAR * 1.1, 15000, h);
     }
     const c = cam.position;
     sky.position.copy(c);
-    // the range is a backdrop: far enough away that a walk across the centre hardly shifts it
-    ridgeline.position.set(c.x * 0.94, H(c.x, c.z) * 0.8 - 20, c.z * 0.94);
     const q = 4,
       tx = Math.round((c.x + 0) / q) * q,
       tz = Math.round(c.z / q) * q;
     const gh = H(tx, tz);
     sun.target.position.set(tx, G.gon && c.y > gh + 30 ? Math.round(c.y / 4) * 4 : gh, tz);
     sun.position.copy(skyU.sunD.value).multiplyScalar(210).add(sun.target.position);
-    if (flakes?.visible) {
-      const a = flakes.geometry.attributes.position;
-      for (let i = 0; i < a.count; i++) {
-        let y = a.getY(i) - dt * 1.7;
-        if (y < -6) y += 18;
-        a.setY(i, y);
-        a.setX(i, a.getX(i) + Math.sin(G.time + i) * dt * 0.5);
+    for (const o of [drops.rain, drops.snow])
+      if (o.visible) {
+        o.material.uniforms.t.value = G.time % 3600;
+        o.material.uniforms.clear.value = G.ride || G.gon ? 7 : 0.6; // no weather inside a cabin
       }
-      a.needsUpdate = true;
-      flakes.position.copy(c);
-    }
     pools.update(cam, G.low, 1 + (G.high || 0) * (touch ? 1.47 : 2.1));
     hT -= dt;
     if (hT < 0) {
@@ -2527,7 +2648,22 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   }
   G.start = start;
 
-  const KC = { cam, world, M, hazy, leaf, crown, trunk, scatter, spray, barkM, touch, FAR, leafM, env: cubeRT.texture };
+  const KC = {
+    cam,
+    world,
+    M,
+    hazy,
+    leaf,
+    crown: crowns,
+    trunk,
+    scatter,
+    spray,
+    barkM,
+    touch,
+    FAR,
+    leafM,
+    env: cubeRT.texture,
+  };
   /* ---------- the streamed city: trees, lamps, parked cars and signals for one chunk ---------- */
   let city,
     props = new Map();
@@ -2540,6 +2676,61 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
         w = dx * KT.d[0] + dz * KT.d[1];
       return w > -14 && w < KT.L + 14 && Math.abs(dx * KT.r[0] + dz * KT.r[1]) < (w < 14 || w > KT.L - 14 ? 10 : 0);
     };
+  let outskirts;
+  const grove = (list) => {
+    const m = new THREE.InstancedMesh(dressed(kit.bush), groveM, list.length);
+    list.forEach((t, i) => {
+      const v = 0.62 + t[5] * 0.25;
+      m.setColorAt(i, CC.setRGB(v, v, v * 0.9));
+      m.setMatrixAt(i, X4.compose(P3.set(t[0], t[4], t[1]), QQ.setFromAxisAngle(UP, t[3]), S3.setScalar(t[2])));
+    });
+    m.computeBoundingSphere();
+    m.matrixAutoUpdate = false;
+    m.userData.list = list;
+    groves.push(m);
+    gx = 1e9;
+    return m;
+  };
+  /* the whole trees near the eye: one set for all of the outskirts, laid out again every 25 m */
+  const groves = [];
+  let gx = 1e9,
+    gz = 0,
+    copse;
+  function thicket(x, z) {
+    if (!groves.length || Math.hypot(x - gx, z - gz) < 25) return;
+    gx = x;
+    gz = z;
+    if (!copse) {
+      const n = touch ? 300 : 600;
+      copse = [
+        new THREE.InstancedMesh(dressed(kit.high[0]), groveN, n),
+        new THREE.InstancedMesh(kit.trunk[0], groveB, n),
+      ];
+      for (const m of copse) {
+        m.frustumCulled = false;
+        m.matrixAutoUpdate = false;
+        world.add(m);
+      }
+    }
+    let n = 0;
+    for (const g of groves) {
+      if (g.boundingSphere.center.distanceTo(cam.position) > g.boundingSphere.radius + reach.value + 25) continue;
+      for (const t of g.userData.list) {
+        if (n === copse[0].instanceMatrix.count || Math.hypot(t[0] - x, t[1] - z) > reach.value + 26) continue;
+        const v = 0.62 + t[5] * 0.25;
+        copse[0].setColorAt(n, CC.setRGB(v, v, v * 0.9));
+        X4.compose(P3.set(t[0], t[4], t[1]), QQ.setFromAxisAngle(UP, t[3]), S3.setScalar(t[2]));
+        for (const m of copse) m.setMatrixAt(n, X4);
+        n++;
+      }
+    }
+    for (const m of copse) {
+      m.count = n;
+      m.visible = n > 0;
+      m.instanceMatrix.needsUpdate = true;
+    }
+    if (copse[0].instanceColor) copse[0].instanceColor.needsUpdate = true;
+  }
   function plant(c, g, near) {
     placeLandmarks(c, g, M, near);
     if (!c.treed) {
@@ -2562,6 +2753,24 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
           CC.setRGB(v * (1 + (b - 0.5) * 0.16), v, v * 0.92).getHex(),
         ]);
       });
+      // the map has only a few single trees on Kok-Tobe, the photographs show it wooded: ESTIMATED, one to about 900 square metres
+      const lawn = c.d.ground.grass || [];
+      for (let i = 0; i < lawn.length; i += 6) {
+        const [ax, az, bx, bz, ex, ez] = lawn.slice(i, i + 6),
+          n = Math.abs((bx - ax) * (ez - az) - (bz - az) * (ex - ax)) / 200 / 900,
+          s = c.k + 'w' + i;
+        for (let q = 0; q < n; q++) {
+          if (n - q < hash(s + q)) continue;
+          let u = hash(q + s + 'u'),
+            v = hash(q + 'v' + s);
+          if (u + v > 1) [u, v] = [1 - u, 1 - v];
+          const X = c.x + (ax + (bx - ax) * u + (ex - ax) * v) / 10,
+            Z = c.z + (az + (bz - az) * u + (ez - az) * v) / 10;
+          if (hill(X, Z, H(X, Z)) < 0.4 + u * 0.4 || city.clear(X, Z)) continue;
+          const w = 0.62 + v * 0.22;
+          kinds[hash('k' + s + q) < 0.12 ? 2 : 0].push([X, Z, 0.7 + v * 0.45, u * 6.28, KERB, CC.setRGB(w, w, w * 0.9).getHex()]); // prettier-ignore
+        }
+      }
       kinds.forEach((l, k) => {
         const q = items(l);
         for (const n of ['high', 'low', 'far']) pools.put(n + k, c.k, q);
@@ -2579,14 +2788,14 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
         solid(c.x + x / 10 - 0.3, c.z + z / 10 - 0.3, c.x + x / 10 + 0.3, c.z + z / 10 + 0.3);
     sat.add(c.k);
     if (!P) return;
-    const lit = { p: [], u: [], i: [] };
+    const lit = { p: [], u: [], c: [], i: [] };
     for (const [k, l] of [
       ['lamp', offRoad(c, P.lamps)],
       ['lantern', offRoad(c, P.lanterns)],
     ]) {
       const q = items(l);
-      lightPools(l, kit[k].pool, lit);
-      for (const n of ['', 'Head', 'Glow']) pools.put(k + n, key, q);
+      lightPools(l, kit[k].pool, lit, lampColor);
+      for (const n of k === 'lamp' ? ['', 'Head'] : ['', 'Head', 'Glow']) pools.put(k + n, key, q);
     }
     if (lit.i.length) {
       const m = new THREE.Mesh(poolGeometry(lit), poolM);
@@ -2612,16 +2821,16 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   function buildPools() {
     const nl = touch ? 45 : 70;
     for (const k of [0, 1, 2]) {
-      pools.add('high' + k, kit.high[k], leafM[k], { far: nl, cast: true, r: 5 });
-      pools.add('low' + k, kit.low[k], leafM[k], { near: nl, far: 300, r: 5 });
-      pools.add('far' + k, kit.far[k], leafM[k], { near: 300, far: FAR, r: 5, reach: true, receive: false });
+      pools.add('high' + k, dressed(kit.high[k]), leafM[k], { far: nl, cast: true, r: 5 });
+      pools.add('low' + k, dressed(kit.low[k]), leafM[k], { near: nl, far: 300, r: 5 });
+      pools.add('far' + k, dressed(kit.far[k]), leafM[k], { near: 300, far: FAR, r: 5, reach: true, receive: false });
       pools.add('trunk' + k, kit.trunk[k], barkM, { far: touch ? 90 : 130, cast: true, r: 2 });
     }
     const small = (n, geo, mat, far, o) => pools.add(n, geo, mat, { far, r: 1.5, ...o });
     for (const k of ['lamp', 'lantern']) {
       small(k, kit[k].a, barkM, k === 'lamp' ? 200 : 140);
       small(k + 'Head', kit[k].b, nightMat, 260);
-      small(k + 'Glow', kit[k].glow, kit.glow, 420, { r: 3, receive: false });
+      if (k === 'lantern') small(k + 'Glow', kit[k].glow, kit.glow, 420, { r: 3, receive: false }); // lampPoints() lights the rest
     }
     small('parked', carGeo, VMat.car, 190, { cast: true, r: 3 });
     small('parkedShade', ...shadeKit, 110, { r: 3 });
@@ -2647,13 +2856,16 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   }
   G.settle = settle;
   /* ---------- boot, in steps so the bar moves ---------- */
+  season(MONTH);
   const sigM = [0, 1, 2, 3].map(() => new THREE.MeshBasicMaterial());
   const jobs = [
     () => {
       size();
-      M.far = L({ vertexColors: true });
+      M.far = farCity(L({ vertexColors: true }), U.uSnow);
       settleLandmarks();
       props = furnish(solid);
+      lamps = lampPoints(props, range.userData.lights);
+      scene.add(lamps);
       const P = W.pad;
       W.city = city = new City({
         mats: M,
@@ -2661,7 +2873,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
         near: touch ? 210 : 300,
         far: FAR,
         fine: touch ? 60 : 100,
-        replaced: new Set(),
+        replaced: new Set(TOWER_PARTS),
         clear: (x, z) => (x > P[0] - 6 && x < P[2] + 6 && z > P[1] - 6 && z < P[3] + 6) || underCable(x, z),
         plant,
         unplant,
@@ -2673,9 +2885,10 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       buildLineside(world, M);
     },
     () => {
-      kit.high = [0, 1, 2].map((k) => crown(k, [touch ? 34 : 46, touch ? 30 : 40, touch ? 36 : 45][k]));
-      kit.low = [0, 1, 2].map((k) => crown(k, 14));
-      kit.far = [0, 1, 2].map((k) => crown(k, 7));
+      kit.high = [0, 1, 2].map((k) => crowns(k, [touch ? 34 : 46, touch ? 30 : 40, touch ? 36 : 45][k]));
+      kit.low = [0, 1, 2].map((k) => crowns(k, 14));
+      kit.far = [0, 1, 2].map((k) => crowns(k, 7));
+      kit.bush = crowns(0, 4);
       kit.trunk = [0, 1, 2].map(trunk);
       Object.assign(kit, streetKit(geoOf));
       kit.glow = new THREE.MeshBasicMaterial({
@@ -2688,6 +2901,12 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       });
       glow = { material: kit.glow };
       for (const m of [poolM, kit.glow]) fadeInFog(m);
+      outskirts = buildOutskirts(
+        range.geometry,
+        hazy(farCity(L({ vertexColors: true }), U.uSnow, U.uGlow), true),
+        world,
+        grove,
+      );
     },
     () => {
       for (const p of paths) {
@@ -2708,23 +2927,8 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       buildShade();
       buildPools();
       buildPeds(world, touch ? 55 : 90);
-      const f = new Float32Array(2700).map((_, i) => (i % 3 === 1 ? rr(-6, 12) : rr(-16, 16))),
-        g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(f, 3));
-      flakes = new THREE.Points(
-        g,
-        new THREE.PointsMaterial({
-          color: 0xffffff,
-          size: 0.1,
-          alphaMap: poolM.map,
-          transparent: true,
-          opacity: 1,
-          depthWrite: false,
-        }),
-      );
-      flakes.frustumCulled = false;
-      flakes.visible = false;
-      scene.add(flakes);
+      drops = weather(touch ? 800 : 1500);
+      scene.add(drops.rain, drops.snow);
     },
     () => {
       drawBase();
@@ -2744,11 +2948,15 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
           }
         }
       world.updateMatrixWorld(true);
+      if (WINTER) G.winter = true;
       setTod(G.tod, true);
       envDirty = true;
       if (G.winter) G.wint = 1;
       applyLight();
+      if (G.rain) G.wet = 1;
+      applyLight();
       $('snow').setAttribute('aria-pressed', G.winter);
+      $('rain').setAttribute('aria-pressed', G.rain);
       count();
     },
     () => settle(),
@@ -2794,7 +3002,16 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   };
   $('snow').onclick = () => {
     G.winter = !G.winter;
+    if (G.winter) G.rain = false;
     $('snow').setAttribute('aria-pressed', G.winter);
+    $('rain').setAttribute('aria-pressed', G.rain);
+    save();
+  };
+  $('rain').onclick = () => {
+    G.rain = !G.rain;
+    if (G.rain) G.winter = false;
+    $('snow').setAttribute('aria-pressed', G.winter);
+    $('rain').setAttribute('aria-pressed', G.rain);
     save();
   };
   $('snd').onclick = () => {
@@ -2835,5 +3052,11 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       offRoad,
       lookup,
       onSurface,
+      range,
+      LAND,
+      sunAt,
+      lamps: () => lamps,
+      drops: () => drops,
+      copse: () => copse,
     });
 }

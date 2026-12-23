@@ -9,6 +9,8 @@ passing run means a player can do these things, not only that the functions exis
 import subprocess, sys
 import harness
 from harness import game
+import json, subprocess, sys
+from harness import ROOT, game
 
 FAILED = []
 def check(ok, what, detail=''):
@@ -298,7 +300,33 @@ def clearance(page):
         check(4 <= n <= 12, f'{kind}: a vehicle close by costs few draw calls', n)
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance}
+def light(page):
+    """The real mountains in the real directions, the sun where it stands over Almaty, night, rain and snow."""
+    facts = json.loads((ROOT / 'data' / 'facts' / 'light-weather.json').read_text())
+    seen = [p for p in facts['peaks'] if p['name'].split()[0] in ('Talgar', 'Almaty', 'Kumbel', 'Big')]
+    r = page.evaluate("""peaks => { const a = range.geometry.attributes.position, eye = H(0, 0) + 2;
+      return peaks.map(p => { let best = -9; for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i), d = Math.hypot(x, z);
+        if (d < 5000 || Math.abs(Math.atan2(x, -z) * 180 / Math.PI + (x < 0 ? 360 : 0) - p.bearing_deg) > .6) continue;
+        best = Math.max(best, Math.atan((a.getY(i) - eye - d * d * 6.83e-8) / d) * 180 / Math.PI); } return best; }); }""", seen)
+    for p, e in zip(seen, r): check(abs(e - p['elevation_deg']) < .4, p['name'].split(' (')[0].split(',')[0] + ' stands where it should', f"{e:.1f} deg up, by its height {p['elevation_deg']:.1f}")
+    r = page.evaluate("[[6, 9], [12, 9], [3, 18], [8, 18]].map(q => { const s = sunAt(...q); return [s.el * 57.296, 180 - s.az * 57.296]; })")
+    want = [(49, 105), (13, 141), (0, 270), (9, 281)]
+    check(all(abs(a[0] - b[0]) < 3 and abs(a[1] - b[1]) < 3 for a, b in zip(r, want)), 'the sun is where the almanac has it', [[round(v) for v in a] for a in r])
+    r = page.evaluate("""() => { const at = (k) => { G.setTod(k, true); G.render(); return [lamps().visible, LAND.sunD.value.y, KCX.M.facades[0].emissiveIntensity]; }; return [at(1), at(3), at(2)]; }""")
+    check(not r[0][0] and r[1][0], 'street lamps are lit at night only')
+    check(r[2][1] > .1 and not r[2][0] and r[2][2] == 0, 'lamps and windows are dark at golden hour, with the sun still up', r[2])
+    r = page.evaluate("""() => { G.setTod(1, true); const s = () => [G.rain, G.winter, drops().rain.visible, drops().snow.visible], o = [];
+      tap('rain'); adv(80); o.push(s()); tap('snow'); adv(80); o.push(s()); tap('snow'); adv(120); o.push(s()); return o; }""")
+    check(r == [[True, False, True, False], [False, True, False, True], [False, False, False, False]], 'rain, then snow, then dry again', r)
+    r = page.evaluate("""() => { G.go({sx: KT.cx, sz: KT.cz, yaw: 0, top: true}); adv(20); const up = [LAND.reach.value, LAND.aStreet.value.x]; G.go(LANDMARKS[0]); adv(20);
+      return [up, [LAND.reach.value, LAND.aStreet.value.x]]; }""")
+    check(r[0][0] > r[1][0] and r[0][1] < .1 and r[1][1] > .9, 'the view opens on Kok-Tobe and closes again in the streets', r)
+
+    r = page.evaluate("""async () => { G.go({sx: -3310, sz: 1000, yaw: -1.57}); await G.settle(); adv(8); const c = copse(); return c && c.map(m => m.visible ? m.count : 0); }""")
+    check(r and r[0] > 5 and r[0] == r[1], 'trees past the edge of the map have a whole crown and a trunk', r)
+
+
+SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'light': light}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     runs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in names]

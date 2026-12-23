@@ -374,7 +374,15 @@ function furnish(solid) {
         const m = e.lamps?.[i] ?? [0, 0]; // moved off a car park or a driveway, by tools/osm/verge.py
         if (!m) continue;
         const q = at(s + m[0], side * (e.w / 2 + (m[1] ? 0.8 + m[1] / 10 : 0.36))); // between the kerb and the aryk
-        add('lamps', q[0], q[1], q[2] + (side > 0 ? Math.PI / 2 : -Math.PI / 2), ...away(q[2], side));
+        add(
+          'lamps',
+          q[0],
+          q[1],
+          q[2] + (side > 0 ? Math.PI / 2 : -Math.PI / 2),
+          ...away(q[2], side),
+          e.s ?? 'e' + e.i,
+          e.w,
+        );
       }
     if ((e.k === 6 || e.k === 5) && e.w > 6.4)
       for (let s = A.w / 2 + 10; s < e.len - B.w / 2 - 10; s += 6.4)
@@ -435,7 +443,7 @@ function offRoad(c, list) {
         Z = z + oz * d;
       if (X < c.x || Z < c.z || X >= c.x + S || Z >= c.z + S) break;
       if (!free(c, X, Z) || (d && onSurface(c, 'aryk', X, Z))) continue;
-      out.push([X, Z, yaw]);
+      out.push(Object.assign([X, Z, yaw], { s: q[5] })); // s: the street, which decides the colour of its lamps
       break;
     }
   }
