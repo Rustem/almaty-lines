@@ -7,7 +7,7 @@ import { H, KERB, map, net } from './map.js';
 import { hash } from './chunks.js';
 import { canvasTex } from './city.js';
 import { YEAR } from './era.js';
-import { groundAt, hold, on, pushOut, solid } from './world.js';
+import { W, groundAt, hold, on, pushOut, solid } from './world.js';
 import { grade, point, shift } from './streets.js';
 import { VMat, cars, fleet, signalGreen } from './transport.js';
 import { CLOTH, SKIN } from './vehicles.js';
@@ -75,9 +75,17 @@ function setOut(d) {
       z: s.z - Math.sin(s.yaw) * off + Math.cos(s.yaw) * ahead,
       yaw: s.yaw,
     }),
-    block = (o, r) => solid(o.x - r, o.z - r, o.x + r, o.z + r);
+    block = (o, r) => solid(o.x - r, o.z - r, o.x + r, o.z + r),
+    // none of a row may stand on the stairs down to the metro
+    free = (s) => {
+      for (let i = 0; i < s.n; i++) {
+        const o = beside(s, (i - s.n / 2) * 0.75);
+        if (W.blocked(o.x, o.z)) return false;
+      }
+      return true;
+    };
   if (DOCKS)
-    for (const s of d.stands.map(at)) {
+    for (const s of d.stands.map(at).filter(free)) {
       for (let i = 0; i < s.n; i++) {
         const o = beside(s, (i - s.n / 2) * 0.7);
         put(grid, { k: 'dock', ...o });
@@ -89,7 +97,7 @@ function setOut(d) {
       put(grid, { k: 'terminal', ...t });
       block(t, 0.28);
     }
-  for (const s of d.racks.map(at)) {
+  for (const s of d.racks.map(at).filter(free)) {
     if (!RACKS && hash(s.id + 'old') > 0.3) continue;
     for (let i = 0; i < s.n; i++) {
       const o = beside(s, (i - (s.n - 1) / 2) * 0.75),
@@ -107,7 +115,7 @@ function setOut(d) {
     }
   }
   if (SCOOTERS)
-    for (const s of d.bays.map(at)) {
+    for (const s of d.bays.map(at).filter(free)) {
       const full = 0.35 + hash(s.id) * 0.5;
       for (let i = 0; i < s.n; i++) {
         const o = beside(s, (i - (s.n - 1) / 2) * 0.65);

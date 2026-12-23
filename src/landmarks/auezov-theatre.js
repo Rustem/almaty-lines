@@ -5,6 +5,7 @@
    fountain jets, night light, and the playbill boards (seen 2009 and 2012) in the years before 2015. */
 import { part, col } from '../city.js';
 import { H } from '../map.js';
+import { W } from '../world.js';
 import { YEAR } from '../era.js';
 
 const T = 2.4, // top of the steps above the ground at the middle of the front
@@ -769,6 +770,19 @@ function urn(B, x, y, z) {
 const X0 = -22,
   X1 = 23,
   square = (ground, x, z) => ground(x, z) + 0.17 + 0.42 * Math.max(0, Math.min(1, (z - 38) / (EDGE - 38)));
+/* is a point of the square, or anything within m metres of it, over an open stair of the metro? */
+const C = Math.cos(0.0873),
+  S = Math.sin(0.0873);
+function overStairs(x, z, m = 0) {
+  const X = -2044.25 + x * C + z * S,
+    Z = 1617.65 - x * S + z * C;
+  return W.wells.some((w) => {
+    if (w.pav) return false;
+    const a = (X - w.x) * w.c - (Z - w.z) * w.s,
+      b = (X - w.x) * w.s + (Z - w.z) * w.c;
+    return Math.abs(a) < w.hw + 0.1 + m && b > 0.6 - m && b < w.back + 0.3 + m;
+  });
+}
 /* a raised basin of black stone with a ring of leaning jets and a tall plume in the middle */
 function fountain(B, x0, x1, z0, z1, g, tall) {
   const xm = (x0 + x1) / 2,
@@ -1112,8 +1126,7 @@ function build(B, { ground, year }) {
         const c = z0 + ((z1 - z0) * j) / nz,
           d = z0 + ((z1 - z0) * (j + 1)) / nz,
           row = cuts.filter((f) => f(c) >= Math.min(x0, x1) && f(c) <= Math.max(x0, x1)).sort((p, q) => p(c) - q(c));
-        for (let i = 0; i < row.length - 1; i++) {
-          const [a0, b0, b1, a1] = [row[i](c), row[i + 1](c), row[i + 1](d), row[i](d)];
+        const slab = (a0, b0, b1, a1, c, d) =>
           B.quad(
             'pave',
             [a0, at(a0, c), c],
@@ -1124,6 +1137,27 @@ function build(B, { ground, year }) {
             '#c6ccd9',
             [a0 / 2.56, 0.9375, b0 / 2.56, 0.9375, b1 / 2.56, 0.5625, a1 / 2.56, 0.5625],
           );
+        for (let i = 0; i < row.length - 1; i++) {
+          const [a0, b0, b1, a1] = [row[i](c), row[i + 1](c), row[i + 1](d), row[i](d)];
+          if (!overStairs((a0 + b0) / 2, (c + d) / 2, 6)) {
+            slab(a0, b0, b1, a1, c, d);
+            continue;
+          }
+          // near the metro stairs: three thinner strips, each broken off where the stairs begin
+          for (let q = 0; q < 3; q++) {
+            const e = c + ((d - c) * q) / 3,
+              f = c + ((d - c) * (q + 1)) / 3,
+              n = Math.ceil((b0 - a0) / 0.15),
+              x = (k) => a0 + ((b0 - a0) * k) / n;
+            let from = -1;
+            for (let k = 0; k <= n; k++) {
+              const open = k < n && !overStairs(x(k + 0.5), (e + f) / 2);
+              if (open && from < 0) from = k;
+              if (open || from < 0) continue;
+              slab(x(from), x(k), x(k), x(from), e, f);
+              from = -1;
+            }
+          }
         }
       }
     },

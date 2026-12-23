@@ -559,13 +559,15 @@ def bikes(page):
     check(r['rang'] and .75 < r['near'] < 3, 'the bell rings and a walker steps aside', f"{r['near']:.2f} m")
     r = page.evaluate("""async () => { const b = G.bike, p = G.p; let gap = 99, seen = 0;
       for (let t = 0; t < 4000 && seen < 4; t++) { G.step(.04); const c = cars.find(c => c.on && c.on === c.lane && c.lane.len - c.s > 45 && c.v > 6 && c.age > 2 && !(c.used)); if (!c) continue; c.used = seen++;
-        p.x = c.x + Math.sin(c.yaw) * 22; p.z = c.z + Math.cos(c.yaw) * 22; b.head = c.yaw; b.v = 0; const go = [p.x, p.z];
-        for (let i = 0; i < 100; i++) { b.v = 0; G.step(.04); gap = Math.min(gap, Math.hypot(c.x - go[0], c.z - go[1])); } }
+        p.x = c.x + Math.sin(c.yaw) * 22; p.z = c.z + Math.cos(c.yaw) * 22; b.head = c.yaw; b.v = 0; 
+        for (let i = 0; i < 100; i++) { b.v = 0; G.step(.04); gap = Math.min(gap, Math.hypot(c.x - p.x, c.z - p.z)); } }
       return [seen, gap]; }""")
     check(r[0] >= 3 and r[1] > 2.4, 'cars stop behind the rider', f'closest {r[1]:.1f} m, {r[0]} cars')
     r = page.evaluate("""async () => { leaveBike(G); G.go(LANDMARKS[0]); await G.settle(); let seen = new Set(), idle = 0, far = 0, n = 0; const at = riders.map(r => [r.x, r.z]);
       for (let i = 0; i < 4000; i++) { G.step(.05); if (i % 200 == 199) riders.forEach((r, j) => { if (r.line) { n++; if (Math.hypot(r.x - at[j][0], r.z - at[j][1]) < 1) idle++; const q = {x: r.x, z: r.z}; if (W.city.pushOut(q, .1)) far++; } at[j] = [r.x, r.z]; }); }
       return {n, idle, far, on: riders.filter(r => r.line).length}; }""")
+    n = page.evaluate("() => all().filter(o => METRO.clear(o.x, o.z)).length")
+    check(n == 0, 'nothing stands on the stairs of the metro', n)
     check(r['on'] >= 6 and r['idle'] < .2 * r['n'] and r['far'] == 0, 'the other riders keep moving and stay out of walls', r)
 
 

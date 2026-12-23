@@ -21,6 +21,7 @@ import shapely
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 from geo import RAW, ROOT, xz
+from names import english
 import clear, verge
 
 city = json.loads((ROOT / 'public/data/city.json').read_text())
@@ -268,6 +269,11 @@ def tram_stops(P, old):
             if all(min((s - o) % N, (o - s) % N) > 110 for o, _ in found): found.append((s, nm))
     return found
 
+# stops the map names in Kazakh and Russian only
+STOP_EN = {'Казыбек би': 'Kazybek Bi', 'Парк имени 28 гвардейцев-панфиловцев': 'Panfilov Park', 'Театр имени Мухтара Ауэзова': 'Auezov Theatre',
+           'Центральный стадион': 'Central Stadium', 'Абылай Хана': 'Abylai Khan', 'Диагностический Центр': 'Diagnostic Centre',
+           'бульвар Бухар Жырау': 'Bukhar Zhyrau Boulevard'}
+def in_english(n): return [n[0], n[1], n[2].replace('в', 'v') or STOP_EN.get(n[1]) or english(n[0], n[0], n[1])]
 # no shop or company names in the game: such stops take the name of the cross street
 BRAND = re.compile(r'["«]|\bТЦ|\bТРЦ|\bТД\b|Торговый|Магазин|Рынок "|банк|Mall|Plaza', re.I)
 platforms = []
@@ -342,7 +348,7 @@ for L in json.loads((ROOT / 'data/facts/lines.json').read_text())['lines']:
     print(f"{L['mode']:8} {L['no']:3} {N / 1000:5.1f} km, {len(keep):3} stops ({sum(1 for s, n in keep if n[0]):3} named), {len(gates):3} signals, {off:5.0f} m off its streets, tightest radius {8 / max(turn.max(), .01):4.1f} m")
     for q in clear.tight(P, L['mode'], BLOCKS): print('TOO TIGHT', q); bad += 1
     simple = LineString(np.vstack([P, P[:1]])).simplify(.12).coords
-    lines.append(dict(mode=L['mode'], no=L['no'], status=L['status'], p=dm(simple[:-1]), len=N, stops=[[n[:3], s] for s, n in keep], gates=gates, **{k: L[k] for k in ('since', 'until', 'ends', 'look') if k in L}))
+    lines.append(dict(mode=L['mode'], no=L['no'], status=L['status'], p=dm(simple[:-1]), len=N, stops=[[in_english(n), s] for s, n in keep], gates=gates, **{k: L[k] for k in ('since', 'until', 'ends', 'look') if k in L}))
 
 # ---------------------------------------------------------------- metro and gondola
 T = load('transit')
