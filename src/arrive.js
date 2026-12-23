@@ -10,6 +10,7 @@ import { pavedOver } from './landmarks/index.js';
 import { paths } from './transport.js';
 import { restock, waiting } from './bikes.js';
 import { peds, updatePeds } from './people/index.js';
+import { what } from './points.js';
 
 const BODY = 0.45, // half the room a person needs
   AREA = 48, // metres around the point that are looked at
@@ -56,20 +57,17 @@ function survey(x, z, sticks) {
   return s;
 }
 const floorOf = (s, x, z) => {
-  let best = 4;
+  let best = 99;
   for (const t of s.floor) {
     if (x < t.x0 || x > t.x1 || z < t.z0 || z > t.z1 || FLOOR[t.n] > best) continue;
     const e = (a, b) => (t[b] - t[a]) * (z - t[a + 1]) - (t[b + 1] - t[a + 1]) * (x - t[a]),
       p = e(0, 2),
       q = e(2, 4),
       r = e(4, 0);
-    if ((p >= 0 && q >= 0 && r >= 0) || (p <= 0 && q <= 0 && r <= 0)) {
-      best = FLOOR[t.n];
-      if (!best) return 0;
-      if (best > 4) return pavedOver(x, z) ? 0 : best;
-    }
+    if ((p >= 0 && q >= 0 && r >= 0) || (p <= 0 && q <= 0 && r <= 0)) best = FLOOR[t.n];
+    if (!best) return 0;
   }
-  return best;
+  return pavedOver(x, z) ? 0 : best === 99 ? FLOOR.yard : best; // a landmark's own paving may cover a lawn
 };
 const _p = { x: 0, z: 0 };
 /* would a wall or a thing push a circle of radius r away from here? */
@@ -156,8 +154,9 @@ function hidden(s, x, z, t) {
 }
 
 /* ---------- where to stand for each kind of point ---------- */
-/* The things one may stop at: { x, z, want: metres off, dir: the best side, r0, r1: nearest and farthest, last: metres
-   before it where its own walls begin }, or from: the place chosen by hand for a sight, and how far one may stray. */
+/* The things one may stop at: { x, z, want: metres off, dir: the best side, turn: how much that matters, r0, r1: nearest
+   and farthest, last: metres before it where its own walls begin, pitch: of the eyes }, or with from: the place chosen by
+   hand for a sight, and r1: how far one may stray from it. */
 function targets(p, G) {
   if (p.sx !== undefined) return [{ x: p.x, z: p.z, from: [p.sx, p.sz], yaw: p.yaw, r1: 45 }];
   if (p.way) return [{ x: p.x, z: p.z, want: p.way.pav ? 9 : 6, dir: p.way.yaw + Math.PI, r0: 3, r1: 16, last: 1.5 }];
@@ -172,13 +171,15 @@ function targets(p, G) {
       r0: 0.95,
       r1: 1.95,
       last: 1,
+      pitch: -0.32,
       c: Math.hypot(o.x - p.x, o.z - p.z) * 0.1, // rather in the middle of the row
     }));
   }
   if (p.stop) {
     // on the pavement just past the sign: one sees its face, the shelter, and the vehicle that comes
-    const s = p.stop;
-    return [{ x: s.signX, z: s.signZ, want: 3, dir: Math.atan2(s.rx * 0.45 + Math.sin(s.yaw), s.rz * 0.45 + Math.cos(s.yaw)), r0: 1.6, r1: 14, last: 0.9 }]; // prettier-ignore
+    const s = p.stop,
+      dir = Math.atan2(s.rx * 0.35 + Math.sin(s.yaw), s.rz * 0.35 + Math.cos(s.yaw));
+    return [{ x: s.signX, z: s.signZ, want: 3.4, dir, turn: 4.5, r0: 1.6, r1: 14, last: 0.9 }];
   }
   return [{ x: p.x, z: p.z, want: 2, dir: null, r0: 1, r1: 20, last: 1 }];
 }
@@ -197,7 +198,7 @@ function choose(list, s) {
       for (let r = t.r0; r <= t.r1; r += 0.35)
         for (let k = 0; k < 24; k++) {
           const a = (k * Math.PI) / 12,
-            off = t.dir === null ? 0 : (1 - Math.cos(a)) * 1.6;
+            off = t.dir === null ? 0 : (1 - Math.cos(a)) * (t.turn || 1.6);
           all.push({
             t,
             x: t.x + Math.sin((t.dir || 0) + a) * r,
@@ -219,7 +220,7 @@ function choose(list, s) {
       if (strict && !t.over && !direct(q.x, q.z, t.x, t.z, t.from ? 1e9 : t.last)) continue;
       if (!onPad(q.x, q.z) && !open(q.x, q.z)) continue;
       const near = t.from && t.yaw !== undefined && Math.hypot(q.x - t.from[0], q.z - t.from[1]) < 5;
-      return { sx: q.x, sz: q.z, yaw: near ? t.yaw : Math.atan2(t.x - q.x, t.z - q.z) };
+      return { sx: q.x, sz: q.z, pitch: t.pitch, yaw: near ? t.yaw : Math.atan2(t.x - q.x, t.z - q.z) };
     }
   }
   return null;
@@ -268,7 +269,7 @@ export async function arriveAt(point) {
       K.go({ ...spot, top });
     }
     if (point.name) {
-      K.toast(point.name, point.text || '');
+      K.toast(point.name, point.text || what(point, G));
       G.told = G.time + 4; // no other message on top of this one
     }
     return true;

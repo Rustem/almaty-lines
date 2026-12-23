@@ -1823,7 +1823,7 @@ const LANDMARKS = placesThen(PLACES);
       y: l.top ? KT.TOP + 0.1 : KERB + 0.1,
       vy: 0,
       yaw: l.yaw,
-      pitch: 0.12,
+      pitch: l.pitch ?? 0.12,
       mx: 0,
       mz: 0,
     });

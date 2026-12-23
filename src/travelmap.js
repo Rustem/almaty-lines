@@ -834,7 +834,11 @@ function results(text) {
         Math.min(9, Math.hypot(at.x - K.G.p.x, at.z - K.G.p.z) / 700),
     });
   }
-  return out.sort((a, b) => a.c - b.c).slice(0, 12);
+  // the map has some streets twice, spelled alike
+  return out
+    .sort((a, b) => a.c - b.c)
+    .filter((o, i, l) => o.p || l.findIndex((q) => q.n?.en === o.n.en) === i)
+    .slice(0, 12);
 }
 /* the corner of a street closest to the player */
 function nearest(s) {
