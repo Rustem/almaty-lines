@@ -4,6 +4,7 @@ import { clamp, lerp } from './math.js';
 import { rnd, rr, Batch, canvasTex, rt, U, makeMaterials } from './city.js';
 import { H, KERB, map, nearestRoad, net, streetName } from './map.js';
 import { City, hash } from './chunks.js';
+import { addFacades } from './facades.js';
 import { W, groundAt, hold as keepIn, on, pushOut, solid } from './world.js';
 import { furnish } from './streets.js';
 import { facades, placeLandmarks, settleLandmarks } from './landmarks/index.js';
@@ -56,6 +57,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     antialias: !touch || devicePixelRatio < 2.5,
     powerPreference: 'high-performance',
   });
+  renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking makes the browser finish each shader one by one
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -89,7 +91,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   }
   addEventListener('resize', size);
 
-  const M = makeMaterials(facades),
+  const M = addFacades(makeMaterials(facades)),
     L = (o) => new THREE.MeshLambertMaterial(o);
   Object.assign(VMat, {
     v: L({ vertexColors: true }),
@@ -691,6 +693,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     mtU.hz.value = c.hz;
     const n = clamp((c.night - 0.1) / 0.6, 0, 1);
     for (const m of M.facades) m.emissiveIntensity = n * 1.25;
+    M.signs.emissiveIntensity = n * 0.8;
     M.lamp.color.set(n > 0.3 ? 0xfff0d0 : 0xcfd2cc);
     VMat.beam.opacity = n * 0.5;
     VMat.inlamp.color.set(n > 0.2 ? 0xfff2c8 : 0xcfccc0);
@@ -2483,7 +2486,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     };
   function plant(c, g, near) {
     placeLandmarks(c, g, M, near);
-    const cull = (g.userData.cull = []),
+    const cull = (g.userData.cull ||= []),
       put = (list, geo, mat, n, f, shadow, y = KERB) => {
         if (!list.length) return;
         const m = new THREE.InstancedMesh(geo, mat, list.length);
@@ -2595,6 +2598,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
         parent: world,
         near: touch ? 210 : 300,
         far: FAR,
+        fine: touch ? 60 : 100,
         replaced: new Set(),
         clear: (x, z) => (x > P[0] - 6 && x < P[2] + 6 && z > P[1] - 6 && z < P[3] + 6) || underCable(x, z),
         plant,

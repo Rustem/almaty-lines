@@ -9,6 +9,8 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/main.js` | Loads the map and the network, then the game. Everything else may assume they are there. |
 | `src/map.js` | `H(x, z)` ground height, streets and their names, the network (`net`). |
 | `src/chunks.js` | `City`: streams 256 m squares; near ones get facades, kerbs and collision, far ones one coloured mesh. |
+| `src/facades.js` | Ordinary buildings: the one wall material, roofs, balconies, air conditioners, shop signs. |
+| `src/sheets.js` | What those walls look like, painted: 15 types and a shop floor, 16 cells each. |
 | `src/world.js` | What you stand on and walk into: `groundAt`, `on('road' / 'water' / 'grass')`, `pushOut`, `solid`. |
 | `src/streets.js` | Cars and walkers on the network; lamps, parked cars and signals per chunk (`furnish`). |
 | `src/places.js` | The sights: position, where you arrive, text. |
@@ -18,7 +20,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
-| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json). |
+| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks) with `styles.py` (type, colour, shops of a building) and `roofs.py`, `net.py` (net.json). |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -38,10 +40,27 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 
 - **From OpenStreetMap:** streets, names, footprints, trees, signals, metro and gondola line, trolleybus 19, 5 and 1.
 - **From open elevation data:** ground heights, smoothed.
-- **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, trolleybus 1's way back along Tole Bi.
-- **Placeholder:** the tram's route and stops (waits for `docs/research/tram-history.md`), bus 2, building facades,
+- **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, trolleybus 1's way back along Tole Bi,
+  the type of every ordinary building.
+- **Placeholder:** the tram's route and stops (waits for `docs/research/tram-history.md`), bus 2,
   every landmark's appearance, the hilltop park's layout, the mountain skyline.
 - Lines are edited in `data/facts/lines.json`; run `tools/osm/net.py`, then `tools/calibrate.py`.
+
+## Ordinary buildings
+
+- `styles.py` picks a type for each footprint from its tags, floors, width, year, colour and street, and finds the walls that
+  face a street. `roofs.py` makes the pitched roof. Both are rules, so change the rule, then run `bake.py`.
+- **All walls are one material and one mesh per chunk, near and far.** A wall is a quad whose `uv` counts bays and floors;
+  attribute `sty` says type, floors, seed and switches. The shader looks up the cell of the painted sheet for each bay and
+  floor, rolls curtains, balcony glazing and night lights, and applies the wall colour only where the sheet says "paint".
+- The dice are a small table of bytes that `roll()` reads in JavaScript too: that is how a real balcony stands exactly where
+  the shader paints one. **Change the rule in both places.**
+- Balconies, signs, awnings, canopies and air conditioners are separate meshes, shown within `fine` metres.
+- Mapped cafes, banks and pharmacies get a sign with the plain word for what they are. Shops between them are seeded.
+- To add a type: a painter and a line in `SHEETS`, a palette in `PAINT`, a number in `styles.py`.
+- Verified: outlines, tagged floors, colours, years, roof shapes, places of business. Estimated: the type, colours without a
+  tag, floor heights, balcony rhythm, sun-screen patterns, seeded shops, every courtyard side.
+- `facade()` in `city.js` still makes textures for landmarks. It paints on first use, so unused ones cost nothing.
 
 ## Parts worth keeping
 
@@ -67,7 +86,8 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 ## Known weak spots
 
 - A near chunk is built on the main thread in one go; a slower phone may hitch. Moving it to a worker is the next step.
-- Start-up spends most of its time painting facade textures, not loading the map.
+- Start-up is now spread over ground textures, shader compiling and the first chunks. Measured on a desktop chip slowed
+  five times, phone shape: ready in 2.6 s (was 3.9), first picture in 3.6 s (was 4.3). A real phone has not been measured.
 - Cars at junctions without signals give way only roughly. Walkers cross without waiting for the light.
 - There are no lane markings, crossings or bridges yet, and pavements beside streets appear only where mapped.
 - People are box figures.

@@ -10,7 +10,11 @@ c/<i>_<j>.json  one 256 m chunk. Coordinates are whole decimetres from the chunk
                 ground: {road, service, path, plaza, grass, water, yard}: flat [x,z, x,z, x,z ...] triangles.
                 Every triangle lies inside one terrain triangle, so real heights leave no cracks.
                 kerb, bank: polylines around carriageway and water, where the ground steps up
-                buildings: see building_rows(); trees: [x, z, kind]
+                buildings: id, p outline, o courtyards, h height of the walls, b height of the bottom, l floors, e floors are
+                estimated, n name; and, from styles.py: s type, c wall colour, d roof colour, f walls (by first corner)
+                that face a street, m that street is a major one, w businesses [wall, distance along it, kind],
+                r pitched roof {p: [x, z, height ...], the outline's corners first, t: triangles, g: a gable wall}
+                trees: [x, z, kind]
 Data (c) OpenStreetMap contributors, ODbL 1.0.
 """
 import collections, hashlib, json, math, multiprocessing, re, sys, time
@@ -20,6 +24,8 @@ from shapely import STRtree
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, polygonize, unary_union
 from geo import AREA, RAW, ROOT, Ground, xz
+import styles
+from roofs import roof
 
 T0 = time.time()
 def say(*a): print(f'{time.time() - T0:5.1f}s', *a, flush=True)
@@ -129,9 +135,6 @@ say('surfaces merged')
 
 # ---------------------------------------------------------------- buildings
 B = [e for e in load('buildings')]
-def colour(v):
-    named = dict(white='#f2efe8', yellow='#e3c67a', red='#a4523f', brown='#8a6248', grey='#a9a9a4', gray='#a9a9a4', beige='#dccfae', green='#7f9a7c', blue='#7d9bb5', black='#3b3b3c', orange='#d08a4c', pink='#dcaaa0')
-    return v.lower() if re.fullmatch(r'#[0-9a-fA-F]{6}', v or '') else named.get(v)
 KIND = dict(house=1, detached=1, garages=1, garage=1, shed=1, service=1, kiosk=1, roof=1, warehouse=1, retail=1, kindergarten=2, school=3, university=4, college=4, hospital=4, office=5, commercial=3, apartments=5, dormitory=5, hotel=7, church=2, mosque=2)
 rows = []
 for e in B:
@@ -168,26 +171,26 @@ made = 0
 for r in rows:
     r['est'] = not (r['h'] or r['l'])
     r['l'] = max(1, round(r['l'] or (r['h'] / 3.1 if r['h'] else guess(r))))
-    tall = 3.6 if r['t'].get('building') in ('university', 'college', 'public', 'theatre', 'office', 'commercial', 'retail', 'civic') else 3.05
-    r['h'] = r['h'] or r['l'] * tall + .8
     made += r['est']
 say(len(rows), 'buildings,', f'{100 * made / len(rows):.0f}% with estimated floors')
-def style(r):
-    """0 house, 1 Stalin-era, 2 five-storey panel or brick, 3 tall Soviet, 4 glass tower, 5 public, 6 low retail, 7 shed. Estimated, except where start_date says."""
-    k, l, a = r['t'].get('building', 'yes'), r['l'], r['g'].area
-    year = number(r['t'].get('start_date'))
-    if k in ('garage', 'garages', 'shed', 'service', 'kiosk', 'roof', 'warehouse', 'industrial'): return 7
-    if k in ('house', 'detached') or l <= 2 and a < 260: return 0
-    if k in ('university', 'college', 'school', 'hospital', 'public', 'theatre', 'civic', 'museum', 'kindergarten', 'government'): return 5
-    if k in ('retail', 'commercial') and l <= 3 or l <= 2: return 6
-    if year and year > 1995 or l >= 13 or k in ('office', 'commercial', 'hotel') and l >= 6: return 4
-    if l >= 7: return 3
-    c = r['g'].centroid
-    if l <= 4 and -900 < c.x < 1250 and -700 < c.y < 1600: return 1
-    return 2
+solid = STRtree([r['g'] for r in rows]); shapes_ = [r['g'] for r in rows]
+say(styles.businesses(places, rows, solid, xz), 'businesses placed in buildings')
+streets_ = styles.Streets(roads)
+def dress(r):
+    """Type, fronts, roof and the height of the walls; done per building, in the chunk workers."""
+    r['fronts'] = streets_.fronts(r, solid, shapes_)
+    r['s'] = styles.style(r, any(m for _, m in r['fronts']))
+    kind, pitch = styles.roof_kind(r)
+    known = r['h']
+    r['h'] = known or r['l'] * styles.FLOOR[r['s']] + .7
+    r['roof'] = None
+    if kind:
+        ring = lambda q: list(shapely.geometry.polygon.orient(Polygon(q), 1).exterior.coords)[:-1]
+        try: r['roof'] = roof(ring(r['g'].exterior), [ring(q) for q in r['g'].interiors if Polygon(q).area > 4], pitch, 2.6 if r['s'] == 0 else 3.6, .45, kind == 'gabled')
+        except shapely.errors.GEOSException: pass
+    if r['roof'] and known: r['h'] = max(known - r['roof']['rise'] * .7, r['l'] * 2.6)     # a mapped height includes the roof
 
 # ---------------------------------------------------------------- trees
-solid = STRtree([r['g'] for r in rows])
 hard = unary_union([layers['road'], layers['service'], layers['water']]); shapely.prepare(hard)
 trees = []
 def plant(x, z, kind):
@@ -262,11 +265,19 @@ def chunk(ij):
     out = dict(ground=tri, kerb=edges(local['road']), bank=edges(local['water']), trees=[[*dm(x, z), k_] for x, z, k_ in T_[i, j]], buildings=[])
     for r in sorted(B_[i, j], key=lambda r: r['id']):
         ring = lambda q: [v for p in list(shapely.geometry.polygon.orient(Polygon(q), 1).exterior.coords)[:-1] for v in dm(*p)]
-        o = dict(id=r['id'], p=ring(r['g'].exterior), h=round(r['h'], 1), l=r['l'], s=style(r))
+        dress(r)
+        o = dict(id=r['id'], p=ring(r['g'].exterior), h=round(r['h'], 1), l=r['l'], s=r['s'])
         if r['g'].interiors: o['o'] = [ring(q) for q in r['g'].interiors if Polygon(q).area > 4]
         if r['base']: o['b'] = round(r['base'], 1)
-        if colour(r['t'].get('building:colour')): o['c'] = colour(r['t']['building:colour'])
-        if r['t'].get('roof:shape') in ('hipped', 'gabled', 'pyramidal'): o['r'] = 1
+        c, rc, w, f = styles.wall_colour(r), styles.roof_colour(r), styles.on_walls(r, r['fronts']), r['fronts']
+        if c: o['c'] = c
+        if rc: o['d'] = rc
+        if f: o['f'] = [i for i, _ in f]
+        if any(m for _, m in f): o['m'] = 1
+        if w: o['w'] = w
+        if r['roof']:
+            q = r['roof']; o['r'] = dict(p=[v for x, z, h in q['p'] for v in (*dm(x, z), round(h * 10))], t=q['t'])
+            if 'g' in q: o['r']['g'] = q['g']
         if r['est']: o['e'] = 1
         if r['t'].get('name'): o['n'] = r['t'].get('name:en') or r['t'].get('name:ru') or r['t']['name']
         out['buildings'].append(o)

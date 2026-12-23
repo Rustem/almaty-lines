@@ -1,7 +1,7 @@
 """Plays the parts of the game that must keep working, and fails loudly if one breaks.
 
     python3 tools/playtest.py            # everything, sections in parallel
-    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic
+    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic, facades
 
 It drives the real game through its own controls (walk key, HUD buttons) wherever it can, so a
 passing run means a player can do these things, not only that the functions exist.
@@ -101,7 +101,38 @@ def traffic(page):
     check(r['cars'] < .4, 'cars are not gridlocked', f"{r['cars'] * 100:.0f}% stopped")
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic}
+def facades(page):
+    """Ordinary buildings: right floors, believable colours and mix, solid, the same every time, painted only when seen."""
+    r = page.evaluate("""async () => { G.go({sx: 180, sz: 300, yaw: .1}); await G.settle(); draw(); const M = KCX.M;
+      return {walls: M.walls && city() && [...city().c.values()].some(c => c.nearG), old: M.facades.filter(m => m.map && m.map.version > 0).length, all: M.facades.length}; }""")
+    check(r['walls'] and r['old'] <= 3, 'wall textures are painted only when a building that wears them is seen', f"{r['old']} of {r['all'] - 1} older ones")
+    r = page.evaluate("""() => { let walls = 0, cut = 0, dark = 0, floors = new Set();
+      for (const c of city().c.values()) for (const g of [c.nearG, c.farG]) g && g.traverse(m => { const s = m.geometry?.attributes.sty; if (!s || m.parent.userData.cull?.some(q => q.m === m)) return;
+        const u = m.geometry.attributes.uv, k = m.geometry.attributes.color;
+        for (let i = 0; i < s.count; i += 4) { walls++; const top = u.getY(i + 2), b = u.getX(i + 1); if (Math.abs(top - Math.round(top)) > .01 || top > s.getY(i) + .01 || Math.abs(b - Math.round(b)) > .01) cut++;
+          if (k.getX(i) * .3 + k.getY(i) * .6 + k.getZ(i) * .1 < .12) dark++; floors.add(s.getY(i)); } });
+      return {walls, cut, dark, floors: floors.size}; }""")
+    check(r['walls'] > 2000 and r['cut'] == 0, 'every wall shows whole floors and whole windows', f"{r['walls']} walls, {r['cut']} cut")
+    check(r['dark'] == 0, 'no wall is painted nearly black', r['dark'])
+    r = page.evaluate("""() => { const n = {}; let all = 0, pitched = 0, trade = 0; for (const c of city().c.values()) for (const q of c.d?.buildings || []) { n[q.s] = (n[q.s] || 0) + 1; all++; pitched += !!q.r; trade += (q.w || []).length; }
+      return {kinds: Object.keys(n).length, most: Math.max(...Object.values(n)) / all, pitched: pitched / all, trade}; }""")
+    check(r['kinds'] >= 12 and r['most'] < .4, 'the centre mixes many types of building', f"{r['kinds']} types, commonest {r['most'] * 100:.0f}%")
+    check(.25 < r['pitched'] < .85, 'many roofs are pitched, not all', f"{r['pitched'] * 100:.0f}%")
+    check(r['trade'] > 50, 'cafes, banks and pharmacies from the map are on their buildings', r['trade'])
+    r = page.evaluate("""() => { const C = city(), c = C.at(180, 300), sum = () => { let h = 0; c.nearG.traverse(m => { const p = m.geometry?.attributes.position; if (p && !m.isInstancedMesh) for (let i = 0; i < p.array.length; i++) h = (h * 31 + p.array[i] * 100) % 1e9; }); return h; };
+      const a = sum(); C.drop(c, 'nearG'); const t = performance.now(); C.make(c, true); return [a === sum(), performance.now() - t]; }""")
+    check(r[0], 'a block looks the same every time it is built', f'{r[1]:.0f} ms to build')
+    r = page.evaluate("""() => { let tried = 0, through = 0; const C = city();
+      for (const c of C.c.values()) { if (!c.nearG) continue;
+        for (const q of c.d.buildings) { if (!q.f || q.b || q.h < 5 || tried > 24) continue; const i = q.f[0] * 2, n = q.p.length,
+            a = [c.x + q.p[i] / 10, c.z + q.p[i + 1] / 10], b = [c.x + q.p[(i + 2) % n] / 10, c.z + q.p[(i + 3) % n] / 10], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l, nz = (a[0] - b[0]) / l;
+          const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; tried++; Object.assign(G.p, {x: x + nx * 3, z: z + nz * 3, mx: 0, mz: 0, yaw: Math.atan2(-nx, -nz), top: false}); key('KeyW', 1); adv(80, .05); key('KeyW', 0);
+          if (((G.p.x - x) * nx + (G.p.z - z) * nz) < 0 && Math.hypot(G.p.x - x, G.p.z - z) < l / 2) { through++;  } } }
+      return [tried, through]; }""")
+    check(r[0] > 10 and r[1] == 0, 'the player cannot walk through the front of a house', f'{r[0]} tried, {r[1]} walked through')
+
+
+SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'facades': facades}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     runs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in names]

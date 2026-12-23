@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { makeMaterials } from './city.js';
 import { City } from './chunks.js';
+import { addFacades } from './facades.js';
 import { facades } from './landmarks/index.js';
 import { H, loadMap, map, streetName } from './map.js';
 
@@ -21,7 +22,7 @@ sun.shadow.mapSize.setScalar(2048);
 Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 10, far: 700 });
 sun.shadow.normalBias = 0.1;
 
-const mats = makeMaterials(facades);
+const mats = addFacades(makeMaterials(facades));
 mats.far = new THREE.MeshLambertMaterial({ vertexColors: true });
 let city;
 window.view = async (x, z, eye = 1.7, yaw = 0, pitch = 0, near = 300, far = 1400) => {
