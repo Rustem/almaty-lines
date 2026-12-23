@@ -125,7 +125,8 @@ function ground(d, ox, oz, near, out) {
           V(1, S * s, -0.05, nx * s, 0, nz * s, l / 4);
           V(1, S * s, T, nx * s, 0, nz * s, l / 4);
           V(0, S * s, T, nx * s, 0, nz * s, 0);
-          s > 0 ? b.i.push(o, o + 1, o + 2, o, o + 2, o + 3) : b.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
+          // wound to look away from the stone: the face on the road side is what one sees
+          s < 0 ? b.i.push(o, o + 1, o + 2, o, o + 2, o + 3) : b.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
         }
         const o = V(0, S, T, 0, 1, 0, 0);
         V(1, S, T, 0, 1, 0, l / 4);
@@ -225,6 +226,39 @@ function building(q, ox, oz, near, out, solids) {
   }
 }
 
+/* which triangles of each surface lie in each 8 m square of a chunk */
+export function lookup(d) {
+  const low = {};
+  for (const n of ['road', 'water', 'grass', 'aryk', 'river']) {
+    const f = d.ground[n] || [],
+      m = (low[n] = new Map());
+    for (let i = 0; i < f.length; i += 6) {
+      const X = [f[i], f[i + 2], f[i + 4]],
+        Z = [f[i + 1], f[i + 3], f[i + 5]];
+      for (let a = Math.floor(Math.min(...X) / 80); a <= Math.floor(Math.max(...X) / 80); a++)
+        for (let b = Math.floor(Math.min(...Z) / 80); b <= Math.floor(Math.max(...Z) / 80); b++) {
+          const k = a * 100 + b;
+          (m.get(k) || m.set(k, []).get(k)).push(i);
+        }
+    }
+  }
+  return low;
+}
+/* c: { x, z, d, low } */
+export function onSurface(c, n, x, z) {
+  const f = c.d.ground[n],
+    px = (x - c.x) * 10,
+    pz = (z - c.z) * 10;
+  for (const i of c.low[n].get(Math.floor(px / 80) * 100 + Math.floor(pz / 80)) || []) {
+    const s = (a, b) => (f[i + b] - f[i + a]) * (pz - f[i + a + 1]) - (f[i + b + 1] - f[i + a + 1]) * (px - f[i + a]),
+      p = s(0, 2),
+      q = s(2, 4),
+      r = s(4, 0);
+    if ((p >= 0 && q >= 0 && r >= 0) || (p <= 0 && q <= 0 && r <= 0)) return true;
+  }
+  return false;
+}
+
 /* ---------- streaming ---------- */
 export class City {
   /* o: { mats, parent, near, far, replaced:Set of building ids drawn by hand, stops, plant(chunk, group, near),
@@ -321,20 +355,7 @@ export class City {
             const k = i + ',' + j;
             (c.solid.get(k) || c.solid.set(k, []).get(k)).push(s);
           }
-      c.low = {};
-      for (const n of ['road', 'water', 'grass', 'aryk', 'river']) {
-        const f = c.d.ground[n] || [],
-          m = (c.low[n] = new Map());
-        for (let i = 0; i < f.length; i += 6) {
-          const X = [f[i], f[i + 2], f[i + 4]],
-            Z = [f[i + 1], f[i + 3], f[i + 5]];
-          for (let a = Math.floor(Math.min(...X) / 80); a <= Math.floor(Math.max(...X) / 80); a++)
-            for (let b = Math.floor(Math.min(...Z) / 80); b <= Math.floor(Math.max(...Z) / 80); b++) {
-              const k = a * 100 + b;
-              (m.get(k) || m.set(k, []).get(k)).push(i);
-            }
-        }
-      }
+      c.low = lookup(c.d);
       for (const f of this.onload) f(c, g);
     }
     this.plant?.(c, g, near);
@@ -354,18 +375,7 @@ export class City {
   /* is the point on this kind of surface ('road', 'water', 'grass', 'aryk', 'river')? */
   on(n, x, z) {
     const c = this.at(x, z);
-    if (!c?.low) return false;
-    const f = c.d.ground[n],
-      px = (x - c.x) * 10,
-      pz = (z - c.z) * 10;
-    for (const i of c.low[n].get(Math.floor(px / 80) * 100 + Math.floor(pz / 80)) || []) {
-      const s = (a, b) => (f[i + b] - f[i + a]) * (pz - f[i + a + 1]) - (f[i + b + 1] - f[i + a + 1]) * (px - f[i + a]),
-        p = s(0, 2),
-        q = s(2, 4),
-        r = s(4, 0);
-      if ((p >= 0 && q >= 0 && r >= 0) || (p <= 0 && q <= 0 && r <= 0)) return true;
-    }
-    return false;
+    return !!c?.low && onSurface(c, n, x, z);
   }
   /* height of the walking surface above the terrain */
   groundAt(x, z) {

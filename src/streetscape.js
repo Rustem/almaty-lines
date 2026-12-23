@@ -458,6 +458,63 @@ export function covered(covers, x, z) {
   return -1;
 }
 
+/* ---------- lamplight on the ground ---------- */
+/* Squares of light that lie on the ground: each is cut along the folds of the terrain, so that it bends with it and no
+   slope swallows a part. list: [x, z, yaw] of the lamps; pool: size and distance in front; out: { p, u, i }. */
+export function lightPools(list, [size, ahead], out) {
+  const C = map.cell,
+    r = size / 2;
+  for (const [x, z, yaw] of list) {
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw),
+      X = x + s * ahead,
+      Z = z + c * ahead;
+    let parts = [
+      [
+        [-r, -r],
+        [-r, r],
+        [r, r],
+        [r, -r],
+      ].map(([a, b]) => [X + a * c + b * s, Z - a * s + b * c]),
+    ];
+    for (const f of [(q) => q[0], (q) => q[1], (q) => q[0] + q[1]]) {
+      const v = parts.flat().map(f);
+      for (let k = Math.ceil(Math.min(...v) / C); k * C < Math.max(...v); k++)
+        parts = parts.flatMap((q) => [half(q, f, k * C, 1), half(q, f, k * C, -1)]).filter((q) => q.length > 2);
+    }
+    for (const q of parts) {
+      const o = out.p.length / 3;
+      for (const [a, b] of q) {
+        const dx = a - X,
+          dz = b - Z;
+        out.p.push(a, H(a, b) + KERB + 0.1, b); // over the slabs of the aryks
+        out.u.push(0.5 + (dx * c - dz * s) / size, 0.5 + (dx * s + dz * c) / size);
+      }
+      for (let i = 1; i + 1 < q.length; i++) out.i.push(o, o + i, o + i + 1);
+    }
+  }
+}
+/* the part of a convex shape where side * (f - at) is positive */
+function half(q, f, at, side) {
+  const out = [];
+  q.forEach((a, i) => {
+    const b = q[(i + 1) % q.length],
+      u = (f(a) - at) * side,
+      v = (f(b) - at) * side;
+    if (u >= 0) out.push(a);
+    if (u * v < 0) out.push([a[0] + ((b[0] - a[0]) * u) / (u - v), a[1] + ((b[1] - a[1]) * u) / (u - v)]);
+  });
+  return out;
+}
+export function poolGeometry(o) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(o.u, 2));
+  g.setIndex(o.i);
+  g.computeBoundingSphere();
+  return g;
+}
+
 /* ---------- what stands on the pavement: shapes for the pools of pool.js. Local z looks at the road (lamps) or at
    the oncoming traffic (signals, whose arm reaches over the road along -x). Looks: reference/streetscape. ---------- */
 export function streetKit(geoOf) {
@@ -486,8 +543,7 @@ export function streetKit(geoOf) {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
       g.setIndex(i);
       return g;
-    },
-    pool = (r, z) => new THREE.PlaneGeometry(r, r).rotateX(-Math.PI / 2).translate(0, 0.06, z);
+    };
   // the plain road lamp: a tapered grey pole, a curved arm, a flat head
   const g = '#79827f';
   kit.lamp = geoOf((B) => {
@@ -519,7 +575,7 @@ export function streetKit(geoOf) {
     B.box('a', 0, 8.96, 1.78, 0.22, 0.09, 0.62, '#5f6765');
     B.box('b', 0, 8.92, 1.82, 0.17, 0.04, 0.46, '#fff');
   });
-  kit.lamp.pool = pool(19, 2);
+  kit.lamp.pool = [19, 2]; // light on the ground: metres across, metres in front of the post
   kit.lamp.glow = tri(1, 8.9, 1.8);
   // black ornamental post with hanging lanterns
   const k = '#1d1f20';
@@ -536,7 +592,7 @@ export function streetKit(geoOf) {
       B.cyl('b', x, 4.1, z, 0.09, 0.32, '#fff', 6, 0.14);
     }
   });
-  kit.lantern.pool = pool(12, 0);
+  kit.lantern.pool = [12, 0];
   kit.lantern.glow = tri(1, 4.25, 0);
   // traffic light: a dark square post with yellow bands at the foot, a head at eye height and one on an arm over the road
   const d = '#2c3133';

@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
 import { rnd, rr, Batch, canvasTex, rt, U, makeMaterials } from './city.js';
 import { H, KERB, map, nearestRoad, net, streetName } from './map.js';
-import { City, hash } from './chunks.js';
+import { City, hash, lookup, onSurface } from './chunks.js';
 import { W, groundAt, hold as keepIn, on, pushOut, solid } from './world.js';
-import { furnish } from './streets.js';
+import { furnish, offRoad } from './streets.js';
 import { Pools, items } from './pool.js';
-import { streetKit, streetMaterials } from './streetscape.js';
+import { lightPools, poolGeometry, streetKit, streetMaterials } from './streetscape.js';
 import { facades, placeLandmarks, settleLandmarks } from './landmarks/index.js';
 import { PLACES as LANDMARKS } from './places.js';
 import {
@@ -723,8 +723,21 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     for (const m of M.facades) m.reflectivity = lerp(0.68, 0.18, n);
     envDirty = true;
   }
+  /* added light must fade out in the fog, not take on its colour: that would show the square it is painted on */
+  const fadeInFog = (m) => {
+    m.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <fog_fragment>',
+        '#ifdef USE_FOG\ngl_FragColor.rgb*=1.-smoothstep(fogNear,fogFar,vFogDepth);\n#endif',
+      );
+    };
+    m.customProgramCacheKey = () => 'fadeInFog';
+  };
   const poolM = new THREE.MeshBasicMaterial({
     transparent: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
     opacity: 0,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -2488,7 +2501,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
   }
   G.start = start;
 
-  const KC = { world, M, hazy, leaf, crown, trunk, scatter, spray, barkM, touch, FAR, leafM, env: cubeRT.texture };
+  const KC = { cam, world, M, hazy, leaf, crown, trunk, scatter, spray, barkM, touch, FAR, leafM, env: cubeRT.texture };
   /* ---------- the streamed city: trees, lamps, parked cars and signals for one chunk ---------- */
   let city,
     props = new Map();
@@ -2540,19 +2553,26 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
         solid(c.x + x / 10 - 0.3, c.z + z / 10 - 0.3, c.x + x / 10 + 0.3, c.z + z / 10 + 0.3);
     sat.add(c.k);
     if (!P) return;
+    const lit = { p: [], u: [], i: [] };
     for (const [k, l] of [
-      ['lamp', P.lamps],
-      ['lantern', P.lanterns],
+      ['lamp', offRoad(c, P.lamps)],
+      ['lantern', offRoad(c, P.lanterns)],
     ]) {
       const q = items(l);
-      for (const n of ['', 'Head', 'Pool', 'Glow']) pools.put(k + n, key, q);
+      lightPools(l, kit[k].pool, lit);
+      for (const n of ['', 'Head', 'Glow']) pools.put(k + n, key, q);
+    }
+    if (lit.i.length) {
+      const m = new THREE.Mesh(poolGeometry(lit), poolM);
+      m.matrixAutoUpdate = false;
+      g.add(m);
     }
     const cars = items(P.parked);
     pools.put('parked', key, cars);
     pools.put('parkedShade', key, { n: cars.n, m: cars.m, c: null });
-    pools.put('signal', key, items(P.poles));
+    pools.put('signal', key, items(offRoad(c, P.poles)));
     for (const i of [0, 1]) {
-      const q = items(P.signals[i]);
+      const q = items(offRoad(c, P.signals[i]));
       for (const j of [0, 1]) pools.put('disc' + (i * 2 + j), key, q);
     }
   }
@@ -2575,7 +2595,6 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
     for (const k of ['lamp', 'lantern']) {
       small(k, kit[k].a, barkM, k === 'lamp' ? 200 : 140);
       small(k + 'Head', kit[k].b, nightMat, 260);
-      small(k + 'Pool', kit[k].pool, poolM, 200, { r: 9, receive: false });
       small(k + 'Glow', kit[k].glow, kit.glow, 420, { r: 3, receive: false });
     }
     small('parked', carGeo, VMat.car, 190, { cast: true, r: 3 });
@@ -2641,6 +2660,7 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
         blending: THREE.AdditiveBlending,
       });
       glow = { material: kit.glow };
+      for (const m of [poolM, kit.glow]) fadeInFog(m);
     },
     () => {
       for (const p of paths) {
@@ -2783,5 +2803,9 @@ import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
       updateCars,
       nearestRoad,
       city: () => city,
+      furniture: () => props,
+      offRoad,
+      lookup,
+      onSurface,
     });
 }

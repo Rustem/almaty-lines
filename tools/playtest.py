@@ -131,6 +131,28 @@ def streets(page):
     check(r['trees'] > 50 and r['lamps'] > 3, 'street trees and lamps are there', f"{r['trees']} trees, {r['lamps']} lamps in view")
     check(not r['same'] and not r['stray'], 'going away and coming back leaves the same trees and lamps, and none left over', r['same'])
 
+    r = page.evaluate("""async () => { const S = map.chunk, bad = [], n = { trees: 0, posts: 0, moved: 0 }, jobs = [];
+      for (let i = map.i0; i < map.i1; i++) for (let j = map.j0; j < map.j1; j++) jobs.push([i, j]);
+      const one = async ([i, j]) => { const k = i + '_' + j, d = await (await fetch(`data/c/${k}.json`)).json(), c = { x: i * S, z: j * S, d, low: lookup(d) }, P = furniture().get(k);
+        const look = (what, x, z) => { if (onSurface(c, 'road', x, z)) bad.push([what, Math.round(x), Math.round(z)]); };
+        for (const [x, z] of d.trees) { n.trees++; look('tree', c.x + x / 10, c.z + z / 10); }
+        for (const w of ['bench', 'bin']) for (const [x, z] of d[w] || []) look(w, c.x + x / 10, c.z + z / 10);
+        if (P) for (const w of ['lamps', 'lanterns', 'poles']) { n.moved += P[w].filter(q => onSurface(c, 'road', q[0], q[1])).length; for (const [x, z] of offRoad(c, P[w])) { n.posts++; look(w, x, z); } } };
+      await Promise.all([0, 1, 2, 3, 4, 5].map(async () => { while (jobs.length) await one(jobs.pop()); }));
+      return { n, bad: bad.length, some: bad.slice(0, 8) }; }""")
+    check(r['n']['trees'] > 50000 and r['n']['posts'] > 5000 and not r['bad'], 'on the whole map no tree, lamp, signal, bench or bin stands in the carriageway',
+          f"{r['n']['trees']} trees, {r['n']['posts']} posts, {r['n']['moved']} of them moved or left out; {r['bad']} wrong {r['some']}")
+    r = page.evaluate("""async () => { await goto(-161, 1500); let n = 0, bad = 0; for (const k of ['lamp', 'lantern', 'signal']) for (const l of pools.all[k].lists.values())
+        for (let i = 0; i < l.n; i++) { n++; bad += W.city.on('road', l.m[i * 16 + 12], l.m[i * 16 + 14]); } return [n, bad]; }""")
+    check(r[0] > 50 and not r[1], 'the posts that are drawn are those', f'{r[0]} looked at')
+    r = page.evaluate("""async () => { await goto(189, 566); let n = 0, bad = 0; for (const c of W.city.c.values()) if (c.nearG) for (const m of c.nearG.children) {
+        const g = m.geometry; if (m.material !== KCX.M.conc || !g.attributes.normal) continue; const p = g.attributes.position.array, q = g.attributes.normal.array, I = g.index.array;
+        for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], u = [0, 1, 2].map(k => p[b + k] - p[a + k]), v = [0, 1, 2].map(k => p[c + k] - p[a + k]);
+          const d = (u[1] * v[2] - u[2] * v[1]) * q[a] + (u[2] * v[0] - u[0] * v[2]) * q[a + 1] + (u[0] * v[1] - u[1] * v[0]) * q[a + 2]; n++; bad += d < -1e-5; } } return [n, bad]; }""")
+    check(r[0] > 5000 and not r[1], 'kerbs and channels are solid stone: every face looks outwards', f'{r[0]} faces')
+    r = page.evaluate("""async () => { const out = []; for (const [sx, sz, yaw] of [[106, 1262, 1.5], [1405, 380, .2], [626, 545, 0]]) { G.go({sx, sz, yaw}); await G.settle(); adv(6); draw(); out.push(G.renderer.info.render.calls); } return out; }""")
+    check(max(r) < 300, 'ordinary street views stay under 300 draw calls', r)
+
 
 SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets}
 if len(sys.argv) != 2:      # several sections: one process each, side by side

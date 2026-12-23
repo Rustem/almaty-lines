@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
 import { H, map, net } from './map.js';
 import { on } from './world.js';
-import { hash } from './chunks.js';
+import { hash, onSurface } from './chunks.js';
 
 const CELL = 128;
 let grid; // street pieces by cell, to find those near the player
@@ -348,6 +348,7 @@ function furnish(solid) {
       if (!b) by.set(k, (b = { lamps: [], lanterns: [], parked: [], poles: [], signals: [[], []] }));
       (n === 0 || n === 1 ? b.signals[n] : b[n]).push([x, z, ...r]);
     };
+  const away = (yaw, side) => [-Math.cos(yaw) * side, Math.sin(yaw) * side];
   const paint = ['#e4e2da', '#f3f2ee', '#c9ccce', '#8f9699', '#2c3035', '#17191c', '#8c2f28', '#31546f'];
   for (const e of net.edges) {
     const h = (k) => hash(e.i + ':' + k),
@@ -363,7 +364,7 @@ function furnish(solid) {
         const side = e.one && e.w > 9 ? 1 : i % 2 ? 1 : -1;
         if (side > 0 && e.one && i % 2) continue;
         const q = at(s, side * (e.w / 2 + 0.36)); // between the kerb and the aryk
-        add('lamps', q[0], q[1], q[2] + (side > 0 ? Math.PI / 2 : -Math.PI / 2));
+        add('lamps', q[0], q[1], q[2] + (side > 0 ? Math.PI / 2 : -Math.PI / 2), ...away(q[2], side));
       }
     if ((e.k === 6 || e.k === 5) && e.w > 6.4)
       for (let s = A.w / 2 + 10; s < e.len - B.w / 2 - 10; s += 6.4)
@@ -381,8 +382,9 @@ function furnish(solid) {
       if (e.g[k] < 0 || (k && e.one)) continue;
       const s = end ? e.len - Math.min(e.len * 0.4, n.w / 2 + 3.2) : Math.min(e.len * 0.4, n.w / 2 + 3.2),
         q = at(s, (end ? 1 : -1) * (e.w / 2 + 0.4));
-      add('poles', q[0], q[1], q[2] + (end ? Math.PI : 0));
-      add(e.g[k], q[0], q[1], q[2] + (end ? Math.PI : 0)); // the lamps face the traffic they stop
+      const r = [q[0], q[1], q[2] + (end ? Math.PI : 0), ...away(q[2], end ? 1 : -1)];
+      add('poles', ...r);
+      add(e.g[k], ...r); // the lamps face the traffic they stop
     }
   }
   // hanging lanterns along the pedestrian streets
@@ -392,10 +394,42 @@ function furnish(solid) {
     for (let d = 9, i = 0; d < l.len - 4; d += 20, i++) {
       const q = point(l, d),
         o = (i % 2 ? 1 : -1) * (s.w / 2 + 0.3);
-      add('lanterns', q[0] - Math.cos(q[2]) * o, q[1] + Math.sin(q[2]) * o, q[2]);
+      add('lanterns', q[0] - Math.cos(q[2]) * o, q[1] + Math.sin(q[2]) * o, q[2], ...away(q[2], Math.sign(o)));
     }
   }
   return by;
 }
 
-export { near, cars, carMesh, buildCars, updateCars, walkOn, furnish, grade, point, measure };
+/* Posts stand beside the carriageway. Where another street, or a wider piece of the same one, lies under the planned
+   place, the post moves away from its street to the first free ground, or is left out. c: { x, z, d, low };
+   list: [x, z, yaw, and the direction away from the street]. */
+const FOOT = 0.22; // half the width of the thickest foot
+function free(c, x, z) {
+  for (const [a, b] of [
+    [0, 0],
+    [FOOT, 0],
+    [-FOOT, 0],
+    [0, FOOT],
+    [0, -FOOT],
+  ])
+    if (onSurface(c, 'road', x + a, z + b)) return false;
+  return true;
+}
+function offRoad(c, list) {
+  const S = map.chunk,
+    out = [];
+  for (const q of list) {
+    const [x, z, yaw, ox, oz] = q;
+    for (let d = 0; d < 4; d += 0.4) {
+      const X = x + ox * d,
+        Z = z + oz * d;
+      if (X < c.x || Z < c.z || X >= c.x + S || Z >= c.z + S) break;
+      if (!free(c, X, Z) || (d && onSurface(c, 'aryk', X, Z))) continue;
+      out.push([X, Z, yaw]);
+      break;
+    }
+  }
+  return out;
+}
+
+export { offRoad, near, cars, carMesh, buildCars, updateCars, walkOn, furnish, grade, point, measure };

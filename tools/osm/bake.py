@@ -278,7 +278,7 @@ for e in load('streets') + places:
 walks_ = [LineString(q) for q in feet]; walk_tree = STRtree(walks_)
 solid = STRtree([r['g'] for r in rows])
 free = lambda p, d: EXTENT.contains(p) and not len(solid.query(p, predicate='dwithin', distance=d))
-wet_ = unary_union([layers['road'], layers['river'], layers['aryk'], layers['water']]); shapely.prepare(wet_)
+wet_ = unary_union([layers['road'].buffer(.3, quad_segs=1), layers['river'], layers['aryk'], layers['water']]); shapely.prepare(wet_)
 for e in places:
     t = e.get('tags', {})
     if t.get('amenity') not in ('bench', 'waste_basket') or e['type'] != 'node': continue
@@ -292,18 +292,28 @@ say(len(lane_paint), 'painted lines,', len(fences), 'fences,', len(seats), 'benc
 # ---------------------------------------------------------------- trees
 hard = unary_union([layers[n] for n in ('road', 'service', 'water', 'river', 'aryk')]); shapely.prepare(hard)
 trees = []
-def plant(x, z, kind):
+kerbside = layers['road'].buffer(.5, quad_segs=2); shapely.prepare(kerbside)      # room for the trunk
+def plant(x, z, kind, mapped=False):
     p = Point(x, z)
+    if kerbside.contains(p):
+        if not mapped: return
+        # a mapped tree on our carriageway: the width is a guess more often than the tree, so it moves to the first free spot behind the kerb
+        r = layers['road']; q = r.boundary.interpolate(r.boundary.project(p)); d = p.distance(q); s = 1 if r.contains(p) else -1
+        if d > 2 or d < .01: return
+        u, v = s * (q.x - x) / d, s * (q.y - z) / d
+        p = next((o for o in (Point(q.x + u * k, q.y + v * k) for k in (.6, 1.2, 1.8, 2.4)) if not kerbside.contains(o) and not hard.contains(o)), None)
+        if p is None: return
+        x, z = p.x, p.y
     if not EXTENT.contains(p) or hard.contains(p) or len(solid.query(p, predicate='dwithin', distance=1.6)): return
     trees.append((x, z, kind))
 KINDS = dict(needleleaved=2, broadleaved=0)
 for e in places:
     t = e.get('tags', {})
-    if t.get('natural') == 'tree': plant(*xz(e['lat'], e['lon']), KINDS.get(t.get('leaf_type'), 0))
+    if t.get('natural') == 'tree': plant(*xz(e['lat'], e['lon']), KINDS.get(t.get('leaf_type'), 0), True)
     elif t.get('natural') == 'tree_row' and e['type'] == 'way':
         line = LineString(pts(e['geometry']))
         kind = KINDS.get(t.get('leaf_type'), 1 if seeded(e['id']) > .72 else 0)
-        for i in range(int(line.length // 6.5) + 1): q = line.interpolate(i * 6.5); plant(q.x, q.y, kind)
+        for i in range(int(line.length // 6.5) + 1): q = line.interpolate(i * 6.5); plant(q.x, q.y, kind, True)
 for n, g in enumerate(woods):
     x0, z0, x1, z1 = g.bounds; shapely.prepare(g); s = 9.5
     for i in range(math.floor(x0 / s), math.ceil(x1 / s)):

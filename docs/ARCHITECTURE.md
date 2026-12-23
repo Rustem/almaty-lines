@@ -37,6 +37,9 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - An aryk or a river is a hole in the baked ground; `streetscape.js` builds the channel in it from a centre line or
   cross-sections, and its rim overlaps the edge of the hole. `groundAt` is negative inside. Long flat things (paint,
   slabs) bend at the terrain folds with `folds()`.
+- Lamplight on the ground (`lightPools`) is cut along the terrain folds too; a flat square would be swallowed by a slope.
+- Nothing may stand in the carriageway: `bake.py` keeps trees, benches and bins behind the kerb, `offRoad()` in
+  `streets.js` moves or drops lamps and signals when a chunk is planted, and the `streets` playtest checks the whole map.
 - `level()` flattens the grid under Kok-Tobe's park before anything is built.
 
 ## What is real, estimated or placeholder
@@ -89,11 +92,16 @@ Headless Chromium, software rendering, 1000 by 600. These are counts, not frame 
 
 | View | Draw calls | Triangles |
 |---|---|---|
-| Streets without trams or buses near | 130 to 220 | 175k to 230k |
-| Streets with several trams or buses | 390 to 530 | 245k to 280k |
+| Ordinary streets, day (Panfilov, Abay, Kurmangazy, Karasay Batyr, Konaev) | 155 to 250 | 230k to 280k |
+| Tole Bi with trams and trolleybuses passing | 170 to 280 | 215k to 270k |
+| The same kind of streets at night, from the ground | 160 to 285 | 225k to 255k |
+| At the lower gondola station | 250 | 215k |
 
-The city itself takes about 130 to 220 draw calls. The rest is vehicles: each tram, trolleybus or bus is some 30 separate
-meshes, which is the next thing to batch. The gondola and Kok-Tobe were not measured again. Starting targets, to be validated on a real
+The city itself takes most of this. On Tole Bi the passing trams and buses added 0 to about 110 calls; each is still
+some 30 separate meshes. Earlier views of 380 to 520 calls were not caused by vehicles but by the gondola: its 34 cabins
+(8 calls each) and 17 pylons (2 each) were drawn from anywhere in the city. Now cabins farther than 120 m from the camera
+are one instanced mesh with a simple shape (`farCabin`), and pylons and ropes are two meshes in all. Kok-Tobe's hilltop
+was not measured again. Starting targets, to be validated on a real
 mid-range phone: at most about 250 draw calls and 300k triangles in view, 30 fps sustained, first
 playable screen within 5 seconds on 4G. The game already lowers its render resolution when the
 frame rate drops (`ratio`, `G.low` in `game.js`); keep that safety net.
