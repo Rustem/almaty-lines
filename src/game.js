@@ -6,7 +6,7 @@ import { H, KERB, map, nearestRoad, net, streetName } from './map.js';
 import { City, hash } from './chunks.js';
 import { W, groundAt, hold as keepIn, on, pushOut, solid } from './world.js';
 import { furnish } from './streets.js';
-import { AIR, LAND, buildRange, hazy, hill, season } from './range.js';
+import { AIR, HILL, LAND, airFog, buildRange, hazy, hill, season } from './range.js';
 import { buildOutskirts } from './outskirts.js';
 import {
   LAMPS,
@@ -83,7 +83,8 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
   cam.rotation.order = 'YXZ';
   const world = new THREE.Group();
   scene.add(world);
-  scene.fog = new THREE.Fog(0xffffff, 120, FAR);
+  airFog();
+  scene.fog = new THREE.Fog(0xffffff, 120, FAR); // switches the fog on; AIR says how much of it there is
   const sun = new THREE.DirectionalLight(0xffffff, 3),
     hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1.5);
   scene.add(sun, sun.target, hemi);
@@ -225,6 +226,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
 
   /* the real range, see range.js */
   LAND.sunD = skyU.sunD;
+  LAND.glow = U.uGlow;
   const range = buildRange();
   range.material.uniforms.sunD = skyU.sunD;
   scene.add(range);
@@ -326,6 +328,8 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     t.needsUpdate = true;
     return t;
   })();
+  /* bare twigs thin out to nothing in the small copies of the texture; far off the crown closes into a dark tuft instead */
+  const BARE = { value: 0 };
   const leaf = (c, map, sway) => {
     const spruce = map === spray[1];
     const m = new THREE.MeshLambertMaterial({
@@ -338,6 +342,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     m.onBeforeCompile = (s) => {
       s.uniforms.uT = U.uT;
       s.uniforms.uSnow = U.uSnow;
+      s.uniforms.uBare = BARE;
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nuniform float uT;')
         .replace(
@@ -346,12 +351,12 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
         );
       // snow on the upper side of the spruce branches, frost on bare twigs
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uSnow;')
+        .replace('#include <common>', '#include <common>\nuniform float uSnow,uBare;')
         .replace(
           '#include <color_fragment>',
           spruce
             ? '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.9),uSnow*(gl_FrontFacing?.7+.25*smoothstep(.15,.4,sampledDiffuseColor.r):.6*smoothstep(.38,.55,sampledDiffuseColor.r)));'
-            : '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.75,.8),uSnow*.1);',
+            : '#include <color_fragment>\nfloat far=uBare*smoothstep(45.,260.,length(vViewPosition));diffuseColor.a=min(1.,diffuseColor.a*(1.+3.2*far));diffuseColor.rgb*=1.-.4*far;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.75,.8),uSnow*.1);',
         );
       s.fragmentShader = s.fragmentShader
         .replace(
@@ -373,7 +378,28 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       leaf('#8fa95a', spray[0], '.014'),
       leaf('#58806a', spray[1], '.004'),
     ],
-    groveM = hazy(leaf('#7d9a4c', spray[0], '.0'), true), // trees past the edge of the map
+    // trees past the edge of the map: whole ones within `reach` of the eye, cheap crowns beyond
+    reach = { value: touch ? 170 : 260 },
+    within = (m, op) => {
+      const f = m.onBeforeCompile,
+        k = m.customProgramCacheKey();
+      m.onBeforeCompile = (s, r) => {
+        f.call(m, s, r);
+        s.uniforms.reach = reach;
+        s.vertexShader = s.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float reach;')
+          .replace(
+            '#include <project_vertex>',
+            `if(distance(instanceMatrix[3].xz,cameraPosition.xz)${op}reach)transformed*=0.;\n#include <project_vertex>`,
+          );
+      };
+      m.customProgramCacheKey = () => k + op;
+      return m;
+    },
+    groveM = within(hazy(leaf('#7d9a4c', spray[0], '.0'), true), '<'),
+    groveN = within(hazy(leaf('#7d9a4c', spray[0], '.011'), true), '>='),
+    groveB = within(hazy(L({ vertexColors: true }), true), '>='),
+    leafy = () => [leafM[0], leafM[1], groveM, groveN, KC.hillLeaf?.[0]].filter(Boolean),
     barkM = L({ vertexColors: true });
   function crown(kind, n) {
     const g = { p: [], n: [], u: [], c: [], i: [] },
@@ -499,7 +525,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
   const crowns = (kind, n) => {
     const g = crown(kind, n);
     if (kind < 2) {
-      g.userData.pair = [g, bare(kind, Math.round(n * (n < 20 ? 0.75 : 0.5)))];
+      g.userData.pair = [g, bare(kind, n < 20 ? n : Math.round(n * 0.5))];
       g.userData.pair[1].userData.pair = g.userData.pair;
     }
     return g;
@@ -509,8 +535,8 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
   function undress(now) {
     if (now === isBare) return;
     isBare = now;
-    const l = [leafM[0], leafM[1], groveM, KC.hillLeaf?.[0]].filter(Boolean);
-    for (const m of l) {
+    BARE.value = +now;
+    for (const m of leafy()) {
       m.map = now ? boughs : m.userData.leaves;
       m.alphaTest = now ? 0.04 : 0.33;
       m.transparent = now;
@@ -706,7 +732,9 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     $('tod').textContent = t.n;
   }
   placeSun(TOD);
-  const GREY = colr('#9aa9b8'),
+  const NIGHTLY = (n) => clamp((n - 0.3) / 0.6, 0, 1),
+    SNOWLIT = colr('#87878d'),
+    GREY = colr('#9aa9b8'),
     PALE = colr('#d3dae0'),
     STREET = colr('#ffd9a8'),
     // leaves by season (estimated): fresh in spring, dusty in late summer, yellow in October
@@ -728,10 +756,13 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     skyU.sunC.value.copy(c.sun);
     skyU.night.value = c.night > 0.3 ? (c.night - 0.3) / 0.7 : 0;
     skyU.sunD.value.set(Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce); // az 0 is south, east positive
-    sun.color.copy(c.sun);
+    // snow by night is grey, not blue: city light and low cloud, hardly any moon (estimated)
+    const pale = w * NIGHTLY(c.night);
+    sun.color.copy(c.sun).lerp(SNOWLIT, pale * 0.85);
     moon = c.si * (1 - w * 0.25) * (1 - r * 0.8);
-    hemi.color.copy(c.hs);
+    hemi.color.copy(c.hs).lerp(SNOWLIT, pale * 0.85);
     hemi.groundColor.copy(c.hg);
+    moon *= 1 - pale * 0.55;
     renderer.toneMappingExposure = c.ex;
     // the air: smog in winter, a grey curtain in rain
     AIR.aBlue.value.copy(hor).lerp(top, 0.52);
@@ -739,7 +770,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     AIR.aAir.value.y = lerp(320, 190, w);
     LAND.snow.value = w;
     LAND.snowline.value = lerp(snowline, Math.min(snowline, 900), w);
-    const n = clamp((c.night - 0.3) / 0.6, 0, 1); // dark at golden hour (0.25): the sun is still up
+    const n = NIGHTLY(c.night); // dark at golden hour (0.25): the sun is still up
     NIGHT.value = n;
     U.uWet.value = r * (1 - w);
     aloft();
@@ -772,10 +803,10 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
   function aloft() {
     const park = G.p.top && !G.gon && G.p.y < KT.TOP + 5, // standing between the lamps of the park
       n = NIGHT.value * (G.high || 0),
-      k = cur.hi * (1 - n * (park ? 0.6 : 0.78));
+      k = cur.hi * (1 - n * (park ? 0.6 : 0.78)) * (1 - 0.38 * NIGHT.value * (G.wint || 0));
     hemi.intensity = k;
-    LAND.up.value.copy(cur.hs).multiplyScalar(k);
-    LAND.down.value.copy(cur.hg).multiplyScalar(k);
+    LAND.up.value.copy(hemi.color).multiplyScalar(k);
+    LAND.down.value.copy(hemi.groundColor).multiplyScalar(k);
     sun.intensity = moon * (1 - n * 0.6);
     LAND.sunC.value.copy(sun.color).multiplyScalar(sun.intensity);
     scene.fog.color.copy(skyU.hor.value).multiplyScalar(1 - n * 0.72);
@@ -809,8 +840,9 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     U.uSnow.value = w;
     // broad-leaved trees stand bare from November to March, and whenever snow lies; spruces carry it, see leaf()
     undress(LEAFLESS || w > 0.5);
-    for (const m of [leafM[0], leafM[1], groveM, KC.hillLeaf?.[0]])
-      if (m) isBare ? m.color.setScalar(0.72) : m.color.copy(m.userData.c).multiply(LEAF);
+    HILL.uDead.value = LEAFLESS ? 1 : w;
+    bladeM.color.set(LEAFLESS ? '#8a7d6c' : '#b4c86e');
+    for (const m of leafy()) isBare ? m.color.setRGB(0.5, 0.47, 0.45) : m.color.copy(m.userData.c).multiply(LEAF);
   }
 
   /* ---------- sound, all synthesised ---------- */
@@ -2235,7 +2267,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
           z = (j + hash2(j, i)) * C,
           d = Math.hypot(x - px, z - pz);
         if (d > R || hash2(x, z) > thin || !on('grass', x, z) || hill(x, z, H(x, z)) > 0.4) continue;
-        const s = (0.55 + h * 0.75) * clamp((R - d) / 4, 0.05, 1);
+        const s = (LEAFLESS ? 0.5 : 1) * (0.55 + h * 0.75) * clamp((R - d) / 4, 0.05, 1);
         blades.setMatrixAt(
           n++,
           X4.compose(P3.set(x, H(x, z) + KERB - 0.01, z), QQ.setFromAxisAngle(UP, h * 6.28), S3.set(1, s, 1)),
@@ -2368,10 +2400,11 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
 
   /* ---------- visibility and loop ---------- */
   let statics = [];
+  const RIDE = 0.55; // in a cabin the streamed city reaches less far than from the park, to keep the draw calls down
   function visible() {
     const x = cam.position.x,
       z = cam.position.z;
-    const hi = (G.high || 0) * (touch ? 0.7 : 1),
+    const hi = (G.high || 0) * (touch ? 0.7 : 1) * (G.gon ? RIDE : 1),
       V = FAR * (1 + hi * 2.1);
     for (const c of statics) {
       const d = Math.hypot(c.x - x, c.z - z);
@@ -2393,6 +2426,7 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     }
     for (const s of stops) s.sign.visible = Math.hypot(s.x - x, s.z - z) < 160;
     outskirts?.(x, z, lerp(FAR * 1.6, touch ? 1000 : 1300, hi), lerp(FAR * 0.75, touch ? 800 : 1200, hi));
+    thicket(x, z);
     if (!city) return;
     city.update(x, z, 1, Math.min(V, touch ? 1500 : 2300));
     for (const c of city.c.values())
@@ -2464,15 +2498,19 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     else if (G.ride) rideCam(dt);
     else walk(dt);
     {
-      const h = clamp((cam.position.y - (p1.top ? H(...KT.A) : H(cam.position.x, cam.position.z)) - 22) / 90, 0, 1);
+      const h = clamp(
+        (cam.position.y - (p1.top || G.gon ? H(...KT.A) : H(cam.position.x, cam.position.z)) - 22) / 90,
+        0,
+        1,
+      );
       G.high = h;
       const w = G.wint || 0;
       scene.fog.near = AIR.aAir.value.z = lerp(lerp(130, 50, w), 200, h);
       scene.fog.far = AIR.aAir.value.w = lerp(lerp(FAR, FAR * 0.8, w), lerp(7000, 4200, w), h);
       if (NIGHT.value) aloft();
-      LAND.street.value = 1 - h;
-      LAND.reach.value = lerp(FAR, touch ? 1500 : 2300, h);
-      LAMPS.reach.value = lerp(FAR * 1.1, 15000, h * h);
+      AIR.aStreet.value.x = 1 - h;
+      LAND.reach.value = lerp(FAR, touch ? 1500 : 2300, G.gon ? h * RIDE : h);
+      LAMPS.reach.value = lerp(FAR * 1.1, 15000, h);
     }
     const c = cam.position;
     sky.position.copy(c);
@@ -2587,8 +2625,51 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
     });
     m.computeBoundingSphere();
     m.matrixAutoUpdate = false;
+    m.userData.list = list;
+    groves.push(m);
+    gx = 1e9;
     return m;
   };
+  /* the whole trees near the eye: one set for all of the outskirts, laid out again every 25 m */
+  const groves = [];
+  let gx = 1e9,
+    gz = 0,
+    copse;
+  function thicket(x, z) {
+    if (!groves.length || Math.hypot(x - gx, z - gz) < 25) return;
+    gx = x;
+    gz = z;
+    if (!copse) {
+      const n = touch ? 300 : 600;
+      copse = [
+        new THREE.InstancedMesh(dressed(kit.high[0]), groveN, n),
+        new THREE.InstancedMesh(kit.trunk[0], groveB, n),
+      ];
+      for (const m of copse) {
+        m.frustumCulled = false;
+        m.matrixAutoUpdate = false;
+        world.add(m);
+      }
+    }
+    let n = 0;
+    for (const g of groves) {
+      if (g.boundingSphere.center.distanceTo(cam.position) > g.boundingSphere.radius + reach.value + 25) continue;
+      for (const t of g.userData.list) {
+        if (n === copse[0].instanceMatrix.count || Math.hypot(t[0] - x, t[1] - z) > reach.value + 26) continue;
+        const v = 0.62 + t[5] * 0.25;
+        copse[0].setColorAt(n, CC.setRGB(v, v, v * 0.9));
+        X4.compose(P3.set(t[0], t[4], t[1]), QQ.setFromAxisAngle(UP, t[3]), S3.setScalar(t[2]));
+        for (const m of copse) m.setMatrixAt(n, X4);
+        n++;
+      }
+    }
+    for (const m of copse) {
+      m.count = n;
+      m.visible = n > 0;
+      m.instanceMatrix.needsUpdate = true;
+    }
+    if (copse[0].instanceColor) copse[0].instanceColor.needsUpdate = true;
+  }
   function plant(c, g, near) {
     placeLandmarks(c, g, M, near);
     const cull = (g.userData.cull = []),
@@ -2747,7 +2828,12 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       kit.far = [0, 1, 2].map((k) => crowns(k, 7));
       kit.bush = crowns(0, 4);
       kit.trunk = [0, 1, 2].map(trunk);
-      outskirts = buildOutskirts(range.geometry, hazy(farCity(L({ vertexColors: true }), U.uSnow), true), world, grove);
+      outskirts = buildOutskirts(
+        range.geometry,
+        hazy(farCity(L({ vertexColors: true }), U.uSnow, U.uGlow), true),
+        world,
+        grove,
+      );
       const lg = geoOf((B) => {
         B.cyl('a', 0, 0, 0, 0.09, 6.6, '#5f6b69', 6, 0.05);
         B.box('a', 0, 6.5, 0.7, 0.06, 0.06, 1.5, '#5f6b69');
@@ -2904,5 +2990,6 @@ import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './ko
       sunAt,
       lamps: () => lamps,
       drops: () => drops,
+      copse: () => copse,
     });
 }

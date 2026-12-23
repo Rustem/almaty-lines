@@ -45,6 +45,8 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - The vertex shader keeps each point's true direction from the camera and only pulls the distance in, so the skyline is
   right from every street and from Kok-Tobe. Under the streamed city (`LAND.reach`) the mesh steps down out of sight;
   past it, `range-city.webp` shows the mapped city from above.
+- `airFog()` replaces three.js's fog for every ordinary material by the air of `range.js`, before tone mapping, by distance alone.
+  City, mapped city and plain so end in one haze colour. Two different hazes make an edge that looks like a lake.
 - In the streets the fog closes the view at `FAR`, and the land fades with it near the horizon only. High up (`G.high`) the
   fog opens and the air alone hides things. Air thins with height, so the crest floats above winter smog. Use `hazy()` for
   anything that must stay visible across the city.
@@ -52,14 +54,19 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
   The night light (moon) is invented.
 - Past the edge of the map the ground, houses and trees are invented (`outskirts.js`); the haze there is thinner than in the
   streets and thins upward (`veil()`), so there is no wall of fog. Anything standing out there needs `hazy(m, true)`.
+  Streets that leave the map follow their mapped line, then run straight on; houses, fences and trees keep clear of them.
+  Within `reach` the trees are whole (`thicket()`, two draws for all), farther out they are four cards each.
+- In a cabin height counts from the lower station (`G.high`), not from the hillside below, or the haze stays shut on the way up.
 - `hill()` says where Kok-Tobe and the foothills begin. The same rule runs in the shaders of the near city, the far city and
   the mountains, with one pair of colours per month (`season()`), so a hill keeps its colour across the map edge.
 - Broad-leaved crowns have two shapes, with leaves and bare (`crowns()`, `undress()`): bare from November to March and
-  whenever snow lies. Bare twigs are blended, not cut out, so that they do not flicker far away.
+  whenever snow lies. Bare twigs are blended, not cut out, so that they do not flicker far away; with distance they close
+  into dark tufts (`BARE`), or a leafless city looks treeless from above. `uDead` turns lawns and yards brown in those months.
+- Snow at night is lit by grey light, not by the blue moon, and lawns and pavements get the same lamp glow (estimated).
 - Seen from high up at night the ground goes nearly black (`aloft()`); wide streets have brighter lamps than narrow ones.
 - Every street lamp in the city is one `Points` draw, only at night. Lamps and windows stay dark at golden hour. `U.uGlow` in `dress()` warms walls and roads.
 - Rain and snow move in their shader; nothing is uploaded per frame.
-- **Estimated:** snow line by month, colours of the slopes, haze strength, lamps, houses and trees beyond the map, share of orange lamps,
+- **Estimated:** snow line by month, colours of the slopes, haze strength, lamps, houses, fences, trees and the far ends of streets beyond the map, brown of lawns and yards, share of orange lamps,
   most trees on Kok-Tobe (the map has few, photographs show it wooded), colours of the hills by month,
   colours and rhythm of the tower's show.
 
@@ -108,7 +115,7 @@ Headless Chromium, software rendering, 1000 by 600. These are counts, not frame 
 | View | Draw calls | Triangles |
 |---|---|---|
 | Streets and squares | 140 to 760 | 160k to 330k |
-| Riding the gondola | about 330 | about 230k |
+| Riding the gondola | 330 to 430 | about 230k |
 | Kok-Tobe park | 180 to 540 | 200k to 230k |
 
 Triangles are near the target; draw calls are still too many on busy streets. Starting targets, to be validated on a real

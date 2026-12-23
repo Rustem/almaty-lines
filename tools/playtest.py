@@ -119,9 +119,12 @@ def light(page):
     r = page.evaluate("""() => { G.setTod(1, true); const s = () => [G.rain, G.winter, drops().rain.visible, drops().snow.visible], o = [];
       tap('rain'); adv(80); o.push(s()); tap('snow'); adv(80); o.push(s()); tap('snow'); adv(120); o.push(s()); return o; }""")
     check(r == [[True, False, True, False], [False, True, False, True], [False, False, False, False]], 'rain, then snow, then dry again', r)
-    r = page.evaluate("""() => { G.go({sx: KT.cx, sz: KT.cz, yaw: 0, top: true}); adv(20); const up = [LAND.reach.value, LAND.street.value]; G.go(LANDMARKS[0]); adv(20);
-      return [up, [LAND.reach.value, LAND.street.value]]; }""")
+    r = page.evaluate("""() => { G.go({sx: KT.cx, sz: KT.cz, yaw: 0, top: true}); adv(20); const up = [LAND.reach.value, LAND.aStreet.value.x]; G.go(LANDMARKS[0]); adv(20);
+      return [up, [LAND.reach.value, LAND.aStreet.value.x]]; }""")
     check(r[0][0] > r[1][0] and r[0][1] < .1 and r[1][1] > .9, 'the view opens on Kok-Tobe and closes again in the streets', r)
+
+    r = page.evaluate("""async () => { G.go({sx: -3310, sz: 1000, yaw: -1.57}); await G.settle(); adv(8); const c = copse(); return c && c.map(m => m.visible ? m.count : 0); }""")
+    check(r and r[0] > 5 and r[0] == r[1], 'trees past the edge of the map have a whole crown and a trunk', r)
 
 
 SECTIONS = {'light': light, 'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic}

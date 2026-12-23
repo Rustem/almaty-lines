@@ -54,35 +54,53 @@ export function placeSun(TOD) {
 export const NIGHT = { value: 0 };
 
 /* The simple far city: lit windows at night and snow on the roofs, drawn in the shader. */
-export function farCity(m, uSnow) {
+/* own: the street light, for houses past the edge of the map. Their walls carry their own window grid (wu: window along the wall, storey), so the same windows are glass by day */
+export function farCity(m, uSnow, own) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uNight = NIGHT;
     s.uniforms.uSnow = uSnow;
+    if (own) s.uniforms.uGlow = own;
     Object.assign(s.uniforms, HILL);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 fP;varying vec3 fN;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nfP=position;fN=normal;');
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 fP;varying vec3 fN;' + (own ? 'attribute vec2 wu;varying vec2 vU;' : ''),
+      )
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nfP=position;fN=normal;' + (own ? 'vU=wu;' : ''));
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 fP;varying vec3 fN;uniform float uNight,uSnow;\nfloat fh(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}\n' +
+        '#include <common>\nvarying vec3 fP;varying vec3 fN;uniform float uNight,uSnow;\n' +
+          (own ? 'varying vec2 vU;uniform vec3 uGlow;\n' : '') +
+          'float fh(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}\n' +
           HILL_GLSL,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
   // lawns of the map turn into the dry grass and woods of the hill
-  if(fN.y>.5&&vColor.g>vColor.r*1.15)diffuseColor.rgb=mix(diffuseColor.rgb,hillTone(fP.xz,1.),hillAt(fP));
+${
+  own
+    ? `if(abs(fN.y)<.5&&vU.y>0.){vec2 i=floor(vU),f=abs(vU-i-.5);float a=clamp(1.3-max(fwidth(vU.x),fwidth(vU.y)),0.,1.);
+  bool door=vU.y<1.&&fh(i+floor(fP.xz*.02))>.86;if(door)f.y=vU.y<.72?0.:1.;
+  float frame=step(f.x,.27)*step(f.y,.31),pane=step(f.x,.22)*step(f.y,.26);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.6,.55),frame*a);
+  diffuseColor.rgb=mix(diffuseColor.rgb,door?vec3(.09,.055,.035):vec3(.045,.06,.075),mix(.24,pane,a));}`
+    : ''
+}
+  if(fN.y>.5&&vColor.g>vColor.r*1.15)diffuseColor.rgb=mix(lawn(diffuseColor.rgb),hillTone(fP.xz,1.),hillAt(fP));
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.68,.63,.57),uDead*step(.5,fN.y)*smoothstep(.3,.36,vColor.r)); // yards, as in city.js
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84),smoothstep(.5,.8,fN.y)*uSnow*.85);`,
       )
       .replace(
         '#include <emissivemap_fragment>',
-        `if(uNight>.02&&abs(fN.y)<.5){vec2 p=vec2(fP.x*fN.z-fP.z*fN.x,fP.y)/vec2(3.4,3.1),i=floor(p),f=abs(p-i-.5);
-  float a=clamp(1.4-max(fwidth(p.x),fwidth(p.y)),0.,1.),r=fh(i),on=step(.7,r)*step(f.x,.24)*step(f.y,.26);
+        `${own ? 'totalEmissiveRadiance+=diffuseColor.rgb*uGlow*(.42-.25*uSnow*step(.5,fN.y));' : ''}
+  if(uNight>.02&&abs(fN.y)<.5${own ? '&&vU.y>0.' : ''}){vec2 p=${own ? 'vU' : 'vec2(fP.x*fN.z-fP.z*fN.x,fP.y)/vec2(3.4,3.1)'},i=floor(p),f=abs(p-i-.5);
+  float a=clamp(1.4-max(fwidth(p.x),fwidth(p.y)),0.,1.),r=fh(i${own ? '+floor(fP.xz*.02)' : ''}),on=step(.7,r)*step(f.x,.24)*step(f.y,.26);
   totalEmissiveRadiance+=mix(vec3(1.,.62,.27),vec3(.85,.9,1.),step(.93,r))*uNight*mix(.05,on*.95,a);}`,
       );
   };
-  m.customProgramCacheKey = () => 'farcity';
+  m.customProgramCacheKey = () => 'farcity' + !!own;
   return m;
 }
 
