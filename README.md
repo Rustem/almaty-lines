@@ -3,6 +3,8 @@
 Walk the centre of Almaty in your browser: real streets at real scale, on foot, by bicycle, scooter, tram, trolleybus,
 bus, metro, and the gondola up Kok-Tobe. Switch between today, 2000 and 1990–95.
 
+**[Play it in your browser](https://rkamun-almaty-lines.netlify.app/)**, on a phone or a computer. Free.
+
 ![Ascension Cathedral in the game](docs/milestone-1/cathedral.jpg)
 
 ## Run it
