@@ -17,16 +17,21 @@
 - West door faces compass 265. Altar at the east end [E, Orthodox custom and no door seen there].
 
 ## Heights
-| Element | Metres | Status |
+| Element | Metres above ground | Status |
 |---|---|---|
-| Bell tower, to top of cross | 54 (sources say 44, 46, 54, 56) | [V] one source; 54 fits the photos |
-| Bell tower, to base of cross ball | 41.4 | [V] pck.kz, ru.wikipedia; sits oddly with 54 |
-| Main dome, to top of cross | about 45 | [E] photo ratio to bell tower |
-| Corner domes, to top of cross | about 37 | [E] photo ratio |
-| Main dome, top of tiled cupola (OSM) | 27 | [E] OSM part; low compared with photos, use as a floor |
-| Corner drum cornice / corner cupola top | about 19 / 23 | [E] photo, OSM |
-| Main walls, upper roof eave | about 13 | [E] OSM, photo agrees |
+| Bell tower, to top of cross | **45** (sources say 44, 46, 54, 56) | [E] camera fit gives 44.5; mk-kz.kz says 44 |
+| Bell tower, to base of cross ball | 41.4 | [V] pck.kz, ru.wikipedia; camera fit gives 41 |
+| Bell tower: belfry floor / foot of tent / foot of upper neck / foot of big onion | 15 / 24 / 32 / 35 | [E] camera fit |
+| Main dome, to top of cross | 39.5 | [E] camera fit |
+| Main dome: drum foot / foot of kokoshniks / top of tiles | 14 / 22.5 / 30.5 | [E] camera fit |
+| Corner domes, to top of cross | 32 | [E] camera fit |
+| Corner domes: foot of kokoshniks / top of tiles | 18 / 23.5 | [E] camera fit; OSM says 23 |
+| Main walls, upper roof eave | 12-13 | [E] camera fit 12, OSM 13 |
 | Low aisles and porches, eave | about 6 | [E] OSM, photo |
+
+"Camera fit": the six dome axes in side-2023.jpg were matched to their OSM plan positions (error under 3 pixels), which fixes
+the scale; expect about 1.5 m of error. It agrees with the restorers' 41.4 m, so the often repeated 54 and 56 m are
+too high. Do not scale the domes up to fit them.
 
 OSM gives the bell tower 32 m: wrong, do not use. The bell tower leans about 4.5 degrees south [V Tengrinews 2020, a priest]; ignore or keep very slight.
 
@@ -92,12 +97,12 @@ catches light; sky dark. Black three-lantern park lamps (cool white globes, abou
 
 ## Change over time
 Built 1904-1907; architect K. Borisoglebsky's design, built and altered by engineer A. Zenkov (bell tower raised 9.24 m) [V]. Survived the 1911
-earthquake. Closed 1927, museum use from 1929, restored 1973-76, returned to the church 1995, services 1997. Restored July 2017 to October 2020
-(consecrated October 2019): copper roof, repainted walls, repainted diamond domes, regilded crosses, new granite paving and lamps [V].
+earthquake. Closed 1927, museum use from 1929, restored 1973-76, returned to the church 1994-95; services resumed 1995 (ru.wikipedia) or 1997 (en.wikipedia). Restored July 2017 to October 2020
+(consecrated 8 October 2019 per orthochristian.com; pck.kz says 1 November 2020): copper roof, repainted walls, repainted diamond domes, regilded crosses, new granite paving and lamps [V].
 **Model the post-2020 state.** Older photos (different dome paint, dark tin roof) should not be used.
 
 ## Unknown
-East facade layout; exact heights of each dome; true bell tower height; window counts on the western arm (trees); number and weight of visible bells
+East facade layout; exact (surveyed) heights of the domes and bell tower; window counts on the western arm (trees); number and weight of visible bells
 (sources mention 8); night lighting schedule; winter decoration.
 
 ## Sources

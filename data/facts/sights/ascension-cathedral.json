@@ -5,7 +5,7 @@
   "x": 814.1,
   "z": -337.7,
   "facing": 265,
-  "height_m": { "value": 54, "status": "verified", "source": "ru.wikipedia (54 m overall); other sources say 44, 46 or 56" },
+  "height_m": { "value": 45, "status": "estimated", "source": "Top of the bell tower cross. Camera fit of side-2023.jpg to the OSM plan gives 44.5 m; mk-kz.kz says 44 m; pck.kz gives 41.4 m to the ball under the cross. Wikipedia's 54 (ru) and 56 (en) do not fit the photo" },
   "floors": { "value": 2, "status": "verified", "source": "Two rows of windows on the main body, photos in reference/ascension-cathedral" },
   "built": { "value": "1904-1907", "status": "verified", "source": "en.wikipedia, Ascension Cathedral, Almaty" },
   "blurb": "Zenkov's wooden cathedral of 1907, with its diamond-tiled domes, rode out the great earthquake of 1911."

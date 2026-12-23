@@ -21,7 +21,7 @@ and a huge arched mosaic of a wedding scene closing one end. [V hall and mosaic 
 | Wall top / cornice underside, vault springs | 4.1 m above floor |
 | Central vault apex | 6.5 m (flattened arc, rise about 2.5 on 8 m span) |
 | Arcade pier depth (passage between halls) | 1.5 m (4.0 to 5.5 from axis) |
-| Side platform, pier face to edge | 2.1 to 2.5 m; edge at 7.6 from axis (= 15.2 / 2) [V width] |
+| Side platform, pier face to edge | 2.1 to 2.5 m; edge at 7.6 from axis (= 15.2 / 2) [V width]. The 2026 photo, scaled from the train, suggests 3 to 3.5 m, so the hall or piers may be narrower; keep 7.6 fixed |
 | Track centre | 9.05 m from axis [V, 18.1 / 2] |
 | Side vault | one arc from above the arcade cornice over the track to the outer wall; apex about 5.5 m above platform |
 | Track bed | about 1.1 m below platform |
@@ -31,15 +31,17 @@ and a huge arched mosaic of a wedding scene closing one end. [V hall and mosaic 
   pools from the chandeliers [E].
 - **Cornice** [V]: at the vault spring on both walls, a projecting dark bronze-brown moulding with a small repeated
   ornament, about 0.35 m high [E]; artificial stone [V text].
-- **End walls with reliefs** [V]: at the mosaic end, a blank wall on each side (no arches), about 10 m long [E], with
-  2 medallions per side, then the arcade starts.
+- **End walls with reliefs** [V]: at the mosaic end, a blank wall on each side (no arches), about 20 m long [E], then the
+  arcade starts. The 2013 photo shows 2 medallions per side, about 5 m apart [E]; its camera may have others behind it.
+  A second blank section, without arches, lies between the arcade and the stair at the far end [V hall photo].
 - **Arcade** [V shape]: round-headed arches with moulded surrounds on rectangular piers, horizontal stone courses,
-  dark plinth. About 0.2 m proud pilaster where the blank wall meets the arcade. Arch opening about 1.8 m wide,
-  3.2 m to the crown, piers about 1.4 m, pitch about 3.2 m; roughly 20 bays per side [E]. Count them on site.
+  dark plinth. About 0.2 m proud pilaster where the blank wall meets the arcade. **About 11 arches per side** [V count
+  on the 2013 hall photo, +-1; an earlier "roughly 20" was wrong]. Pitch about 4.2 m: opening about 2.8 m, pier about
+  1.4 m, 3.2 m to the crown [E]. A scroll-shaped keystone stands on top of each arch [V both sides].
 - A small round rosette (about 0.5 m) sits between arch heads, seen from the platform side [V].
 - **Medallions** [V]: circular high reliefs in a raised ring, about 2.0 m across, centre about 2.0 m above floor [E].
   Text: 16 in all, 8 per side, hyperplast, national ornament and scenes of nomad life. Crowded figure groups.
-  Where the other 6 per side hang is unknown.
+  Best fit [E]: 4 per side in the mosaic-end section and 4 per side in the stair-end section (4 + 4 = 8 per side).
 - **Far end** [V photo]: a full-width stair climbs from the hall to the escalator level, with people on it, under the
   same vault. About 3 m of rise [E: 30 m depth minus 27 m escalator rise].
 
@@ -91,7 +93,7 @@ each side, a dark skirting, and a big geometric national-ornament inlay at the m
 ## Where it is (game metres: x east, z south) [V: OSM, data/raw]
 - **Under Abay Avenue** at the Mukanov / Baizakov junction [V text and OSM]. The theatre is north, the circus south.
 - Platform: OSM draws it from x -2318 to -2197, z 1731 to 1718 (121 m, slightly skewed). Build **104 m, axis along the
-  tracks, centre about x -2255, z 1722** [E]. OSM tracks are at z about 1716 and 1727, only 11 m apart; use 18.1.
+  tracks, centre about x -2257, z 1722** [E; the OSM platform line itself passes z 1725 there]. OSM tracks are at z about 1716 and 1727, only 11 m apart; use 18.1.
 - The station point and stop nodes (x -2121, z 1715) are at the entrance hall, not the platform. Do not centre on them.
 - Escalator: OSM way from x -2139 (top, z 1709) westwards to x -2176 (z 1711), then on to the platform's east end at
   x -2197. So exit at the **east** end, mosaic at the **west** end [E]. With the true 46.8 m run: top x -2139, foot
@@ -120,9 +122,9 @@ each side, a dark skirting, and a big geometric national-ornament inlay at the m
 ## Unknown
 1. Inside the underground vestibule: size, finishes, turnstiles, ticket desk. No photo found.
 2. Escalator tunnel: finish, lamps, balustrades; the upper and lower escalator halls.
-3. Where all 16 medallions hang, and what each one shows.
-4. Number and size of arches; chandelier count. Every cross-section size above is from perspective.
-5. Whether there is a second blank-walled section at the stair end.
+3. Where all 16 medallions hang (4 + 4 per side is a guess), and what each one shows.
+4. Exact number and size of arches; chandelier count. Every cross-section size above is from perspective.
+5. Length and decoration of the blank-walled section at the stair end.
 6. Look of entrances 1 to 3 individually and their present state; exit orientation on site.
 7. Which end is which (mosaic west is inferred from OSM's escalator).
 

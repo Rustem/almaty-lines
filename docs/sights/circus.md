@@ -31,7 +31,7 @@
 - The piers lean outward as they rise. [V: archcode.kz; visible at the edges in the 2019 photo]
 - Each bay: dark glass with a white window grid behind, and **4 thin white horizontal sunshade rails** in front. [V]
 - Glazing sits about 1.5 m behind the cornice face. [E]
-- Ticket hall: an irregular block, about 14 m wide and 5 m high, against the foot of the north front, covered in a patchwork of small multicolour squares (aluminium / ceramic, 1972; panels repainted 2016). A red LED sign strip above it in 2019. [V; E size]
+- Ticket hall: an irregular block, about 14 m wide and 5 m high, against the foot of the drum on its **north-north-west** side, west of the entrance canopy [E position: sight lines in both photos], covered in a patchwork of small multicolour squares (aluminium / ceramic, 1972; panels repainted 2016). A red LED sign strip above it in 2019. [V; E size]
 - Entrance canopies form balconies at 2nd and 3rd floor level. [V: archcode.kz]
 - East and west sides: the drum continues; south part hidden by the wings. **South side not seen.** [E]
 - Show banners hang on the front (one about 7 x 8 m on the cornice and glass, one long strip on the slab). Use invented ones. [V]
@@ -56,7 +56,7 @@
 ## Forecourt
 - **Mast** ("Circus Tower", way 1456279305) at x -2130, z 1799, west-front of the drum: triangular plan about 5 m, 28 m tall [V: OSM]. Three white tapering concrete blades, split at the top; a railed ring platform with fittings at about 20 m; a round relief disc about 3.7 m across at about 15 m. [V photo; E sizes] An advertising mast by origin. [V: archcode.kz]
 - **Two fountains**, rectangles about 36 x 15 m: west x -2145 to -2108 (way 163367284), east x -2101 to -2064 (way 1456279288), z 1763-1785, lit. [V: OSM] Low granite kerb, many thin white jets. [V]
-- A dark slender metal figure (performer) stands on a pedestal by the water, with a white ball at its foot. Exact pose and position unknown. [V existence]
+- At least **two dark metal statues**. West side: a slender performer in a running pose by the basin, a white ball at its foot (2019 photo). At a corner of the east basin: a taller group, a figure upright on top of a rounded animal or ball shape, on a pale round base ringed by jets (2018 photo). Subjects and exact positions unknown. [V existence]
 - Curved rusty-orange bench canopies on black hoop legs; black-hooped wooden benches; thin dark lamp posts about 5 m. [V]
 - Wide flat asphalt apron, no real steps to the doors. [V/E] Lawns, broadleaf trees west and east, conifers behind. [V]
 - Car park east of the fountains, x -2064 to -2034. [V: OSM]
@@ -65,7 +65,7 @@
 Unknown. OSM says the fountains are lit. A 2027 project specifies facade and dome lighting, so assume little today. Suggested [E]: warm light from the glazed band, lit ticket hall, street lamps.
 
 ## Neighbours
-- **South-west:** the two dark blue glass Almaty Towers, 100 m, show behind the dome from the north (x -2244 to -2180, z about 2040). [V]
+- **South-west:** the two dark blue glass Almaty Towers, 100 m, show behind the dome from the north: north tower x -2263 to -2224, z 2024 to 2049; south tower x -2256 to -2217, z 2095 to 2120 (ways 1455776128, 1455776129). [V: OSM]
 - **West:** park lawns and trees. **North:** Abay Avenue; Auezov Theatre and its metro station across and nearby. **South:** hotel wing.
 - **East: Fantasy World** (way 453769175), an amusement park founded 1997, long known as "Aiya". [V: sxodim] x -2037 to -1855, z 1716 to 2007 (about 180 x 290 m), bounded east by the Esentai river side. Entrance from Abay, north [E]. A horse paddock (20 x 65 m, way 1245870551) lies between circus and park.
   - 41 rides: 9 thrill (Top Spin, Top Skan, Snake, Mega-Drop, Boomerang, Anakonda, Tarantula, Flying Swinger, a panoramic ride), 16 family (carousel, bumper cars, drop tower, others), 16 children's. [V: almatycity.kz] Use invented names.
@@ -74,6 +74,7 @@ Unknown. OSM says the fountains are lit. A 2027 project specifies facade and dom
 
 ## Changes over time
 - Before 1972, circus tents stood near the Green Bazaar and later where the Auezov Theatre is. [V]
+- Architects V. Katsev and I. Slonov. [V: archcode.kz, Wikipedia]
 - Opened 10 June 1972; hotel 1977-78; facade plaster renewed 2016, cosmetic work 2022. [V]
 - Today (2026) the original look stands. Reconstruction is planned from 2027, about 18 months, keeping the exterior; a new fountain and sculptures are proposed for the square. [V: zakon.kz, bes.media]
 - A blue inflatable trampoline hall stood on the forecourt, east side, in the 2018 photo; assume temporary and leave it out. [E]

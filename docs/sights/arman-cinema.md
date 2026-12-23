@@ -37,8 +37,10 @@ Floors: 2 [V OSM]. No windows in the upper walls [V]. No freestanding classical 
   Model as an abstract blue geometric frieze; the letters spell the cinema's name, which may be kept as plain text.
 - Ground floor: wall set back, deep blue, with faint outlined circles and four-point stars; an air-conditioner box; a plaque.
 - In front of it a waist-high planter of rough grey river stone holding clipped dark thujas, with a stone bench.
-- Right (west) of the visible stretch: a glazed entrance bay, tall narrow panes in dark brown frames, white low sill wall, one door; above it a
-  projecting white box-like balcony slab with a stepped underside (about 1 m deep).
+- Right (west) of the visible stretch: a glazed one-storey bay, tall narrow panes in dark brown frames, white low sill wall, one door; above it a
+  projecting white cornice folded in a zigzag in plan (about 1 m deep) [V photo]. This is most likely the 2015 snack annex, not the main entrance:
+  ArchCode puts that annex on the west part of the north front with a folded cantilevered cornice and glazing [E].
+- Above the main entrance the blank wall carries a folded (pleated) relief with a small sculptural element [V archcode]; its place along the front ?.
 - Left (east): another glazed door. A cafe and a fast-food outlet occupy this side today [V OSM nodes]; model unbranded shopfronts.
 - The bay count of the whole 36 m front is unknown: the photo covers about 14 m.
 
@@ -47,7 +49,7 @@ Floors: 2 [V OSM]. No windows in the upper walls [V]. No freestanding classical 
 - The photographed panel [V photo]: width to height about 2.5 : 1 or a little less (bottom hidden), about 16 x 6 m [E], upper wall, just above the annex roof.
   Left to right: two soldiers; a tall female figure holding up wheels of flame or grain; a mounted warrior pointing, with horses and spearwomen;
   above him four combine harvesters and a crescent-like hammer and sickle; a helmeted soldier's face; a block of Kazakh text; two men in caps.
-  Lettering on top: the cinema's name and "1968". Ground: swirling wave lines. Depth about 0.15-0.25 m [E].
+  Lettering on top: the cinema's name and the dates "1917-1967" (50 years of the Revolution). Ground: swirling wave lines. Depth about 0.15-0.25 m [E].
 - Which wall the photo shows is [E] west (annex and steps below match; vlast says the west facade and reliefs were repaired).
 - The other side's panel: soldiers, cosmonauts, women harvesting [V wiki, informburo]; a Russian version of the text [E, wiki says two languages].
 - In the game: a relief texture or shallow geometry drawn by us, not traced from the photo; figures are generic.
@@ -82,17 +84,18 @@ Unknown. Suggestion [E]: warm light from the glazed entrances, soft uplight on t
 - An art object, an old yellow car filled with red apples, stands on the pavement at about (1163,1481) [V OSM n9998264666, photo 2025]. Removable.
 - West: Dostyk Avenue, centre line about 49 m west of the centroid, 6 lanes; bus stop "Кинотеатр «Арман»" at about (1141,1517) with shelter [V OSM];
   grass strip and a row of trees along the south-west corner [V OSM].
-- East: Novotel, 10 storeys, address 104A, about 54 m east (w428922432) [V OSM]. A pool and the "Aikoz" cafe on stilts stood there in the 1970s [V vlast].
-- North-east, about 100 m: the lower station of the Kok-Tobe gondola (w51155893) [V OSM].
+- East: Novotel, 10 storeys, address 104A (w428922432), only about 4 m from the south-east annex; it towers over the cinema [V OSM]. A pool and the "Aikoz" cafe on stilts stood there in the 1970s [V vlast].
+- East, just beyond the Novotel, about 60 m from the annex: the lower station of the Kok-Tobe gondola (w51155893) [V OSM].
 - East of the square: Palace of the Republic (wide flat roof). North across the square: the round tower of Hotel Kazakhstan [V aerial photo].
-- South: small one-to-three-storey buildings, a parking lot and trees [V OSM]. Ground rises to the south, about 5 m over 100 m [V elevation data].
+- South: a retail building directly behind (w1458475677, z 1557-1608), then a 5-storey university block (w1458475678), low sheds and trees [V OSM]. Ground rises to the south, about 5 m over 100 m [V elevation data].
 
 ## Changes over time
 - Decided 1963; opened 3 September 1968; architects A. Korzhempo, V. Panin, I. Slonov; artists V. Konstantinov, G. Zavizionny [V].
 - Originally two halls round an open courtyard with water, plants and a statue of a girl; a metal crown along the roof [V].
 - 2000: courtyard roofed with the glass pyramid, glazed vestibule added at the main entrance, crown removed, reliefs partly hidden indoors [V].
-- 2009: four halls; a billboard frame replaced the roof grille. 2015: one-storey snack annex on the north side [V archcode].
-- About 2017: the added entrance annex removed, a hidden interior relief uncovered [V vlast]. 2021: listed monument of local importance [V en.wikipedia].
+- 2009: four halls; a billboard frame round the roof. 2015: one-storey snack annex on the west part of the north front [V archcode].
+  Sources conflict on the crown: vlast says it went in 2000, ArchCode that the 2009 frame replaced it. Either way it is gone.
+- 2017-2018: the added entrance annex removed, a hidden relief uncovered; the blue roof sign was due to come down [V vlast, 10 August 2018]. 2021: listed monument of local importance [V en.wikipedia].
 - Today: working cinema, white with blue frieze (photo March 2025). Whether a rebuilt crown has been installed: no source says so.
 
 ## Unknown

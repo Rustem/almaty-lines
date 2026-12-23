@@ -1,0 +1,12 @@
+{
+  "slug": "dostyk-hotel",
+  "name": { "en": "The Dostyk Hotel", "ru": "Отель «Достык»", "kk": "Достық қонақ үйі" },
+  "osm": ["w51155764", "w1467269530", "w1467269531"],
+  "x": 652.3,
+  "z": 1266.1,
+  "facing": 355,
+  "height_m": { "value": 17, "status": "estimated", "source": "Five floors and the roof crest, proportions in reference/dostyk-hotel/corner-2026.jpg; OSM part w1467269530 says 14" },
+  "floors": { "value": 5, "status": "estimated", "source": "Sources conflict: https://ru.wikipedia.org/wiki/Достык_(гостиница) and OSM say 5, https://archcode.kz/objects/view?id=24 says 6" },
+  "built": { "value": 1983, "status": "verified", "source": "https://dostyk.kz/en/history/slug-44a034d8022c7bd9f55ca7dc62afc6f1 (ARCHCODE says 1985)" },
+  "blurb": "The Dostyk Hotel, 1983: red walls, a white ribbed roof and a curved colonnade of flags at Kurmangazy and Kunaev."
+}

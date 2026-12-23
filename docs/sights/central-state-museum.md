@@ -69,7 +69,7 @@ Unknown. No night photo or description. Small floodlights sit at the foot of the
 - A wide flight of granite steps to the entrance terrace, about 30 m wide, in two stages, 2-3 m rise, with side cheek walls and metal handrails. [V layout; E sizes and step count]
 - A paved central alley runs straight from the avenue to the doors, at about z 2208, x 504-595. [V: OSM footway 1457192742; view-2025]
 - 2025: large grey paving slabs, low rounded pale-stone raised beds with clipped shrubs, tall curved grey street lamps (hooked tops), spruces and broadleaf trees close to both sides of the entrance. [V: view-2025]
-- Pools and fountains between the museum and the avenue, x 515-572, z 2147-2299 (OSM ways 1457192729-739). Irregular ponds with islands and half-round shell-stone bridges. [V: OSM, vlast.kz, archcode.kz] Current look and whether they run: unknown (not in any photo seen).
+- Pools and fountains between the museum and the avenue, x 515-572, z 2147-2299 (OSM ways 1457192729, 731, 732, 734, 735, 736, 739; the other numbers in that run are planting). Irregular ponds with islands and half-round shell-stone bridges. [V: OSM, vlast.kz, archcode.kz] Current look and whether they run: unknown (not in any photo seen).
 - No statues at the entrance in the photos. [V for what is framed] A Nurgisa Tlendiev monument stands off to the south-west at (565, 2362) [V: OSM]; use a plain figure.
 
 ## Neighbours
@@ -79,7 +79,7 @@ Unknown. No night photo or description. Small floodlights sit at the foot of the
 - South: a car park, then Journalists' Square (z 2308-2411). [V: OSM] Mountains rise to the south.
 
 ## Changes over time
-- Built for the museum, which moved here from the Ascension Cathedral; opened 1985-86. Construction from 1978 (Wikipedia) or 1982 (vlast.kz). [V, conflicting]
+- Built for the museum, which moved here from the Ascension Cathedral; opened 1985-86. Construction from 1978 (Wikipedia) or 1982 (vlast.kz); archcode.kz dates the building 1984. [V, conflicting]
 - Architects Yu. Ratushny, Z. Mustafina, B. Rzagaliyev. Local monument since 2001, little altered: some windows replaced, dome repainted. [V]
 - The garden was planned for rebuilding from late 2021, with contractor delays reported. [V] The 2009 photo shows a drive, parked cars and flower beds; 2025 shows the pedestrian paving. **Build the 2025 version.** [V: photos]
 

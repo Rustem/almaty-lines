@@ -70,8 +70,9 @@ Coordinates are game metres (x east, z south). Facts gathered 23 December 2026.
   a long ramp climbs from the west. A conifer clump stands at the left pylon. A metal "tree" sculpture near the west
   wing. V (p1180218)
 - Tall black lamp posts with four or five hanging lanterns. V
-- Two dry fountains in front of the stair esplanade. V (Wikipedia); exact spots ?
-- Old Square proper is south of Tole Bi: park `w1458336082`, x -120..135, z 109..300. Paths, lawns, long flowerbeds
+- Two dry fountains in front of the stairs: `w1458055682` (x -15..-1, z 85..94) and `w1458055681` (x 20..34, z 81..90).
+  V (OSM splash pads, Wikipedia)
+- Old Square proper is south of Tole Bi: park `w1458336082`, x -120..157, z 108..311. Paths, lawns, long flowerbeds
   on the middle axis, spruces and deciduous trees. V (OSM, panorama 2013)
 - Monument to Aliya Moldagulova and Manshuk Mametova, `w1458336029` at (19,210): two bronze soldiers striding side
   by side on red granite, a white marble obelisk behind topped by a bronze globe with children and birds. Opened 1997.
@@ -84,7 +85,8 @@ Coordinates are game metres (x east, z south). Facts gathered 23 December 2026.
 - East: Panfilov Street, pedestrian promenade, x about 140. Further east along Tole Bi, the Kazpotrebsoyuz building
   `w50568015` (Tole Bi 55, 3 floors); probably the spire tower seen in tole-bi-2007. E
 - West: Abylai Khan Avenue, x about -150; beyond it an 11-storey 1974 block `w50876813` and a 5-storey one `w50459837`.
-- South: Tole Bi, four lanes, centre about z = 113 at x = 0. V (OSM). Trolleybus wires were strung across. V (photo)
+- South: Tole Bi, four lanes, centre about z = 113 at x = 0. V (OSM). Trolleybus wires crossed it in the 1990s-2000s photo;
+  the 2024 photo shows none and OSM tags none, so build no wires here. V
 
 ## Changes over time
 - Designed by Boris Rubanenko (with T. Simonov per the heritage list). Begun 1938, only excavations by 1941, resumed
@@ -99,7 +101,7 @@ Coordinates are game metres (x east, z south). Facts gathered 23 December 2026.
 
 ## Unknown
 East and north elevations; night facade lighting; surveyed heights; the south park's paving and layout after 2017;
-fountain positions; monument height; what the courtyards look like.
+monument height; what the courtyards look like.
 
 ## Sources
 - https://en.wikipedia.org/wiki/KBTU_Building

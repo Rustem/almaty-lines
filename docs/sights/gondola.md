@@ -12,11 +12,11 @@ Photos and credits: `reference/gondola/`.
 |---|---|
 | Type | one-cable loop, detachable gondola by Poma, opened 4 March 2016. V |
 | Length | 1620 m (V, Nurbank, ru.wiki); OSM way w24039731 measures 1629 m (V) |
-| Rise | 250 m (V); elevation tiles give 876 to 1112 m along the ground (236 m) |
+| Rise | 236 m: elevation tiles give 876 to 1112 m along the ground (V). The 250 m in Wikipedia and Forbes is the old line's figure |
 | Direction | dead straight, bearing 124 from the lower station (south-east). V OSM |
 | Towers | 6 (V, Nurbank). The old line had 3 |
 | Cabins | 17, 8 seats each, 750 people an hour (V) |
-| Ride | about 5 to 6 min (V, sources differ; OSM says 10). Speed on the line about 5 m/s (E, from 17 cabins, 750/h, 3.2 km loop) |
+| Ride | about 5 to 8 min (V: Nurbank 5, bizmedia 6 to 8; OSM says 10). Speed on the line about 5 m/s (E, from 17 cabins, 750/h, 3.2 km loop) |
 | Spacing | about 190 m between cabins, one every 38 s (E, same sum) |
 
 ### Tower positions (E)
@@ -33,7 +33,9 @@ upper station. Distance from the lower line end, game x,z, ground height from ou
 | 6 | about 1590 | 2612, 2377 | 1102 | E from the photo only |
 
 Heights unknown. With 20 m towers, cabins clear the bare ground by about 17 to 42 m (E); use 15 to 25 m and keep
-cabins above houses. The old line's "up to 80 m above ground" does not describe the new one for certain.
+cabins above houses. Conflict: a December
+2014 article (tengrinews) says the new line would reach about 80 m above ground. But the length and speed it gives
+(1727 m, 6.2 m/s) are the old line's, so the 80 m is probably old too (E).
 
 ## Tower (photo station-2021, the one by the upper station)
 - One tapered round steel mast, light grey, about 1 m across, with a ladder on one side. V
@@ -52,10 +54,12 @@ cabins above houses. The old line's "up to 80 m above ground" does not describe 
 ## Lower station (w51155893, Dostyk 104B)
 - Footprint: 42.4 m along the cable (bearing 124/304) by 31.9 m across, about 1210 m2, centre (1287, 1488). V OSM
 - Height: about 18 m to the roof edge (E from photo 2019); OSM says 12 m and 3 levels.
-- Front (faces north-west, 303; the side people see): dark mirror-glass curtain wall in two flat planes meeting at a
-  shallow vertical edge. The left plane has about 15 pane columns (about 0.95 m each) and about 10 rows. Its left edge
+- Front (faces north-west, 304; the side people see): dark mirror-glass curtain wall in two flat planes meeting at a
+  vertical edge, 45 degrees apart. The left plane is 18 m wide and faces 304; the right plane is 18 m wide and faces about 259 (V, OSM). The left plane has
+  about 16 pane columns (so about 1.1 m each, E) and, above the canopy, 6 rows of uneven height, from the top: tall, tall,
+  short, tall, short, tall, then a thin strip. Its left edge
   leans outward going up, so the top is wider than the bottom. V photo
-- Low on the front, **6 thin white rods** slant across the glass, evenly spaced, tops leaning right. V
+- Low on the front, **6 thin white rods** slant across the glass in two groups of three (a wider gap in the middle), tops leaning right. V
 - Ground floor: recessed dark entrance with double doors at the left, under a thin flat canopy running across the
   front; a few steps and a ramp up to it. A separate dark steel-and-glass porch roof stands in front at the right. V
 - Roof: flat with a thin metal railing; green script "Көк Төбе" (about 8 m long, letters 2 to 3 m) and a red-pink

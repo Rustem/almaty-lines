@@ -12,7 +12,7 @@
   "height_m": {
     "value": 22,
     "status": "estimated",
-    "source": "Scaled from reference/auezov-theatre/front-tyl-2018.jpg against the 63.5 m OSM front; main roof edge above the square. Stage tower about 32 m"
+    "source": "Scaled from reference/auezov-theatre/front-tyl-2018.jpg against the 63.5 m OSM front; main roof edge above the square. Stage tower about 39 m"
   },
   "floors": { "value": 5, "status": "verified", "source": "OSM building:levels on w42650899" },
   "built": { "value": "1980", "status": "verified", "source": "https://archcode.kz/objects/view?id=8 (company moved in 1981)" },

@@ -19,19 +19,19 @@ Photos in `reference/republic-square/`. Metres, game coordinates (x east, z sout
 - East edge: Nazarbayev (Furmanov) avenue, x about 470. West edge: Zheltoksan street, x about -100. [V, OSM]
 
 ## City hall
-Built 1976 to 1979 as the Central Committee building, occupied February 1980; president's residence 1991 to 1994, city hall since. Architects K. Montakhaev, M. Pavlov, V. Kim. [V, ru.wikipedia]
+Built 1976 to 1979 (vlast.kz says 1980) as the Central Committee building, occupied February 1980; president's residence 1991 to 1994, city hall since. Architects K. Montakhaev, M. Pavlov, V. Kim. [V, ru.wikipedia]
 **Shape** [V, OSM; "Ш" plan from Wikipedia]
 - Three pavilions joined by galleries: a long north front block and wings running south, a low central hall between them.
-- Overall 130 x 92 m. Front block 104 m long. West wing x 146 to 173, east wing x 250 to 276, both ending near z 2196 to 2206.
+- Overall about 123 x 82 m along its own axes (130 x 92 m is only the map-aligned box). Front block 104 m long. West wing x 146 to 173, east wing x 250 to 276, both ending near z 2196 to 2206.
 - Central eight-sided hall 33 x 33 m, 21 m high; other central parts 16 m. Two courtyards (inner rings of r3244397).
 - Heights in OSM: walls 24 m, front cap 26 m (starting at 22 m), small centre block 28 to 29 m. [E, mapper's values; agree with photo]
 - Six storeys [V, Wikipedia and six window rows in photo]. Storey about 3.6 m, cap about 5 m. [E]
 
 **North front** (photo 2015, before the fire)
 - Symmetrical. Each side of the entrance bay has 9 round half-columns with rounded tops, running nearly from the ground to under the cornice: 18 in all. [V, counted]
-- 10 bays each side, about 4.3 m each [E]. Each bay: a pair of dark square windows per storey; the top storey is one wide window. [V]
+- 10 bays each side, about 4.3 m each [E]. Each bay: a pair of dark square windows per storey; the top storey is one wide window. The bay next to the centre is narrower, with a single window per storey. [V]
 - Small square relief panel above the windows in each bay. [V]
-- Centre, about 18 m wide [E]: two tall flat pylons framing a grid 3 windows wide, 4 rows, in deep square coffers, narrow windows beside it, 3 relief panels above. [V]
+- Centre, about 18 m wide [E]: two tall flat pylons framing a grid 3 windows wide, 4 rows (the lower 3 rows in deep square coffers, the top row plain), a column of narrow windows on each side, 3 relief panels above. [V]
 - Entrance: a projecting stone portal about 1 storey high, wooden doors, steps in front. [V]
 - Above the columns a slanting band of close vertical fins (strong shadow), then a flat attic with a finer row of vertical ribs and small teeth below. [V]
 - State emblem, gold, in the centre of the attic; flagpole with a turquoise flag above; small stepped block on the roof. [V, 2015]
@@ -65,7 +65,7 @@ Opened 16 December 1996. Architect Sh. Ualikhanov; sculptors A. Zhumabaev, N. Da
 - Flower tubs with pink and red flowers around the platform. [V]
 
 ## Neighbours to build with it [V shape from OSM and photos; colours E]
-- Two towers (w1457790015 west, w1457790014 east): white #e8e6e0, about 45 m, 16 storeys (Wikipedia), balconies in horizontal bands, a dark red open frame on each roof to 57 m (no lettering).
+- Two towers (w1457790015 west, w1457790014 east): white #e8e6e0, about 45 m, 16 storeys [E: flat adverts for Baiseitova St; not in Wikipedia], balconies in horizontal bands, a dark red open frame on each roof to 57 m (no lettering).
 - Two bent studio and office buildings (w1457790005, w1457790006), 23 m: white #ecebe6, tall thin piers, turquoise #3fa9b5 spandrels, arched ground floor, turquoise band with white Kazakh ornament on the roof (monument-2024).
 - South-west: the radio and television studio block, w1457184895, about 18 m. [V, OSM]
 
@@ -74,14 +74,14 @@ Opened 16 December 1996. Architect Sh. Ualikhanov; sculptors A. Zhumabaev, N. Da
 - Where each of those sits is [?]. All photos here predate it: treat their paving and planting as old.
 - OSM chains of fountains flank the city hall: round basins 28 m across at (61, 2180) and (362, 2151), stepped basins at x about 58 and 362, z 2095 to 2235. [V, OSM]
 - OSM also has a glass-domed fountain 19 m across at (195, 1991), with curved low roofs 3 m high beside it (the old mall entrances). [V, OSM] Still there after 2026 [E].
-- "Tagzym" memorial to the January 2022 dead at (345, 1974), December 2022. [V, Wikipedia] Appearance [?].
+- "Tagzym" memorial to the January 2022 dead at (345, 1974), December 2022. [V, Wikipedia] A group of rectangular monoliths in black, grey and white stone with gilded lettering. [V, en.wikipedia] Sizes [?].
 - A line of Tian Shan firs was planted in 1981; most were cut in 2007. [V, ru.wikipedia]
 
 ## Night lighting
 Trees and shrubs have decorative uplights and the lamps are new (2026). [V, nur.kz] Facade and monument floodlighting: [?]. Suggested: warm white wash up the columns, warm spots on the stele and gold. [E]
 
 ## Changes over time
-1980 opened (some say 1975); called New Square, Brezhnev Square, Republic Square from 1990. 1996 monument. 2007 to 2012 underground mall, south grandstand removed. 2022 fire. 2023 city hall rebuilt. 2026 square re-landscaped; the mall is to become a children's science museum. [V]
+Opened 1980 (en.wikipedia) or 1975, becoming the official main square in 1980 (ru.wikipedia): sources conflict; called New Square, Brezhnev Square, Republic Square from 1990. 1996 monument. 2007 to 2012 underground mall, south grandstand removed. 2022 fire. 2023 city hall rebuilt. 2026 square re-landscaped; the mall is to become a children's science museum. [V]
 
 ## Unknown
 Rebuilt facade details up close; back of the city hall; the 2026 layout; night lighting; monument total height.

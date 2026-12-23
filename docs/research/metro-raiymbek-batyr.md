@@ -16,8 +16,8 @@ Photos: `reference/metro-raiymbek-batyr/` (011, 013 along the hall; 012 one end;
   that come down the side walls to track level as carved pilasters.
 - E (photo 012, scaled from the 10 m platform) Inner width 17-18 m. Crown about 6.3 m above the platform.
   Vault springs from the side walls about 3 m above platform. Track bed about 1.1 m below platform (standard).
-- E (photos 011, 013) About 11-12 ribs/bays along the hall, spacing about 8-9 m. Each rib about 1.0-1.2 m wide, stepped:
-  a plain moulding plus one or two bands of carved scroll ornament, projecting about 0.3 m.
+- E (photos 011, 013) About 11-12 ribs/bays along the hall, spacing about 8-10 m. Each rib is a stepped group of
+  2-3 parallel carved bands, about 2-2.5 m wide in all, landing as a pair of pilasters side by side; projects about 0.3 m.
 
 ## 3. Side walls (across the tracks)
 - V Tan stone panels laid as a **diamond (diagonal) lattice**, up to about 3 m.
@@ -29,18 +29,19 @@ Photos: `reference/metro-raiymbek-batyr/` (011, 013 along the hall; 012 one end;
   with a wider box on top that stops far below the vault.
 - V Two kinds of top: (a) a stone cube with two small white wall lamps; (b) a **bright blue** box with a TV screen on its
   faces and a red LED clock. An information board (map and text) hangs on some shafts.
-- E (photo 011 perspective) Shaft 0.9 x 0.9 m. Top box 2.0 x 2.0 m, from 2.3 m to 3.4 m above floor. Bench 2.3 m square,
-  seat 0.45 m. Spacing about 15-18 m, so 5 or 6 pylons; the exact count is unknown.
+- E (photo 011, scaled from the man standing beside it) Shaft about 0.9-1.0 m square. Top box about 1.6 m square, from 2.1 m
+  to 3.1 m above floor. Bench about 2 m square, seat 0.45 m. Spacing about 15-18 m, so 5 or 6 pylons; the exact count is unknown.
 
 ## 5. Floor (polished granite, strongly reflective)
 - V Centre: grid of pink-red squares, each with a pale grey inset square, separated by white strips.
-- V Along each edge, from the track inward: grey-beige coping, white band, narrow dark grey stripe, wider red-brown band.
+- V Along each edge, from the track inward: grey-beige coping, thin red-brown line, white band, narrow dark grey stripe,
+  wider red-brown band, white strip.
 - E Grid module about 2.4 m; white strip 0.3 m; inset 1.0 m. Edge group about 1.8 m in total.
 
 ## 6. Lighting
-- V A large flat glowing white panel at the crown of the vault in bay after bay (curved-edged, lens-like outline),
-  reflected as a chain of bright patches on the floor. No chandeliers.
-- E Panel about 5 m across by 4 m along; neutral-cool white (about 5000 K). The hall is bright in the middle, dimmer at the walls.
+- V A large glowing white panel at the crown **on each rib line**: the carved rib stops at the panel's two ends and the panel
+  fills the gap, following the curve of the vault. The vault between ribs is plain white. Reflected as a chain of bright patches on the floor. No chandeliers.
+- E (photo 013) Panel spans about 40-45% of the hall width (7-8 m across) and is as deep as the rib group (2-2.5 m along); neutral-cool white (about 5000 K). The hall is bright in the middle, dimmer at the walls.
 
 ## 7. End walls
 **Rider mosaic end (E: north).** Visible far off in 011/013.

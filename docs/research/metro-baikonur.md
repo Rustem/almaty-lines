@@ -6,11 +6,12 @@ mosaic, no columns in the usual sense, no red.
 
 ## 1. Basics
 
-- V: opened 1 December 2011. Deep, about 20 m. Under Abay Avenue, just east of Baitursynov Street.
+- V: opened 1 December 2011. Deep, 20 m (nashtransport, almatymetro.com; the Ruwiki article text says 28 m, seen only
+  in a search extract). Sources call it a column station; Ruwiki also says pylon. Under Abay Avenue, just east of Baitursynov Street.
 - V: three vaulted halls side by side (central hall, two side platform halls) forming one island platform.
 - V: platform 104 m long, 15.2 m wide; track centres 18.1 m apart; straight; no sidings. Architects given as
   A. Basten, Uristemov, Nurpeisova (one source, nashtransport).
-- V (OpenStreetMap): platform outline x -1212 to -1112, z 1600 to 1613 (100 m, runs almost east-west).
+- V (OpenStreetMap): platform outline x -1212 to -1114, z 1600 to 1613 (98 m, runs almost east-west).
   Station node (-1163, 1606).
 
 ## 2. Cross-section (metres, above platform floor)
@@ -19,8 +20,8 @@ mosaic, no columns in the usual sense, no red.
 |---|---|---|
 | Whole platform, edge to edge | 15.2 | V |
 | Central hall, clear width between portal faces | 7.5 | E: perspective of the 2013 photo |
-| Portal/pier depth (passage from central to side hall) | 1.0 | E: photos |
-| Side platform, portal face to platform edge | 2.85 | E: what is left of 15.2 |
+| Portal/pier depth (passage from central to side hall) | 1.5 | E: perspective of the 2013 photo gives 1.4-1.6 if the hall is 7.5 wide |
+| Side platform, portal face to platform edge | 2.35 | E: what is left of 15.2 |
 | Central vault crown | 6.0 | E: photos, +/- 1 |
 | Top of blue hood above a portal | 4.2 | E |
 | Crown of the arched opening | 2.8 | E |
@@ -36,7 +37,10 @@ Repeat unit along the hall, mirrored on both sides and aligned opposite each oth
 
 - E pitch 5.25 m = blue portal 4.15 + white pier strip 1.1. Clear opening 2.9 wide (one builder's account says
   passages are 3 m). Ratios are measured from the 2013 photo; the metre scale is estimated.
-- E count: 12 per side (at least 10 are visible in one photo), with plain white wall at both ends.
+- E count: 12 per side (about 10 can be made out in the 2013 photo). V: at the video-wall end the side walls run on
+  past the last portal with a blue panelled dado below (to about 1.9 m) and white panels above.
+- V (darlin-2026-08): seen from the **side platforms** the portal wall is different: flat blue panels from floor to the
+  start of the vault, plain round-headed openings, no hoods and no white pier strips; the same low steel rails.
 - V shape, bottom to top: (1) flat blue frame around a round-headed opening, straight jambs, semicircular head;
   (2) above it a blue **hood**: a flat-bottomed panel with a rounded, tombstone-like top that leans in with the vault
   and stands slightly proud of it, edged with a darker blue lip, split by 2 vertical joints into 3 sheets.
@@ -66,11 +70,11 @@ Repeat unit along the hall, mirrored on both sides and aligned opposite each oth
 
 ## 6. End walls and furniture
 
-- V one end (E: **east**): flat blue panelled wall filling the arch, with a black-framed **video wall** in the middle
+- V one end (**east**: follows from OSM, which puts the stairs at the west end): flat blue panelled wall filling the arch, with a black-framed **video wall** in the middle
   (sources: 16 LED screens, showing launches and cosmonauts in orbit). A steel railing runs below it.
   E screen size 4 x 2.3 m, bottom at 2.2 m. Game footage must be our own drawing of a rocket.
-- V other end (E: **west**): wide dark granite stairs going up, blue sign above, to the escalators.
-  E west because the street entrances lie west and south-west of the platform.
+- V other end (**west**, V OSM ways 1315947361 and 1315947360): wide dark granite stairs going up, blue sign above, to
+  the escalators.
 - V: benches on the centre line: dark cast ends shaped like a rounded loop, brown slats. Also pale stone block seats.
 - V: black hanging direction signs with red line badge, mid-hall. Facing the video wall: left = to Bauyrzhan
   Momyshuly, right = to Raiymbek batyr (this agrees with E east and right-hand running).
@@ -103,6 +107,12 @@ Repeat unit along the hall, mirrored on both sides and aligned opposite each oth
 - V (nashtransport, almatymetro.com): from platform an inclined escalator tunnel with 4 escalators, rise 20 m,
   length 40 m, entering the end of the central hall through a corridor. A second short pair (rise 6 m, run 12 m)
   serves the south-east entrance. Underground vestibule reached by stairs.
+- V (OpenStreetMap), the mapped underground route, platform to street:
+  1. steps up from the platform's west end, (-1211, 1611) to (-1221, 1612) (way 1315947361);
+  2. corridor west to (-1247, 1615) (1315947360), short steps south to (-1246, 1626) (1315947359);
+  3. corridor south under Abay to (-1243, 1662) (1315947358);
+  4. escalators south to (-1238, 1711) (339289449), 49 m in plan, against 40 m "length" in nashtransport;
+  5. corridor to (-1234, 1750) (339289450), then the east stair, or the tunnel under Baitursynov to the west stairs.
 - Escalator tunnel and vestibule interiors: **unknown**, no photo seen. E: keep to the same white panels and blue.
 - V (OpenStreetMap): three stair entrances on Baitursynov Street, **south** of Abay (road centre about z 1630-1645):
 
@@ -124,8 +134,7 @@ Repeat unit along the hall, mirrored on both sides and aligned opposite each oth
 1. What the street entrances look like.
 2. Vestibule, ticket barriers, escalator tunnel: everything.
 3. Real arch count, pitch, hall width and vault height (no drawing or section found).
-4. Which end has the video wall (inferred, not seen on a plan).
-5. How the underground route runs from the platform (z 1606) to the entrances (z 1730-1790).
+4. Exact levels along the underground route (its plan is in section 8).
 
 ## Sources
 

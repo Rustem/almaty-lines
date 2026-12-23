@@ -13,13 +13,14 @@ The block lies between Abay Avenue (north, z about 1660) and Satpaev Street (sou
 - OSM r9099497: oval ring, 177 m east-west x 229 m north-south, centre (-1540, 1926); long axis bears about 354 [V, computed].
   Model the outer and inner outlines from OSM. Inner opening about 148 x 210 m [E from the inner ring]. OSM w1456509345 is the same oval as "stadium".
 - The wall is deepest on the west (about 30-40 m), thinner on the other sides [V OSM rings].
-- Pitch 105 x 68 m, long axis north-south; running track, 8 lanes originally (104 x 69 pitch then) [V ru.wikipedia].
+- Pitch 105 x 68 m, long axis north-south; OSM w1456509332 says artificial turf, centre (-1537, 1931); running track, 8 lanes originally (104 x 69 pitch then) [V ru.wikipedia].
 - Capacity 23,804, individual plastic seats since 1997; four stands, six passages [V ru.wikipedia].
 - South stand single-tier, set into the slope; the other stands two-tier [V vlast.kz]. Seat colours: unknown.
 - Height: outer wall about 12-13 m [V OSM 12; E photo scale agrees]; west canopy 20 m [V OSM w1456509333, 20.1]; letters reach about 16 m [E photo].
 - Floors: 3 [V ru.wikipedia]; 2 rows of windows show outside [V photo]; OSM says 2 levels.
 
 ## North front (main, compass 354; [V] sources say the main entrance is north)
+- The portico **curves in plan**, bowing outwards with the oval; do not build it straight [V 2008 and statue photos].
 - Portico, slightly recessed, between two solid flat-topped pylons. Overall about 30 m wide, opening about 23 m [E from cars and people in the 2008 photo].
 - Two rows of 4 square columns, one behind the other [V archcode, photo]: 5 bays, spacing about 4.5-5 m, section about 1.1 m, height about 9-10 m [E].
 - Columns are plain: no capitals. Above: a deep plain lintel, then a parapet of small square openwork panels (about 1 m high) [V photo].
@@ -27,19 +28,21 @@ The block lies between Abay Avenue (north, z about 1660) and Satpaev Street (sou
   Today's lettering is unconfirmed [E: keep the words, leave the emblem abstract].
 - Behind the columns: dark metal railing gates about 3 m high; sky and pitch side show above them [V photo].
 - Pylons: large rectangular grey stone-like blocks with fine joints [V photo]; used for hanging banners (keep plain).
-- Statues: two silver-painted athletic women, one behind the other, arms raised, about 2 x life size, on a red-brown granite pedestal about 1.5 m high,
+- Statues: two silver-painted athletes (they read as women, [E]), one behind the other, arms raised, about 2 x life size, on a red-brown granite pedestal about 1.5 m high,
   in front of the right (west) pylon [V photos]. Sources say groups stand on both sides [V archcode]. Use plain invented figures.
   Fans have dressed them in striped club shirts [V photo]; do not model that.
 
 ## Other sides
 - Curved walls: "grey rusticated render imitating stone" [V archcode]; flat pilasters between recessed rectangular windows, in two rows of
   white-framed multi-pane windows, then a plain band and low parapet [V photo]. Bay width about 4-5 m [E]; total bay count unknown.
-- South and side gates break the parapet; above four side gates are relief friezes showing 16 sports [V archcode, vlast.kz].
+- On the Satpaev (south) side the back of the scoreboard carries a stylised "Центральный стадион" inscription [V archcode].
+- South and side gates break the parapet [E]; above four side gates are relief friezes showing 16 sports [V archcode, vlast.kz].
 - A matching upright end block closes the curved wing seen right of the portico [V photo]; its height about equals the wall [E].
 
 ## Roof, canopy, floodlights
 - West stand only: a flat, thin, pale canopy on a steel frame (over 350 t), built about 2002-2004 [V ru.wikipedia, archcode]. White lattice trusses
   stick up above its back edge [V photo]. In OSM it runs x -1630..-1586, z 1861..2009.
+  Conflict: OSM tags the roof as glass, blue #374081; the 2008 photo shows a pale opaque underside. Top colour unconfirmed.
 - Floodlights on towers, 1400 lux [V ru.wikipedia]. Number and positions unknown. [E] four lattice masts, about 45 m, outside the four quarters.
 
 ## Materials (from photos, [E])
@@ -48,7 +51,8 @@ statues #b9bdc2; granite pedestal #8a5a4c; canopy #cfcfca; steel truss #e4e4e0; 
 
 ## Sports Palace (OSM w51275649, parts w1458064120..125)
 - Footprint 94 x 127 m over x -1395..-1301, z 1685..1812, about 8,770 m2 [V OSM]. Built 1966-67, architect V. Katsev with I. Slonov, O. Naumova,
-  V. Tolmachev, I. Tsitrin [V ru.wikipedia]. Rebuilt 2009-2011 for the Asian Winter Games [V]. Main hall 68 x 33 m [V]; 3,200-5,000 seats (sources differ).
+  V. Tolmachev, I. Tsitrin [V ru.wikipedia]. Rebuilt 2009-2010 for the 2011 Asian Winter Games [V ru.wikipedia].
+  Main hall 68 x 33 m as first built [V]; 3,725 seats after the rebuild, up to 5,000 for events [V ru.wikipedia].
 - OSM part heights: main 13 m, side strips 9 m, west and north-west low parts 3 m, colour #a39f9f [V OSM]. Use the outlines; the photo is whiter.
 - North front, facing Abay [E from address, the ramp in the photo matching the described front, and OSM steps at z 1666-1691]:
   - White square cladding panels. Two taller end blocks, each with 3 slim pale-grey vertical fins and, on the left one, two small chains of linked ornament [V photo].
@@ -76,7 +80,7 @@ Match nights: floodlight towers bright white, bowl glowing. Otherwise: dim warm 
 has strings of warm lights [V they are fitted, photo].
 
 ## Changes over the years
-- 1955-58 built, opened 1958; architects A. Kapanov, A. Kossov, A. Leppik [V archcode, ru.wikipedia]. Local monument of architecture [V].
+- 1955-58 built, opened 1958 [V en.wikipedia; archcode gives only 1958]; architects A. Kapanov, A. Kossov, A. Leppik [V archcode]. Local monument of architecture [V].
 - 1997 wooden benches replaced; about 2002-04 west canopy; 2009-10 pitch and equipment renewed; 2017 lighting updated [V].
 - Old view: open bowl without canopy, a small scoreboard structure at one end, a tall single pole [V old photo, date unknown].
 - Today it stands as above. A rebuild was announced repeatedly; in April 2026 it was not planned for that year [V nur.kz]. Do not model the proposals.

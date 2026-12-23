@@ -14,7 +14,7 @@ The one facade photo is from March 2007, during the 2006-2008 renovation, with a
 - Nearly square, about 61 x 61 m, turned 5 degrees (east end of the front is about 5 m further north). [V: OSM]
 - Corners (x, z): (44,1368) (105,1362) (111,1423) (95,1425) (64,1427) (50,1429) (47,1393). The west side steps in. [V]
 - **Front faces south** (bearing about 175) to Abay Avenue and the mountains. [V: archcode, photo geometry]
-- Stage tower: w1368043249, x 71-94, z 1368-1393 (about 23 x 24 m), in the north-middle of the roof. [V: OSM]
+- Stage tower: w1368043249, x 71-94, z 1368-1390 (about 23 x 21 m), in the north-middle of the roof. [V: OSM]
 
 ## Heights [E: scaled from the 2007 photo against the 61 m width; could be 20% out]
 - Ground glass storey about 4.5 m; white panel block about 10.5 m; **parapet top about 15 m** above the terrace.
@@ -25,7 +25,7 @@ The one facade photo is from March 2007, during the 2006-2008 renovation, with a
 - Ground: continuous glass curtain wall, dark, slim pale mullions (each bay about 4 panes), set back a little under the
   white block. [V]
 - Square piers of rough, mottled grey-beige stone or aggregate, one per module. [V look; material unknown]
-- Entrances: a pair of openings and one separate, in portals with outward-projecting pylons. [V: ru.wikipedia] The photo
+- Entrances: a pair of openings and one separate, in portals with projecting pylons that curve outward. [V: ru.wikipedia] The photo
   shows one white portal, two short square posts and a flat lintel, a little **east** of the middle. [V; side E]
 - White block: flat bottom edge, overhanging the glass, no cornice; a plain flat parapet. [V]
 - **Module about 6.7 m, about 9 across the front** [E]. Each module = two panel columns (about 2.9 m each) and a narrow
@@ -37,6 +37,7 @@ The one facade photo is from March 2007, during the 2006-2008 renovation, with a
 ## Other sides
 - East and west: the same panel rhythm over glazing is likely. ru.wikipedia says main and side facades have the glass
   lower tier and ribbed upper tier. [V text; detail not seen]
+- West: the box-office hall is in a plinth exposed by the slope. [V: archcode]
 - East: a terrace along this side, partly walled in underneath, with a barn-like gate. [V: archcode]
 - North (courtyard): five storeys, plain walls, square and rectangular windows of different sizes, a shallow recess with
   full-height glazing; ribbon windows. [V: ru.wikipedia, archcode] Not seen in a photo.
@@ -44,7 +45,7 @@ The one facade photo is from March 2007, during the 2006-2008 renovation, with a
 ## Roof and stage tower
 - Flat roof, grey (OSM #878787). [V]
 - Tower: cream-white, covered in a relief of short vertical ribs in alternating up and down E-shapes (like Ш). [V, 2007]
-- In the mid-2000s the flat tower roof got a **pitched superstructure**. [V: archcode] Its shape today is unknown; a low
+- In the later 2000s (the 2006-2008 works) the flat tower roof got a **pitched superstructure**. [V: archcode] Its shape today is unknown; a low
   grey pitched cap is a fair guess. [E]
 
 ## Materials and colours [E: by eye from one sunny photo]
@@ -81,7 +82,7 @@ described. Suggested [E]: warm-white uplight on fins and panels, lit glass foyer
 ## Changes over time
 - Company founded 1933; shared a workers' club building until 1969. OSM's start_date 1933 is the company, not this
   building. Built 1967-1969. [V: archcode, tengrinews]
-- 2006-December 2008: closed for major renovation; glazing, entrance groups and interiors replaced, "stripped to
+- 2006 (2005 per tengrinews) to December 2008: closed for major renovation; glazing, entrance groups and interiors replaced, "stripped to
   concrete". [V: ru.wikipedia, archcode, tengrinews] So the 2007 glass, piers and doors may differ today.
 
 ## Unknown

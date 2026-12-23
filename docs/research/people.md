@@ -46,9 +46,9 @@ No pedestrian counts found. Everything here is E. Unit: walkers per 100 m of one
 
 | Place (approx. x, z) | Level | Per 100 m |
 |---|---|---|
-| Zhibek Zholy walk and TsUM (-140..215, -700) | very busy | 30-60 |
+| Zhibek Zholy walk and TsUM (x -198..228, z -662 in the west to -705 in the east) | very busy | 30-60 |
 | Green Bazaar (955, -881), mornings and weekends | very busy | 30-60 |
-| Panfilov promenade (x 70..190, z -720..480) | busy | 15-35 |
+| Panfilov promenade (x 70..209, z -756..659) | busy | 15-35 |
 | Panfilov Park and cathedral (815, -335) | busy at weekends | 15-35 |
 | Abylai Khan, Dostyk, Abay, university doors (KBTU 0,0; pedagogical 835,-60) | busy | 10-25 |
 | Astana Square / Old Square by KBTU (-10, -110) | moderate | 5-20 |
@@ -78,17 +78,18 @@ No pedestrian counts found. Everything here is E. Unit: walkers per 100 m of one
 | Prams, toddlers, grandparents with children | parks and promenades [P] | V pram, E rest |
 | Dogs on leads | parks and yards, early and late; about 1 per 30 walkers | E |
 | Cyclists, couriers with square backpacks, scooter riders | main streets; couriers all year | V cyclist [A], E rest |
-| Street sellers: flowers, ice cream, drinks, balloons | promenade, park entrances, metro. Keep few: the city cleared 300+ illegal stalls from 2025 | E types, V* clearing |
+| Street sellers: flowers, ice cream, drinks, balloons | promenade, park entrances, metro. Keep few: the city listed 1,595 illegal stalls and had removed 157 in 2026 by mid-May | E types, V clearing (zakon.kz) |
 | Waiting at stops, mostly looking at phones | 454 OSM bus stops in the data area | V count, E behaviour |
 
 ### Scooters
-- Since 2026 riding on the sidewalk is banned (sources give 1 July or 25 August); rental needs an adult with a driving
-  licence; riders still use sidewalks. V* **Build:** mostly on cycle paths and road edges, a few on sidewalks, none in
+- Since 2026 riding on the sidewalk is banned (sources give 1 July or 25 August); riding on the
+  roadway needs age 18+, a driving licence and a helmet, cycle lanes and paths need no licence; riders still use
+  sidewalks. V* (corrected from digitalbusiness.kz) **Build:** mostly on cycle paths and road edges, a few on sidewalks, none in
   deep snow.
 
 ## Cafes and terraces
 - OSM (data area): 388 cafes, 329 restaurants, 191 fast food, 86 bars; 147 places tagged outdoor seating. V
-- Food places cluster (250 m cells): near Zhibek Zholy/Abylai Khan (-125,-625), Panfilov/Gogol (125,-375),
+- Food places cluster (250 m cells): the densest is far south-east (1125,2375); then near Zhibek Zholy/Abylai Khan (-125,-625), Panfilov/Gogol (125,-375),
   Kabanbai Batyr/Nazarbayev (375,625), Abylai Khan from Kabanbai to Zhambyl (-125,625..875). V (OSM).
 - Terraces must adjoin their cafe with a direct door, leave the walkway clear and not be fully fenced. V* (city rules)
 - **Build (E):** season roughly April to mid-October; 3-10 tables of 0.6-0.8 m, 2-4 chairs, umbrellas 2.5-3 m or a light
@@ -104,7 +105,8 @@ No pedestrian counts found. Everything here is E. Unit: walkers per 100 m of one
 - Types (E): saloons 45%, crossovers and SUVs 40%, hatchbacks 5%, minivans and vans 8%, small trucks and service 2%.
   Electric crossovers from Chinese makers are a visible newer type (Commons has 2024 street photos of Zeekr, Li). V
 - Taxis are mostly ordinary cars, some with a roof sign; no single colour. E
-- City buses are mostly green; about 40 red ones were on trial in 2026. V*
+- City buses: green (from about 2015) and grey-black (from 2022) both run; 41 red ones went on trial in June 2026 on
+  routes 87, 134 and 140. V (zakon.kz). Green being the majority is E.
 - Traffic (E): heavy 08-10 and 17-20 with queues at signals on Abay, Dostyk, Abylai Khan, Tole Bi; light on side
   streets; parked cars fill most side-street kerbs all day. Snow makes jams worse and cars dirty.
 

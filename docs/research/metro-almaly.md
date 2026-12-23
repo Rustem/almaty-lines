@@ -23,7 +23,8 @@ stained-glass wall closing one end. [V photos]
 - Side platform edges about x = 311 and 331; track axes x = 308.5 and 333.5. [E: from 19.8 and 25 m]
   These two figures leave 2.6 m from edge to track axis, wider than a train needs; keep the platform edge
   about 1.5 m from the train's axis and treat the difference as unresolved.
-- Street level about 826 m above sea level over the station. [E: DEM]
+- Street level rises along the station, about 820 m above sea level at the north end (z 328), 824 at z 380, 827 at the
+  south end (z 432). [E: DEM]
 
 ## Cross-section of the central hall (all [E] from photos, person height 1.75 m)
 | Part | Size |
@@ -82,6 +83,8 @@ stained-glass wall closing one end. [V photos]
 - A wide flight, nearly the hall's width, rises at one end, with more coloured glass visible above it. [V photo]
 - That it is the south end is [E]: OSM has the escalator arriving from the west and a 9 m stair down at z 432-441.
 - Landing about 3 m above the platform floor. [E: 9 m stair run]
+- OSM also maps a second short stair, w1237164616, x 321-326, z 467 (5.4 m, east-west), between that landing and the
+  foot of the escalator at (315, 468). [V OSM; rise unknown, perhaps 2 m, E]
 
 ## Escalator tunnel
 - **4 escalators**, rise **29 m**, length **58 m** (so 30 degrees, 50 m in plan). [V]
@@ -105,8 +108,9 @@ On the east edge of the Panfilov pedestrian street (x 171-209), by Karasay Batyr
 | 2 | (206, 525) 43.25101 N 76.94566 E | (204, 502) | south | 23 m |
 
 - Both: stairs with handrails and a wheelchair ramp track, going down. [V OSM tags] Ground about 822 m and 825 m.
-- Official text says the exits are on the east side of Panfilov **north** of Karasay Batyr; entrance 2 is south of
-  it. Trust OSM's survey but ask the owner. 
+- metroalmaty.kz says the exits are on the east side of Panfilov **north** of Karasay Batyr; ru.wikipedia and
+  nashtransport say only "the east side of the intersection", which fits OSM's pair, one each side of the street.
+  Use OSM's two, and ask the owner.
 - An accessibility point "Сход №1" is described lower down Panfilov toward Bogenbay Batyr. [V text] Not mapped.
 - Canopy or pavilion, railings, signs: **unknown**. Do not invent a landmark; a plain parapet and railing, marked
   estimated, until the owner supplies a photo.
@@ -120,7 +124,7 @@ emissive, no real lights); glass end (one emissive canvas); stair, escalators, p
 2. Vestibule, ticket gates, escalator tunnel: no description or photo found.
 3. Side platforms and track walls: finish, station name lettering, benches, signs.
 4. True depth: 30 m (official) against about 37 m (2010). Inference: street to vestibule 5-6 m, escalators 29 m
-   and the stair 3 m add to about 37 m, so both may be right. Use 37 m if building the whole walk.
+   and the platform stair 3 m (plus the short second stair) add to about 37 m, so both may be right. Use 37 m if building the whole walk.
 5. All cross-section sizes and spacings above.
 6. What is behind the arches (side-hall wall or passage lining), and whether the glass above the south stair is a
    second panel.

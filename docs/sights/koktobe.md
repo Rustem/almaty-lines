@@ -22,7 +22,9 @@ Ground 1105-1115 m above sea level in the park, 1090 m at the tower [V: elevatio
 | Round-roofed restaurant building | 2614, 2438 | 56 x 66 m | OSM w451608121; round drum roof with skylight in photo [V] |
 | Row of dark tent roofs, curving | 2655, 2436 | about 45 m long, 7-8 bays | drone photo [E] |
 | Beatles | 2667, 2515 | bench group | OSM n6490366185 [V] |
-| Three or four white domes and a long grey roof | 2662-2693, 2585 | domes 8-18 m across | OSM w184780980, photo; use unknown [V shape] |
+| Four white domes (one large, three smaller) and a long blue-grey roof; OSM has a restaurant here | 2662-2693, 2585 | domes 8-18 m across | OSM w184780980, photo; use unknown [V shape] |
+| "I love Almaty" sign sculpture | 2604, 2379 | size unknown | OSM n11519325164 [V] |
+| Pirate ship and slingshot rides | 2709, 2781 and 2707, 2766 | | OSM n12772552813-4 [V] |
 | Small zoo | 2669, 2672 | 16 x 72 m strip | OSM w1375242379 [V] |
 | Dodgems, shooting gallery, climbing wall, children's ground | 2716-2725, 2675-2770 | small | OSM w3895001xx, w1379355554 [V] |
 | Large restaurant, 2 storeys, tan roof | 2702, 2829 | 62 x 92 m | OSM w1379355543; a bare building site in June 2023 [V] |
@@ -31,7 +33,8 @@ Ground 1105-1115 m above sea level in the park, 1090 m at the tower [V: elevatio
 Paths are light beige-grey paving blocks with darker grey stripes (#b5aa9b, stripes #8f8d88) [V: photo 2019]. Young trees, clipped hedges and lamp posts at the edges; dense dark broadleaf wood (#3f5530) on the slopes [V].
 
 ## Ferris wheel
-- 30 m [V: krisha/search summary; whether it is the wheel's own height is assumed], 20 closed six-seat cabins [V: same]. Top about 1136-1145 m above sea level.
+- About 30 m high, 20 closed six-seat cabins, top at 1136 m above sea level: planned figures from a 2015 article before it was built [E: krisha.kz search summary].
+  They fit each other (ground about 1106 m + 30 m). Opened 4 March 2016 [V: caravan.kz, search summary]. Closed cabins [V: photo 2019].
 - White steel lattice rim, double (two rims with cross bracing, about 3 m apart) [V shape, E width]; white splayed A-legs on both sides.
 - Cabins rounded, faceted pods with dark glass, in different colours: blue #2f55a0, green #2f6a48, white #d8dade, dark red [V: photo].
 - Wheel plane runs about NNW-SSE (bearing 160/340), so it faces ENE and WSW [E: seen edge-on in the 2019 photo, three-quarter in the night photo].
@@ -50,6 +53,7 @@ Two-storey cottage standing on its roof. A flat dark green slab on top (#24402f)
 
 | Height above ground | Part | Width | Source |
 |---|---|---|---|
+| 0 - 44 m | wider collar round the foot of the shaft | about 20 m to 39 m up, 13 m above | OSM parts w1369180473-4; not seen in a photo |
 | 0 - 174 m | main shaft, fine vertical ribs; thin ring galleries at about 126 and 161 m | 18.5 tapering to 12-13 m | OSM parts, photo |
 | 174 - 181 m | lower pod: stacked round discs, dark window band, lighter edges | 27 m | OSM; photo agrees |
 | 181 - 240 m | upper shaft with external antenna cages and ring platforms (about 215, 232 m) | 10-12 m | OSM, photo |
@@ -76,7 +80,7 @@ Two-storey cottage standing on its roof. A flat dark green slab on top (#24402f)
 1967 first gondola; 2004 landslip cracks, hill closed and cafes removed, slope pinned with 395 piles; 2006 park opened; 2007 Beatles; 2015-16 new gondola and Ferris wheel; 2016 and 2024 new tower lighting; 2025 gondola overhauled (reopened 20 November). [V]
 
 ## Unknown
-Present state of the area south of the domes; what the domes are; exact wheel and house positions; which rides are running; apple fountain's look; railing design at the viewpoints; mosaic colours.
+Present state of the area south of the domes; exact wheel and house positions; which rides are running; apple fountain's look; railing design at the viewpoints; mosaic colours.
 
 ## For the model
 The game's present tower (`src/koktobe.js`) is a 159 m model scaled up: its pods, red-white banded mast and flared foot do not match the table above.

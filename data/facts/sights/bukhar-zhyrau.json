@@ -1,0 +1,41 @@
+{
+  "slug": "bukhar-zhyrau",
+  "name": {
+    "en": "Bukhar Zhyrau Boulevard",
+    "ru": "Бульвар Бухар жырау",
+    "kk": "Бұқар жырау гүлзары"
+  },
+  "osm": [
+    "w24039739",
+    "w208515000",
+    "w1085142673",
+    "w1085142672",
+    "w208515007",
+    "w208514983",
+    "w208514988",
+    "w208518330",
+    "w208518325",
+    "w1424832064",
+    "w1596126369",
+    "w1596126370"
+  ],
+  "x": -1500,
+  "z": 2430,
+  "facing": 227,
+  "height_m": {
+    "value": null,
+    "status": "verified",
+    "source": "A street, not a building; tree and lamp heights are estimated in docs/sights/bukhar-zhyrau.md"
+  },
+  "floors": {
+    "value": null,
+    "status": "verified",
+    "source": "A street, not a building"
+  },
+  "built": {
+    "value": 1957,
+    "status": "estimated",
+    "source": "OSM start_date on way 208514988 (one section only); ru.wikipedia street list mentions 'Botanical boulevard ... until 1957'"
+  },
+  "blurb": "Bukhar Zhyrau, once Botanical Boulevard: tall trees, and a broad green strip between its two sides at the eastern end."
+}

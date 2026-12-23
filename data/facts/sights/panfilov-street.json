@@ -1,0 +1,16 @@
+{
+  "slug": "panfilov-street",
+  "name": {
+    "en": "Panfilov Street promenade",
+    "ru": "Пешеходная улица Панфилова",
+    "kk": "Панфилов көшесі"
+  },
+  "osm": ["w1415447296", "w1233264336", "w1408757463", "w1415447291", "w1415447285", "w1388681521", "w1341818018", "w1567113100", "w122617563", "w1180743610", "w1192570943", "w1185198486", "w1145008500", "w1145008499", "w1180743606", "w1180743611", "n13007031100", "n12843334631"],
+  "x": 171,
+  "z": 150,
+  "facing": 355,
+  "height_m": { "value": null, "status": "verified", "source": "A street, not a building (OSM highway=pedestrian ways)" },
+  "floors": { "value": null, "status": "verified", "source": "A street, not a building" },
+  "built": { "value": 2017, "status": "verified", "source": "Rebuilt as a promenade: https://ru.wikipedia.org/wiki/Улица_Панфилова_(Алма-Ата)" },
+  "blurb": "Panfilov Street: a shady walk of benches, old trees and fountains, climbing towards the Opera and the mountains."
+}

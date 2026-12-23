@@ -9,7 +9,7 @@
   "x": 983,
   "z": -352,
   "facing": 85,
-  "height_m": { "value": 13, "status": "estimated", "source": "Proportions in Wikimedia Commons photos scaled to the 13 m OSM footprint; top of central bronze, range 11-17" },
+  "height_m": { "value": 11, "status": "estimated", "source": "reference/panfilov-park/photo1.jpg, scaled by people standing beside the monument; top of the slabs behind the bronze, range 9.5-12.5" },
   "floors": { "value": null, "status": "verified", "source": "A sculpture, not a building (OSM building:levels=1 on w1458041579 is not meaningful)" },
   "built": { "value": 1975, "status": "verified", "source": "https://ru.wikipedia.org/wiki/Мемориал_Славы_(Алма-Ата)" },
   "blurb": "The Memorial of Glory: bronze Panfilov guardsmen and an eternal flame, among the old trees of Panfilov Park."

@@ -18,7 +18,8 @@ Silk Road medallion on the far end wall. (V, `hall-butler-2014.jpg`)
 ## Position in the city
 - Under Nazarbayev (Furmanov) Avenue between Gogol and Zhibek Zholy streets. V [2][4]. OSM station node (232, -529). V
 - OSM track runs almost north-south (about 5 degrees east of south at the south end), x about 228 to 248. V
-- Platform from about z = -581 to -477: E (104 m centred on the node).
+- Platform from about z = -589 to -485: E (104 m centred on the OSM platform way 1286806895, which runs
+  (235.6, -496.5) to (228.1, -577.4), so its middle is at z -537; the station node is a few metres off).
 - The escalator goes to the south end of the platform and a passage leads west to the vestibule: E (from the
   positions; vestibule is about 115 m from the track, the escalator covers only about 49 m on plan).
 - Ground: about 791 m above sea at the node, 796 m at the entrance. V (elevation tiles)
@@ -85,7 +86,8 @@ ornament [1][3]. E: build as lower vaults with the same materials, track on the 
 track wall design and lamps are unknown.
 
 ## Escalator hall
-- 4 escalator belts, rise 28.5 m, length 57.0 m (30 degrees, about 49 m on plan). V [1][3]
+- 4 escalator belts, rise 28.5 m, length 57.0 m (30 degrees, about 49 m on plan). V [1][3] Source [4] says 104 m long;
+  that is the platform length, taken as a slip.
 - `igorevich-015-2012.jpg` (E that it is this station: filed here on Commons, and its length fits): a plain warm
   off-white round tunnel, no adverts; polished steel balustrades; black steps; between the belts rows of upright
   white cylinder lamps, about 1 m tall on short black bases, about 3 m apart (E). At the top a dark half-round end
@@ -93,10 +95,12 @@ track wall design and lamps are unknown.
 - Lower escalator landing: not seen.
 
 ## Vestibule
-- Underground ticket hall, entered from the metro engineering complex building. V [2][3]
+- Two-level vestibule, part above and part below ground, built into the metro engineering building. V [2]
 - Large majolica tile map of the Silk Road routes and trading cities on a vestibule wall. V [6] (one traveller's blog)
 - Glass roof over an atrium above the lift. V [4]
-- Accessibility lifts and ramps between street, ticket hall and platform. V [3]
+- Accessibility: a vertical lift platform at entrance 1, a ramp at entrance 2, then an inclined platform lift down to
+  the ticket hall. V [3]
+- A decorative panel hangs above the escalator. V [4] (photo caption only; its look is unknown)
 - Layout, size, finishes and number of turnstiles: unknown.
 
 ## Street entrance
@@ -104,8 +108,8 @@ track wall design and lamps are unknown.
 - OSM entrance 1 at (120, -443) and entrance 2 at (133, -443), on the north face of a one-storey block
   (x 120 to 141, z -444 to -424, way 1237164613) facing Gogol. V (OSM)
 - The metro lists entrance 1 as "upper part of Gogol street" and entrance 2 as "Panfilov at Gogol". V [3]
-- Behind it: the 8-storey engineering office, Panfilov 84/54 (OSM way 50568024). V. The project was two linked
-  blocks of 9 and 7 floors. V [2]
+- Behind it: the 8-storey engineering office, Panfilov 84/54 (OSM way 50568024). V. The project is said to have been
+  two linked blocks of 9 and 7 floors: E (not found on the cited page [2] when rechecked).
 - A third entrance on the north-east side was closed when photographed by [4].
 
 Look, from `entrance-butler-2014.jpg` (V unless marked):

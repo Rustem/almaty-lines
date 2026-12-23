@@ -606,6 +606,93 @@
    "headway_min": null,
    "status": "verified",
    "source": "https://transphoto.org/city/217/"
+  },
+  {
+   "mode": "bus",
+   "ref": "9",
+   "osm": [],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ (electric bus route)"
+  },
+  {
+   "mode": "bus",
+   "ref": "18",
+   "osm": [
+    17869956
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ (electric bus route)"
+  },
+  {
+   "mode": "bus",
+   "ref": "19",
+   "osm": [
+    19571641
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ (electric bus route)"
+  },
+  {
+   "mode": "bus",
+   "ref": "28",
+   "osm": [],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ (electric bus route)"
+  },
+  {
+   "mode": "bus",
+   "ref": "42",
+   "osm": [],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ (electric bus route)"
+  },
+  {
+   "mode": "bus",
+   "ref": "87",
+   "osm": [],
+   "running": true,
+   "headway_min": 11,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ (electric bus route)"
+  },
+  {
+   "mode": "bus",
+   "ref": "88",
+   "osm": [],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ (electric bus route)"
+  },
+  {
+   "mode": "bus",
+   "ref": "89",
+   "osm": [
+    21283315
+   ],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ (electric bus route)"
+  },
+  {
+   "mode": "bus",
+   "ref": "90",
+   "osm": [],
+   "running": true,
+   "headway_min": null,
+   "status": "verified",
+   "source": "https://transphoto.org/city/217/ (electric bus route)"
   }
  ]
 }

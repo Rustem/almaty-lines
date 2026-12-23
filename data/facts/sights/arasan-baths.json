@@ -1,0 +1,56 @@
+{
+  "slug": "arasan-baths",
+  "name": {
+    "en": "Arasan Baths",
+    "ru": "Оздоровительный комплекс «Арасан»",
+    "kk": "«Арасан» монша кешені"
+  },
+  "osm": [
+    "w50568028",
+    "w1460207945",
+    "w1460207946",
+    "w1460207947",
+    "w1460207948",
+    "w1460207949",
+    "w1460207950",
+    "w1460207951",
+    "w1460207952",
+    "w1460207953",
+    "w1460207954",
+    "w1460207955",
+    "w1460207956",
+    "w1460207957",
+    "w1460207958",
+    "w1460207959",
+    "w1460207960",
+    "w1460207961",
+    "w1460207962",
+    "w1460207963",
+    "w1460207964",
+    "w1460207965",
+    "w1460207966",
+    "w1460207967",
+    "w1460207968",
+    "w1460207969",
+    "w1460207970"
+  ],
+  "x": 459.3,
+  "z": -363.9,
+  "facing": 175,
+  "height_m": {
+    "value": 20,
+    "status": "estimated",
+    "source": "OSM part w1460207957, top of the largest dome; main roofs are 12 m"
+  },
+  "floors": {
+    "value": 3,
+    "status": "estimated",
+    "source": "OSM building:levels=3 fits the 12 m walls; Wikipedia and Archcode say five storeys (Archcode: plus two basement levels); the conflict is unresolved"
+  },
+  "built": {
+    "value": "1979-1982",
+    "status": "verified",
+    "source": "https://archcode.kz/objects/view?id=32 and Russian Wikipedia"
+  },
+  "blurb": "Arasan, 1982: the city's great bathhouse, a pale stone citadel under six domes on Aiteke Bi."
+}

@@ -1,0 +1,12 @@
+{
+  "slug": "green-bazaar",
+  "name": { "en": "Green Bazaar", "ru": "Зелёный базар", "kk": "Көк базар" },
+  "osm": ["r20040804", "w1463752010", "w1463752011", "w1463752012", "w1463752013", "w1463752014", "w1463752015", "w1463752016", "w1463752017", "w1463752018", "w1463752019", "w1463752020", "w1463752021", "w1463752026"],
+  "x": 952.6,
+  "z": -885.4,
+  "facing": 175,
+  "height_m": { "value": 16, "status": "verified", "source": "OSM w1463752011..019: apex of the roof pyramids (the hall roof edge is 9 m, w1463752010)" },
+  "floors": { "value": 3, "status": "verified", "source": "OSM building:levels on w1463752010 and w1463752020" },
+  "built": { "value": "1973-1975", "status": "verified", "source": "https://tengrinews.kz/article/rekonstruktsiya-zelnogo-bazara-zatyanulas-proishodit-4459/" },
+  "blurb": "Green Bazaar: the city's great market, in a 1975 hall under nine silver pyramid roofs."
+}

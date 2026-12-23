@@ -19,7 +19,7 @@ Bearing clockwise from north; elevation above the true horizontal, computed from
 | Talgar (highest of the range) | 115 | 6.5 | 4979 (also 4973, 5017) | 35.7 | V |
 | Furmanov | 130 | 6.9 | 3053 | 18.3 | E |
 | Kok-Tobe hill | 133 | 4.9 | 1130 (often 1100) | 3.7 | V |
-| Kok-Tobe TV tower, top / base | 138 | 9.1 / 3.9 | 371.5 m mast on ground at 1087 m | 4.0 | E (mast height from memory and "over 370 m"; base from our elevation tiles) |
+| Kok-Tobe TV tower, top / base | 138 | 9.1 / 3.9 | 371.5 m mast on ground at 1087 m | 4.0 | V height (ru.wikipedia, 371.5 m); base E from our elevation tiles (ru.wikipedia says 1000 m) |
 | Almaty Peak (ex Komsomol, ex Nursultan) | 143 | 8.5 | 4376 (Wikidata 4331) | 23.7 | V |
 | Manshuk Mametova, Abai, Amangeldy | 145-146 | 7.8-8.1 | 4190, 4010, 3999 | 22-24 | V |
 | Kumbel | 155 | 8.3 | 3200-3230 | 16.3 | E |
@@ -112,7 +112,7 @@ Monthly means, V (pogodaiklimat.ru, station 36870):
 ## 7. City at night
 
 - Street lamps: old sodium and mercury are being replaced with LED; over 36,000 fittings changed in 2025. So mostly neutral-white, a few orange streets left. V (news) / share of each E
-- Kok-Tobe TV tower: the night beacon. 185 floodlights plus LED line media facade on 10 levels, changing colours; dynamic show 20:00-02:00, plain floodlight 02:00-05:00 (another report says 17:00-01:00). V (gov.kz and news, via search summary)
+- Kok-Tobe TV tower: the night beacon. 185 floodlights plus LED line media facade on 10 levels, changing colours. Since 20 December 2024 the dynamic show runs 17:00-01:00, then a dim background light 01:00-05:00; before that it was 20:00-02:00. V (inform.kz, via search summary)
 - Many buildings and main avenues have contour and facade lighting with changing colours. V (zakon.kz photo report)
 - From Kok-Tobe: a flat carpet of small dots to the north, bright lines along big avenues, dark tree-covered private housing in front. V (2007 photo)
 - Mountains at night are near-black silhouettes against a slightly lighter sky; no lights on them except sparse foothill houses. E
@@ -132,5 +132,5 @@ Monthly means, V (pogodaiklimat.ru, station 36870):
 - Time: https://en.wikipedia.org/wiki/Time_in_Kazakhstan
 - Peaks: https://www.wikidata.org (ids in the JSON), https://en.wikipedia.org/wiki/Peaks_of_Trans-Ili_Alatau_in_Almaty_region , https://ru.wikipedia.org/wiki/Талгар_(пик) , https://informburo.kz/stati/talgar-samaya-vysokaya-vershina-vidimaya-iz-almaty.html , https://www.nur.kz/society/2029318-pik-nursultan-bez-oglaski-pereimenovali-v-pik-almatinskiy/ , https://wildticketasia.com/ru/1727-furmanov-peak.html
 - Air: https://tengrinews.kz/article/cem-dysit-almaty-realnye-dannye-monitoringa-vozduxa-2901/ , https://www.inform.kz/ru/kak-v-techenie-dnya-menyaetsya-kachestvo-vozduha-v-almati-eed803 , https://link.springer.com/content/pdf/10.5572/ajae.2022.007.pdf
-- Night: https://www.gov.kz/memleket/entities/almaty/press/news/details/847805?lang=ru , https://kapital.kz/gosudarstvo/132070/v-almaty-zamenili-boleye-pyati-tysyach-osvetitel-nykh-priborov.html , https://www.zakon.kz/stati/6516869-almaty-posle-zakata-ot-temnykh-ulits-k-svetovomu-megapolisu--fotoreportazh.html
+- Night: https://www.inform.kz/ru/osveshenie-telebashni-kok-tobe-rabotaet-po-novomu-grafiku-84ca89 , https://ru.wikipedia.org/wiki/Алматинская_телебашня , https://www.gov.kz/memleket/entities/almaty/press/news/details/847805?lang=ru , https://kapital.kz/gosudarstvo/132070/v-almaty-zamenili-boleye-pyati-tysyach-osvetitel-nykh-priborov.html , https://www.zakon.kz/stati/6516869-almaty-posle-zakata-ot-temnykh-ulits-k-svetovomu-megapolisu--fotoreportazh.html
 - Storms: https://www.inform.kz/ru/zhara-do41-gradusa-ilivni-kakoy-budet-pogoda-letom-valmati-bfe1becb

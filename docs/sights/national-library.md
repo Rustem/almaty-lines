@@ -10,8 +10,8 @@ Abai Avenue 14, south side, closing the view up Abylai Khan Avenue [V vlast]. OS
 4. Stepped flower planters on the pink-beige forecourt leading to the door [V photos].
 
 ## Plan [V OSM, sizes computed]
-- Whole outline: x -77.8..82.2, z 1555..1621 (160 x 60 m at most). Turned about 4.4 degrees: the east end lies further north.
-- **Main block** (r19950013): about 110 x 55 m. North edge (-59,1566) to (47,1557); south edge (-55,1619) to (51,1610).
+- Whole outline: x -77.8..82.2, z 1555..1621 (160 x 60 m at most). Turned about 4.8 degrees: the east end lies further north.
+- **Main block** (r19950013): 106 x 53 m. North edge (-59,1566) to (47,1557); south edge (-55,1619) to (51,1610).
 - Two courtyards (open light wells): west x -45..-12, z 1571..1593 (about 32 x 19 m); east x 16..34, z 1569..1589 (16 x 19 m) [V OSM].
 - So: a narrow north wing (offices, about 8-12 m), a wide south wing (reading rooms, about 25 m), three cross-links [V archcode, vlast].
 - **Low end annexes:** NW w1457810706 (3 m) x -78..-58, z 1569..1593; SW w1457810705 (6 m) x -76..-55, z 1596..1620;
@@ -29,10 +29,10 @@ Abai Avenue 14, south side, closing the view up Abylai Khan Avenue [V vlast]. OS
 OSM gives the main block 13 m; the photos suggest that is low. Floors: 3 above a basement book store [V archcode, wiki].
 Lettering about 0.9 m high per line, the longer line about 20 m wide [E].
 
-## North front (main, faces 356)
+## North front (main, faces 355)
 - **Glazing** [V photos]: a flat curtain wall in two storeys of about 4.5 m. Each storey, bottom up: a pale green-blue spandrel
   strip (0.7 m), then two equal rows of panes (about 1.9 m each). Thin light-grey aluminium mullions, evenly spaced about
-  2.2 m [E], so about 48 bays across 107 m [E]. White round columns show through the glass; yellow panels low on the east part.
+  2.2 m [E], so about 48 bays across 106 m [E]. White round columns show through the glass; yellow panels low on the east part.
 - **Parapet** [V]: smooth pale grey panels, no windows, runs the whole length and frames the glass.
 - **Ground floor** [V]: set back 3-4 m [E] under the overhang, dark glass in slim frames; small downlights in the soffit.
   Round grey stone-clad columns, about 0.8 m across; two show at the entrance, about 6 m apart [E]. Total column count unknown.

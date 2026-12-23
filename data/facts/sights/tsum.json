@@ -1,0 +1,35 @@
+{
+  "slug": "tsum",
+  "name": {
+    "en": "TsUM and the Arbat",
+    "ru": "ЦУМ и Арбат",
+    "kk": "ЦУМ және Арбат"
+  },
+  "osm": [
+    "w112931261",
+    "w1321757601",
+    "w387242322",
+    "w1145015721",
+    "w258847858",
+    "w258847859"
+  ],
+  "x": -140.4,
+  "z": -727.3,
+  "facing": 264,
+  "height_m": {
+    "value": 18,
+    "status": "estimated",
+    "source": "proportion from reference/tsum/arbat-june-2018.jpg (Arbat side), about +/- 3 m; OSM has no height"
+  },
+  "floors": {
+    "value": 4,
+    "status": "verified",
+    "source": "https://archcode.kz/objects/view?id=17 (four storeys; OSM building:levels says 6, probably the cinema block)"
+  },
+  "built": {
+    "value": "1961, second block 1969",
+    "status": "verified",
+    "source": "https://ru.wikipedia.org/wiki/ЦУМ_(Алма-Ата) (archcode gives 1968 for the second block)"
+  },
+  "blurb": "TsUM, the city's big department store since 1961, on the corner of the Arbat, Zhibek Zholy's long walking street."
+}

@@ -7,7 +7,7 @@ Metres; x east, z south, origin KBTU. "OSM" = `data/raw/*.json`. Researched 23 D
 - The city bike share with docking stations (opened 16 Sept 2016) stopped working at the end of 2023; bikes left the
   stations and a relaunch did not happen. V [1][2][3]
 - Whether the empty docks still stand in the street: **unknown**. Ask the owner before placing any.
-- A private service of plain (non-electric) bikes, rented by QR code, was announced for September 2026. V [3][4]
+- A private service of plain (non-electric) bikes, rented through an app or website, started in September 2026. V [3][4]
   Its bikes, colour and parking places: unknown.
 - The city plans dockless e-bikes (about 2,000) left in marked zones; not started as far as found. V [1][3]
 - Rental scooters are everywhere in season, dockless, with rules tightened in summer 2026 (below). V [5][6]
@@ -61,7 +61,7 @@ Shapes and colours V (photo). Sizes E, scaled from a wheel taken as 0.65 m.
 | Near schools, kindergartens, hospitals, crowded places | 6 km/h | V [5][6] |
 | Pavements and pedestrian streets | banned from 25 August 2026 (was 10) | V [5][9] |
 | Parks, squares, embankments, pedestrian public spaces | geofenced: no riding | V [5] |
-| Device top speed | 25 km/h at most | V [5] |
+| Device top speed | about 25 km/h | E ([5] says this of the police's own scooters, not rental ones) |
 
 - On entering a banned zone the scooter slows to 2-3 km/h, then stops. V [5] Good game mechanic.
 - Allowed: cycle paths, lanes, hard shoulder, right edge of the carriageway. Dismount and push at zebra crossings. V [5]
@@ -85,7 +85,8 @@ Network in March 2026: 89.8 km, of which 25.6 km separate paths and 64.2 km pain
 - Surface dark brown-grey asphalt (2025) to reddish brown (2019). Not bright red or blue.
 - Solid white centre line 0.12 m; white direction arrows; thin white bicycle stencil; narrow grey kerb each side.
 - Pavement beside it: grey-brown small block paving with scattered ochre blocks. Grass strip 1.5-2.5 m.
-- Round blue bicycle sign on a post at junctions.
+- Round blue bicycle sign on a post at junctions. Near the junction the 2025 path also has green painted rectangles with a
+  white mark, one per direction, like type B. V (photo)
 
 **Type B, kerb-protected lane at road level** (`zhibek-zholy-2025.jpg`), V (photo), sizes E:
 - Two-way, about 3 m, ordinary grey asphalt, between the pavement kerb and a raised island about 1.5 m wide, which

@@ -4,7 +4,8 @@ V = verified (source or photo looked at), E = estimated (basis given). Photos: `
 Numbers in [ ] are sources at the end. "OSM" = `data/raw/*.json`. Route table: `data/facts/trolleybus-bus.json`.
 
 ## Build this first
-1. Trolleybus: **green**, 12 m, low floor, two roof poles (the Neoplan photos show yellow ones). Not the blue one.
+1. Trolleybus: **black and silver with bright blue bands**, 12 m, low floor, three doors, two silver-grey roof poles. Not green
+   (only the 2023 test vehicle 7000 was), and not the older silver-and-blue Neoplan.
 2. Buses: mostly **bright green** with a black window band, three doors on the right. Some new electric ones are wine-red.
 3. Wires over Abay, Abylai Khan, Gogol, Dostyk, Kaldayakov, Kabanbai; grey round poles at the kerb with span wires.
 4. Fare 120 tenge by card or phone on a validator by the door; no cash.
@@ -15,12 +16,12 @@ Running: 1, 5, 6, 7, 9, 11, 12, 19, 25. V [1][2]
 | Ref | Ends | In the centre along | OSM state |
 |---|---|---|---|
 | 1 | Culture Park (ЦПКиО) - Kozhabekov St | Gogol | 18433031 one direction; 3065307 stub |
-| 5 | Almaty-2 station - Aksai-3 | Abylai Khan, Abay | 18636243 one direction |
+| 5 | Almaty-2 station - Aksai-3 [1] or Aksai-2 [2] | Abylai Khan, Abay | 18636243 one direction |
 | 6 | Almaty-2 station - Aksai-3 | Abylai Khan, Abay, Baitursynov, Satpaev | 18932297 one direction |
 | 7 | Almaty-1 station - Atakent / Manas | Seifullin, Abay, Satpaev | 19582285 stub (3 stops) |
 | 9 | Kozhabekov St - Green Bazaar | Kabanbai Batyr, Masanchi, Dostyk, Kaldayakov | 19795100 one direction; 19582286 stub |
-| 11 | ends disputed, see Unknown | Abay, Dostyk, Gogol (Wikipedia) | 19582287 stub |
-| 12 | Culture Park - Saina St or Kargalinka | Gogol, then Auezov, Satpaev | no relation |
+| 11 | Green Bazaar - Margulan St (Aksai-3) | Abay, Dostyk (Wikipedia) | 19582287 stub |
+| 12 | Culture Park - Zhandosov St [2] or Sain St [1] | Gogol, then Auezov, Satpaev | no relation |
 | 19 | Green Bazaar - Ryskulov Ave | Zhibek Zholy, Gogol, Kaldayakov, Bogenbai, Dostyk, Abay | 14448769, 14449309 (both ways) |
 | 25 | Culture Park - Margulan St | Gogol, Kaldayakov, Bogenbai, Dostyk, Abay | 14438692, 14438693 (both ways) |
 
@@ -28,6 +29,7 @@ Running: 1, 5, 6, 7, 9, 11, 12, 19, 25. V [1][2]
 - **Current diversion, 5 and 6** (LRT works, from 29 August 2026, "until works end"; no notice of an end found): V [3]
   - northbound: Abay east, Zheltoksan north, Raiymbek east, Abylai Khan north
   - southbound: Abylai Khan south, Raiymbek west, Nauryzbai south, Abay west
+  - Cause: digging on Abylai Khan between Tole Bi and Gogol. Buses 12 and 98 are diverted there too, over Zheltoksan.
   - Nauryzbai has no wires (OSM `trolley_wire=no`), so they cross it on battery. E
 - Headways 5-10 min, service about 06:00-22:00. E: the operator table [4] is undated and disagrees with OSM
   intervals (1: 5 vs 16 min; 5 and 6: 10; 19: 6 vs 20).
@@ -46,9 +48,16 @@ Running: 1, 5, 6, 7, 9, 11, 12, 19, 25. V [1][2]
 - 212 in service, fleet numbers 7000-7211, built 2023-24, one depot. V [8]. The old Neoplan: 2 training cars left. V [8]
 - Low floor, 12 m, air conditioning, USB, kneeling suspension, cameras; about 85-90 passengers. V [9][10]
 - Runs about 60 km without wires, so it may drive with poles down on diversions. V [11]
-- Green, like the city buses. V [10][12] (text only: no photo of this type was looked at)
-- Size 12.0 x 2.55 m, about 3.4 m to the top of the roof equipment. E (maker's listings for the battery bus sibling [13])
-- Doors: 3 on the right. **E, weak**: by analogy with other Almaty 12 m buses; the sibling is also sold with 2.
+- Livery: black body and window band; light-blue band at waist height, dropping diagonally in two blues in front of the front wheel to the
+  bumper; a dark/light blue flash along the roof edge; silver-grey roof, skirt, wheel-arch rings and front bumper; blue panel on the front
+  roof edge. White fleet number on front, sides and roof edge; yellow square route number behind the windscreen, door side; pale LED
+  destination display; blue curtains. V (three yutong-*.jpg photos: 7074 in 2024, 7176 in 2025, 7205 in September 2026)
+- Colours E: black #16181d, light blue #2f93d6, dark blue #1f55b5, silver #b9bdc1.
+- The green look in [11][12] is the single test vehicle 7000; [10] and [11] say the colour of the main batch was then undecided.
+- Poles: silver-grey, mounted just behind the middle of the roof and trailing back; low roof boxes at the front and rear. V
+- Size 12.0 x 2.55 m, about 3.3-3.4 m to the top of the roof boxes. E ([13], and the side photo 7074)
+- From the side photo: front overhang 2.6 m, wheelbase 6.0 m, rear overhang 3.4 m. E
+- Doors: 3 double doors on the right: ahead of the front axle, between the axles, behind the rear axle; none on the left. V (photos)
 - Seats: about 28-32, pairs facing forward, standing area at the middle door. E (sibling listings [13])
 
 ### Buses (from photos)
@@ -90,7 +99,8 @@ yellow trolley poles, yellow square route number at the windscreen's door side, 
   Zhibek Zholy, Seifullin, Bogenbai, Pushkin. No wires: Panfilov, Nauryzbai, Shevchenko. V (OSM)
 - Poles: plain grey round steel (some concrete-grey), at the kerb among the trees; thin span wires and short tube arms
   across the road; a tangle of wires at junctions. V (photos)
-- One Gogol pole is painted yellow to about 3 m with blue above. V (gogol-2023); how common: unknown.
+- Traffic-signal and sign-gantry posts carry a flag-coloured casing, yellow to about 3 m and blue above. V (Gogol 2023, both gantry
+  posts at Abay/Zharokov 2025). The wire poles themselves are plain grey.
 - Abay has a lattice sign gantry across the road, sharing the line of wires. V (bus-abay-2025)
 - Two contact wires per direction 0.6 m apart, 5.5-6 m up; supports every 25-35 m; pole diameter 0.25-0.35 m;
   trolley poles about 6 m. E (common trolleybus practice and photo proportions)
@@ -107,9 +117,9 @@ yellow trolley poles, yellow square route number at the windscreen's door side, 
 - Trolleybus poles follow the wires; on the 5/6 diversion they are tied down along Nauryzbai. E
 
 ## Unknown
-- Yutong trolleybus: door count, cabin layout and colours, pole colour, roof box shapes. Needs an owner photo.
+- Yutong trolleybus: interior layout and colours.
 - What an ordinary central stop looks like now (colour, shape, sign, timetable screen).
-- Route 11's ends (Aksai-3 - Green Bazaar [1], or Kurmangazy - Zhubanov [4]); route 12's outer end.
+- Outer ends of routes 5 and 12 (outside the game area). The undated table [4] gives other ends for 11 (Kurmangazy - Zhubanov).
 - Whether the 5/6 diversion is still on in late December 2026.
 - Real headways. Which bus routes besides those above still run, and their vehicle types.
 - Stop announcements and their languages, door sounds, whether riders board by a particular door.

@@ -1,0 +1,28 @@
+{
+  "slug": "philharmonic",
+  "name": {
+    "en": "Zhambyl Kazakh State Philharmonic",
+    "ru": "Казахская государственная филармония имени Жамбыла",
+    "kk": "Жамбыл атындағы Қазақ мемлекеттік филармониясы"
+  },
+  "osm": ["w50648311", "n12215428872", "w463121474", "w27482822", "w1466525081", "w1466525082", "w1466525083", "w1466525084", "w1466525085"],
+  "x": 1196,
+  "z": -75,
+  "facing": 176,
+  "height_m": {
+    "value": 15,
+    "status": "estimated",
+    "source": "three tall public storeys on a raised base; no measured height or whole-building photo found"
+  },
+  "floors": {
+    "value": 3,
+    "status": "verified",
+    "source": "https://photobuildings.com/object/9817/ ; https://culttourism.ru/kazakhstan/almaty/filarmoniya_imeni_zhambyla.html (OSM says 4)"
+  },
+  "built": {
+    "value": 1936,
+    "status": "verified",
+    "source": "https://ru.wikipedia.org/wiki/Казахская_государственная_филармония_имени_Джамбула (built 1933-1936)"
+  },
+  "blurb": "The Zhambyl Philharmonic: a 1930s palace of culture turned concert hall, with Roza Baglanova's statue out front."
+}

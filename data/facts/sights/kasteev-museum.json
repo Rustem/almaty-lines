@@ -1,0 +1,28 @@
+{
+  "slug": "kasteev-museum",
+  "name": {
+    "en": "Kasteev State Museum of Arts",
+    "ru": "Государственный музей искусств имени А. Кастеева",
+    "kk": "Ә. Қастеев атындағы мемлекеттік өнер музейі"
+  },
+  "osm": ["r418680", "r19917634", "r19917636", "r19917637", "w1455980344", "w1455980345", "w1455980452", "w1455980453", "w1455980454"],
+  "x": -1919,
+  "z": 2233,
+  "facing": 264,
+  "height_m": {
+    "value": 14,
+    "status": "estimated",
+    "source": "Top of the stone walls: OSM r19917634 says 13, photo reference/kasteev-museum/darafsh-a.jpg suggests 15. The big glass pyramid rises to about 23 (OSM w1455980344)"
+  },
+  "floors": {
+    "value": 3,
+    "status": "verified",
+    "source": "https://archcode.kz/objects/view?id=4"
+  },
+  "built": {
+    "value": "1976",
+    "status": "verified",
+    "source": "https://designer.kz/2026/09/50-years-of-architecture-of-the-kasteev-museum/; opened 16 September 1976 (ru.wikipedia)"
+  },
+  "blurb": "The Kasteev Museum: pleated stone walls, glass pyramids and fountain pools, home of Kazakhstan's largest art collection."
+}

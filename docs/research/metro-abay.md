@@ -7,7 +7,7 @@ Metres; x east, z south, origin KBTU. "OSM" = `data/raw/*.json`.
 - Deep, column, three-vault station with one island platform. Opened 1 December 2011. V [1][2]
 - Look: white smooth vaults, warm beige stone, a row of tapered leaning piers on each side of the central hall,
   grey curved cornice with hidden light, pale glossy floor, gold figure of Abai on the end wall. V (photos)
-- Under the Abay / Nazarbayev (Furmanov) crossing; street entrances about 200-250 m to the east. V [1][3], OSM
+- Under the Abay / Nazarbayev (Furmanov) crossing; street entrances about 185-240 m to the east. V [1][3], OSM
 
 ## Plan and position
 - Station centre about x 432, z 1458 (OSM platform; station node is 428, 1462). V (OSM)
@@ -54,7 +54,7 @@ Metres; x east, z south, origin KBTU. "OSM" = `data/raw/*.json`.
 - Centre, upper two thirds: tall standing figure of Abai in gold/bronze flat relief, long robe with ornament, belt,
   skullcap, holding a book, other hand on chest. About 3.5 m tall (E). Gilded branches under the feet.
 - Columns of poetry in small italic Kazakh lettering on both sides and above.
-- Lower part: about a dozen small gold ornament plaques of different sizes, scattered in a loose row.
+- Lower part: about 16 small gold ornament plaques of different sizes, scattered in a loose row.
 - Bottom left and right: flat stone mosaic (Florentine technique [1]) city skyline in green, brown, white: at left a
   building with slanted white ribs, at right low buildings and a white peaked roof.
 - Below: a carved ornamental frieze band, then a dark plinth.
@@ -63,7 +63,7 @@ Metres; x east, z south, origin KBTU. "OSM" = `data/raw/*.json`.
   use unreadable lettering lines. (Project rule)
 
 ## Platform side walls (metro-004-2012.jpg; taken to be this station because the "Абай" block is raised: E)
-- Beige stone tiles in a plain grid, about 0.6 x 0.45 m (E); steel rail strip along the top; white vault above;
+- Beige stone tiles in a plain grid, about twice as wide as high, say 0.6 x 0.32 m (ratio V, size E); steel rail strip along the top; white vault above;
   dark brown plinth below.
 - Line diagram: blue strip carrying raised silver-and-red blocks with gold station names, the current one higher.
   In 2012 it had blanks for unopened stations; today the line has 12 stations. E that it has been updated.
@@ -87,8 +87,8 @@ Metres; x east, z south, origin KBTU. "OSM" = `data/raw/*.json`.
 - 4 escalator belts, rise 46.0 m, length 92.0 m (30 degrees, about 80 m on plan). V [1]
 - OSM route from street side: vestibule near (609, 1484), escalator down and west-north-west to (511, 1439), passage
   50 m to (468, 1419), 9 m of steps down to the platform end (462, 1426). OSM draws the escalator 108 m on plan,
-  longer than the official figures allow; use 92 m along the slope. V (OSM) / E (choice)
-- Depth: most sources say 78 m [2][4], an enthusiast page says 50 m [5]. A 46 m rise plus a shallow vestibule gives
+  longer than the operator's 92 m allows; the fan site gives 104 m of length [5]. Use 92 m along the slope. V (OSM) / E (choice)
+- Depth: the operator and Wikipedia say 78 m [1][2][4], an enthusiast page says 50 m [5]. A 46 m rise plus a shallow vestibule gives
   about 50-55 m. E: build 52 m below the street.
 - Escalator tunnel and lower hall finishes: not seen.
 
@@ -114,8 +114,8 @@ Metres; x east, z south, origin KBTU. "OSM" = `data/raw/*.json`.
 - Exact pier count, spacing and cross-section; side hall ceiling shape and lighting (assume plain white vault).
 - Vault crown height and all other heights (no drawing found).
 - Whether lamps, signs or finishes changed since the 2011-2019 photos.
-- Cross street at the entrances: the operator says Tulebaev [1]; OSM positions sit between Tulebaev (x about 560)
-  and Kunaev (x about 695), nearer Kunaev. Trust the OSM coordinates; ask the owner.
+- (Settled) Cross street at the entrances: the operator says Tulebaev [1], but Russian Wikipedia puts the vestibule between
+  Kunaev and Tulebaev [2], which is where OSM has it. Use the OSM coordinates.
 
 ## Sources
 1. Almaty Metro, station page: https://metroalmaty.kz/ru/stations/ABA

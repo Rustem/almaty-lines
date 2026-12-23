@@ -32,8 +32,8 @@ OSM building parts: w1383257687-690 (colour #cbccd7, 1 to 3 levels).
 - Wings: parapet about **10.5-11 m**. Rotundas slightly lower, about 9.5 m. East annex about 5 m.
 - Floors: two storeys of windows. [V photos] The central hall inside is double height. [V ru.wikipedia]
 ## South (front) face
-- **Central block, 3 parts:** column pair pair | arch bay | pair pair. Columns are round, smooth, white-veined marble,
-  Corinthian gilded capitals, dark ring at the base, on two stone plinth platforms. One small window per storey
+- **Central block, 3 parts:** column pair pair | arch bay | pair pair. Columns are many-sided: narrow flat marble
+  facets (marble slabs over the round shaft), Corinthian gilded capitals, dark ring at the base, on two stone plinth platforms. One small window per storey
   between the two pairs on each side. [V front-2018]
 - **Arch bay** (about 9 m between columns): moulded semicircular arch about 8 m wide, top about 7 m; inside it a
   fanlight about 6 m wide with about 12 radial bars and a small inner half-circle. Below: two dark wooden double
@@ -42,13 +42,14 @@ OSM building parts: w1383257687-690 (colour #cbccd7, 1 to 3 levels).
 - **Attic:** plain marble panels, one long central panel; four statues about 1.8 m, standing on the cornice in front
   of narrow piers, two near each end. [V] Sources name a soldier, a collective farmer and a miner. [V ru.wikipedia]
   Model them as plain gilded figures.
-- **Wings:** a row of about **10 giant half/three-quarter columns** (about 9 bays, spacing about 3.3 m), [E counted
-  on aerial-station, partly hidden by firs]. Between them tall windows in two tiers. Above the columns a deep plain
+- **Wings:** a row of about **10 giant half/three-quarter columns** (about 9 bays, spacing about 3.3 m), [V counted
+  on aerial-station, partly hidden by firs], also faceted, with small dull-gilt Ionic (scroll) capitals about 2 m lower than the
+  portal ones. [V front-2018] Between them one tall window per bay, split by two cross-bars. Above the columns a deep plain
   band with a row of **small square windows** (5-6 per wing), then a cornice. [V]
 - **Rotundas:** about 6 square-edged pilasters round the curve, large windows between, heavy moulded cornice and a
   low parapet drum. [V; count E]
 ## Other sides
-- **North (tracks):** platforms and tracks start about 25 m behind the front (rail z -2037 to -2076, at least four
+- **North (tracks):** the first track is about 20 m behind the north wall, 49 m behind the front (rail z -2037 to -2076, at least four
   platform faces in use). [V OSM, vlast.kz] A blue-bordered canopy strip and rooftop letters "ВОКЗАЛ АЛМАТЫ-2"
   face the tracks. [V aerial] Detail of the north wall: [?]
 - platform-2023 shows a buff stone two-storey block with arched upper windows and a wide metal canopy on a platform.
@@ -103,7 +104,8 @@ Unknown. No source or photo found. Suggested [E]: warm light in the fanlight, do
 - 1936-1939: built (Kharkovtransproekt; architects A. Galkin, M. Kudryavtsev; sculptor/decorator I. Vahek). [V]
 - Eastern part first; western wing added 1977 in a full reconstruction. [V ru.wikipedia, silkadv] (vlast.kz words
   this differently.)
-- 26.01.1984 listed as a local monument. [V] 1992-93 marble cladding over the old rusticated stucco. [V vlast.kz]
+- 26.01.1984 listed as a local monument. [V] 1992-93 marble cladding over the old rusticated stucco. [V vlast.kz;
+  ru.wikipedia says late 1980s]
 - 2000: Abylai Khan monument; a Kalinin statue stood here 1972-1992. [V]
 - 2011/2012 partial renovation. [V] A restoration project (possibly removing the marble, warm pastel render) exists;
   as of mid-2026 work on Almaty-2 was reported not started. [V search summary of news; recheck]

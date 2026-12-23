@@ -1,0 +1,28 @@
+{
+  "slug": "house-of-officers",
+  "name": {
+    "en": "House of Officers and Museum of Folk Musical Instruments",
+    "ru": "Дом офицеров и Музей народных музыкальных инструментов",
+    "kk": "Офицерлер үйі және Халық музыкалық аспаптары мұражайы"
+  },
+  "osm": ["w1456470549", "w50649330"],
+  "x": 1143,
+  "z": -379,
+  "facing": 265,
+  "height_m": {
+    "value": 21,
+    "status": "estimated",
+    "source": "Measured from reference/house-of-officers/front-2019-01.jpg, taking the OSM passage as 22 m wide; OSM building parts say 16-17 m"
+  },
+  "floors": {
+    "value": 5,
+    "status": "estimated",
+    "source": "Five levels, attic included, counted in reference/house-of-officers/museum-2019-01.jpg; https://ru.wikipedia.org/wiki/Дом_офицеров_(Алма-Ата) says 4-storey"
+  },
+  "built": {
+    "value": 1978,
+    "status": "verified",
+    "source": "https://ru.wikipedia.org/wiki/Дом_офицеров_(Алма-Ата) and https://archcode.kz/objects/view?id=78; the museum house is 1908: https://e-history.kz/ru/e-resources/show/13081"
+  },
+  "blurb": "The long stone House of Officers opens onto the Glory memorial; beside it stands Zenkov's wooden house of folk instruments."
+}

@@ -62,14 +62,16 @@ Exterior photos: 2013 (north-east, ground), 2023 (drone, straight down).
 ## West, north, south
 - West: a faceted projection (the mihrab, facing Mecca) with blank rectangular panels, a small drum with arched
   windows and the small dome; 2 pointed windows seen beside it; round turrets at the corners. [V: 2008 photo, old colours]
-- North and south long walls: **not seen face-on.** Assume the same slabs, mouldings and a row of 5-6 pointed
-  windows. [E] The drone view suggests a small entrance porch on the north side. [E]
+- South long wall: seen only at a sharp angle at its west end (2008 photo): same slabs, mouldings and parapet, and a row
+  of **at least 4** tall pointed openings in deep reveals, starting right beside the south-west turret. [V] Total 5-6. [E]
+- North long wall: **not seen.** Assume the same as the south. [E] The drone view suggests a small entrance porch on the north side. [E]
 
 ## Roof [V: 2023 drone]
 - Flat-looking **bright blue metal roof**, visible only from above.
 - East-west row of **4 dark tented skylight vaults** over the prayer hall, east of the dome (19 m). [V; E height]
 - Main dome toward the **west** end: smooth gilded, 20 m across [V: Wikipedia], slightly flattened, on a two-step drum
-  (octagon with arched windows, then cylinder). [V: Wikipedia] The drum is mostly hidden by the parapet from nearby.
+  (octagon with arched windows, then cylinder). [V: Wikipedia] Drum colour: sources conflict. Wikipedia says blue tile;
+  the 2008 photo shows a sand-coloured drum with a band of Arabic lettering. No later photo shows it. The drum is mostly hidden by the parapet from nearby.
 
 ## Materials and colours [E: by eye; the 2013 photo is overcast and dark]
 | Part | Hex |

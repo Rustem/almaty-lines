@@ -13,24 +13,24 @@ Game metres (x east, z south). Facts gathered 23 December 2026.
   Corners (x,z): NW (1257,1352), NE (1376,1339), SE (1385,1427), SW (1266,1440). Centre (1321,1390).
 - The area (10,500 m2) matches the "about 10,000 m2" roof, so treat this outline as the ROOF edge; walls are inset. E
 - Height about 20 m from the square to the roof's top edge, about 17.5 m above the terrace. E (photo, people as scale)
-- Ground rises: monument 870 m above sea, palace front about 873.5 m, palace centre 876 m. V (elevation data, about 30 m grid)
+- Ground rises: monument 870 m above sea, palace front about 874 m, palace centre 877 m. V (elevation data, about 30 m grid)
 - No countable storeys outside. OSM says 3 levels. Inside: a 13 m foyer on several levels, one hall (2,567 seats). V
 
 ## West front (main, faces Dostyk, the monument and Abay Avenue)
 - Symmetrical. From the bottom: wide steps, terrace, glass wall, plain soffit, sloping roof face. V
 - Roof: thin flat top edge; face slopes inward going down, each end cut back about 5 m from the top corner. V shape, E size
-- Roof face bands: about 5 white ribs (top third); about 9 rows of short white dashes in about 60 columns on gold-brown
-  (lower two thirds); then a smooth light grey soffit. Face about 6 m high as seen. V pattern, E counts and size
+- Roof face bands: 6 white lines counting the top edge (top third); 11 rows of short white dashes in about 56-60 columns on gold-brown
+  (lower two thirds); then a smooth light grey soffit. Face about 6 m high as seen. V pattern and row counts (2022 photo), E column count and size
 - Two pylon pairs, near each end of the front: each pair is two square white stone piers with a narrow dark slot
   between, flaring into a small cap under the roof. About 9 m tall, each pair about 8 m wide. V form, E size
-- Glass between the pairs: about 36-42 m wide, about 22 narrow mullion bays, about 5 pane rows above a thin canopy line,
+- Glass between the pairs: about 36-42 m wide, about 22 narrow mullion bays, 5 pane rows (thin, tall, thin, tall, thin) with a dark band on top, above a thin canopy line,
   and a ground floor with 6 double glass doors. V count of doors, E bays and widths
 - Glass continues outside each pair for about 4 more bays; total glazing about 62-72 m. E
 - A small gold plaque on the right (south) pair. V
 
 ## Other sides
-- North and south: 119 m long under the same roof. In a 2012 night photo one end of the front has a lower open gallery on
-  round columns beside it, with stairs. Which end (probably north) E; design ?
+- North and south: 119 m long under the same roof. The 2012 night photo and the 2024 photo show a lower open terrace gallery
+  on round columns beside the north (left) end of the front. V. Its length and design ?
 - East (back, towards Karmysov Street): ? not seen. Do not invent detail; glass or plain stone under the same roof. E
 - Wikipedia says the roof rests on 8 reinforced-concrete columns; the 4 front piers suggest 4 more at the back. E
 - Roof top: seen from the Kok-Tobe gondola. OSM colour `#979daa`. A flat grey top is E.
@@ -57,19 +57,20 @@ Game metres (x east, z south). Facts gathered 23 December 2026.
 ## Abay monument (`n2420909713`, base `w1263428387`, x 1167, z 1403)
 - 1960, sculptor Kh. Nauryzbayev, architect I. Belotserkovsky. V
 - Statue about 6.5 m, pedestal about 7 m, total about 13 m (one source says 13.7). V
-- Figure: standing, bareheaded, short beard, long open coat (shapan) to the ankles, a book held to the chest in the left
-  arm, right arm down, gaze into the distance. Dark grey-green bronze `#3d423a`. V. Per project rules use a plain figure.
+- Figure: standing, bareheaded, short beard, long open coat (shapan) to mid-calf over trousers, a book held to the chest in
+  the bent left arm, right hand holding the edge of the coat, gaze into the distance. Dark grey-green bronze `#3d423a`. V. Per project rules use a plain figure.
 - Pedestal: pink-red Kurdai granite `#9a5a48` in rectangular rough-faced blocks, about 11 courses. Front face narrow and
   nearly upright; the other side runs out in a long stepped slope like a crag, so the base is much longer than the top. V
 - Bronze plaque on the front, upper half: "АБАЙ (ИБРАГИМ) КУНАНБАЕВ 1845-1904". V
 - Stands on a low stone platform `#b98a6a` (base about 9 x 9 m in OSM) with 4 wide steps. V
-- Faces west, down Abay Avenue, with his back to the palace; slope to the back. E
+- Faces west, down Abay Avenue, with his back to the palace; slope to the back. V (2017 photo)
 
 ## Neighbours (from the palace)
 - West: the square, then Dostyk Avenue (x about 1095-1125, trolleybus wires) and the start of Abay Avenue (z about 1421). V
 - South: Kok-Tobe gondola lower station `w51155893` (1283,1488; glass, 3 levels, 12 m). V
 - South-west: Arman cinema `w51155743` (1179,1513); Novotel `w428922432` (1235,1511), 10 levels. V
-- North-west: Hotel Kazakhstan (`w1272215124`, about 1136,1200), the tall tower, 25 floors, 102 m (informburo). V
+- North-west: Hotel Kazakhstan, the tall tower, centre about 1184,1204 (`r19439823`, `r19440397`), 102 m; see `hotel-kazakhstan.md`.
+  (`w1272215124` at 1136,1200 is only its 2 m high name sign.) V
 - North: wooded park slope and a fountain `w1144564326`. East: Karmysov Street, low private houses, foothills. V (OSM)
 - From the square looking east, the TV tower shows to the right (south-east). V
 
@@ -77,7 +78,7 @@ Game metres (x east, z south). Facts gathered 23 December 2026.
 - Opened 1970 as the Lenin Palace of Culture (Alle, Kim, Ratushny, Ripinsky, Sokolov, Ukhobotov; USSR State Prize 1971). V
 - Before 2010: walls stopped short of the roof, marble panels, sun-shading fins, gold scale-like metal plates. V
 - 2010-2011 rebuild: those removed, blue mirror glass and screen added. Model TODAY's version. V
-- Square repaved with new fountains, about 2018. V (akimat via inform.kz)
+- Square repaved with new fountains, about 2018. E (inform.kz page could not be opened to check)
 - June 2026 news: upgrade of sound, lights, car park proposed; no facade work mentioned. V
 
 ## Unknown

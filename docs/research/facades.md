@@ -7,13 +7,13 @@ Only types 1, 3 and 6 and an office block of type 5 were seen in photos. Types 2
 ## How to choose a type (first match wins)
 1. `data/facts/` override, then a named landmark (model by hand).
 2. `start_date` (only 32 buildings), `building:colour` (946), `roof:shape` (786): use when present. [V]
-3. `building=house/detached`, or `yes` without levels and area < 200 m² -> **private house**. About 7,200 of 15,900 outlines. [E]
+3. `building=house/detached`, or `yes` without levels and area < 200 m² -> **private house**. About 7,300 of 14,600 buildings. [E]
 4. Levels 1-2, central, `historic` tag or wooden/heritage name -> **merchant**; else low commercial or house.
 5. Levels 3-4 -> **Stalin-era** if wide (14-18 m) or L/П-shaped on a main street; else **Khrushchev** (slab 12-13 m wide).
 6. Levels 5 -> **Khrushchev** (plain slab) by default. 6-9 -> **seismic modernism / panel 158**. 10+ -> **modern**, unless dated 1967-1990.
 7. `office/retail/commercial` with glass material, or new tall offices -> **modern glass**.
 
-`building:levels` is on only 28% of buildings. OSM `height` mostly equals 3 x levels + 2 (1→5, 2→8, 3→11, 4→14, 5→17) [V data],
+`building:levels` is on only 26% of buildings. OSM `height` mostly equals 3 x levels + 2 (1→5, 2→8, 3→11, 4→14, 5→17) [V data],
 so treat it as a mapper's formula, not a survey.
 
 Typical footprints (medians) [V data]:
@@ -27,7 +27,8 @@ Typical footprints (medians) [V data]:
 | 9 | 42 x 14 | mostly flat |
 | 12 | 30 x 17 | flat |
 
-So do **not** give every Soviet slab a flat roof: most tagged 4-5 floor blocks have a low pitched metal roof.
+Roof tags are sparse: 232 of 372 four-floor and 401 of 579 five-floor blocks have none, nor do most 2, 9 and 12-floor ones.
+Still, do **not** give every Soviet slab a flat roof: most *tagged* 4-5 floor blocks have a low pitched metal roof. For untagged ones [E].
 
 ## 1. Merchant and Verny-era houses (to about 1920)
 - 1-2 floors, often on a raised semi-basement. [V] Wood was encouraged after the 1887 earthquake. [V]
@@ -75,16 +76,16 @@ So do **not** give every Soviet slab a flat roof: most tagged 4-5 floor blocks h
 ## 5. 1970s-80s seismic modernism
 - Panel series 1-158: first built 1971, 9 floors (5-floor variant early 1980s); early ones have **loggias, no balconies**; after
   1984 both. [V] Brick 5-floor "VT" series with frame and flat roof on Gogol/Tulebaev. [V] Monolithic houses 1974-87. [V]
-- Frame 9-12 floor houses with large balconies on Dostyk between Tole Bi and Satpaev. [V]
-- Named [V]: **Three Bogatyrs**, Dostyk 44 (1967-70), three 12-floor towers, loggia balconies all round as sun shade, joined by
+- Frame 9-floor houses with large balconies on Dostyk between Tole Bi and Satpaev (late 1960s); one 12-floor house, 1972. [V]
+- Named [V]: **Three Bogatyrs**, Dostyk 44 (finished 1970; the 1967 start is [E], seen only in a search summary), three 12-floor towers, loggia balconies all round as sun shade, joined by
   terraces; "piano" houses, Dostyk 69, Mukanov St, Nauryzbai/Kurmangazy; gallery house, Mametova between Abylai Khan and Zheltoksan
   (9 floors, outside glass lift shafts); two 19-floor towers on the Zhibek Zholy pedestrian street, turned 45°; 1978 housing
   on Baiseitova by Republic Square.
 - **Sun screens** (the Almaty signature): vertical fins, horizontal ribs over windows, or lattices with symmetric Kazakh ornament
   (ram horns, buds, wings). [V] Model as: fins 0.15 x 0.6 m every 1.0 m; lattice module 1.2 x 1.2 m, 0.15 m deep, on a flat
-  cut-out texture. Put them on south, east and west faces, rarely north. Many have been removed or glazed over. [V]
+  cut-out texture. Put them on south, east and west faces, rarely north. Some have been removed (Asem house 2007, Kazselkhoztekhnika). [V]
 - Screened public buildings (hand-model) [V]: Wedding Palace (Abai, ring-shaped ornament band), Hotel Kazakhstan (horizontal
-  ribs), AlmaAtaGiprogor (metal rings), Zenkov/Zhibek Zholy press building (vertical metal fins), Air terminal, Zhibek Zholy 111.
+  ribs), AlmaAtaGiprogor (metal rings), Zenkov/Zhibek Zholy press building (vertical metal fins), Air terminal (Zhibek Zholy 111, thin metal grilles).
 - Seen office block, Bogenbai 156 [V photo; date E]: 4 floors, rough grey aggregate panels `#7d7f82`, continuous ribbon windows
   `#1f3147`, flat roof overhanging on thin struts, dark granite plinth, glazed ground floor with sign strip.
 - Housing: floor 3.0 m, bay 3.2-3.6 m, loggias 1.2 m deep, flat roof with lift boxes; white `#e4e0d4`, beige `#d2cbb1`,

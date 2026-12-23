@@ -66,14 +66,17 @@ with subtitles; or browser speech if a Kazakh voice exists on the phone (often i
 Put a soft two-note chime before. Bus announcements are not reliable in real life; some vehicles play none or music [9].
 
 ## River and water
-- V (OSM): rivers Esentai (Vesnovka, west, game x about -720) and Kishi (Malaya) Almatinka (east), plus Zharbulak and
-  Kerenkulak. Place sound on their real lines, not one x coordinate.
+- V (OSM): Esentai (Vesnovka, west) runs (-1384, 3356), (-1822, 2260), (-1926, 1676), (-1889, 1419), (-2164, 416),
+  (-2272, -521), (-2595, -1426); Kishi (Malaya) Almatinka (east) runs (1405, 2040), (1379, 1329), (1339, 668),
+  (1505, 240), (1746, -351), (1964, -1100). Also Zharbulak (far east) and Kerenkulak (south-west). An earlier "Esentai at
+  x about -720" was wrong. Place sound on their real lines, not one x coordinate.
 - River: BP noise 1100 Hz Q 0.5 plus a 300 Hz layer, slow random swell 0.2-1 Hz; r 45 m. Mountain water: loudest late
   spring and early summer (melt), thin and quiet in winter.
 - Aryk, V: open concrete channels on almost every central street, carrying snowmelt [streetscape.md]. Sound: thin trickle,
   BP 2-3 kHz Q 2, random bubble blips (sine 500-1500 Hz, 30 ms, pitch rising, 5-15 a second), gain 0.04, r 4 m. Gurgle
   louder at culverts. Running April-October, dry in winter: E.
-- Fountains: white noise HP 1 kHz, r 30 m. V: season about 25 May - 25 October, 10:00 to 02:00 [10].
+- Fountains: white noise HP 1 kHz, r 30 m. Season: sources conflict. Older: 25 May - 25 October,
+  10:00 to 02:00 [10]. Newer city notices: early May to about 1 October, 08:00 or 09:00 to 23:00 [25]. Use the newer, E.
 
 ## Birds
 V (species): common myna is one of the commonest; collared dove, rock pigeon, magpie, great tit, blackbird live in town;
@@ -96,14 +99,14 @@ Bed drops to 0.03. Leaves: HP noise 3 kHz with slow swell; autumn footsteps crun
 Benches: murmur. Summer evenings add crickets (4.5 kHz, 3 pulses, 1/s): E. Kok-Tobe gondola: hum 100 Hz, wind, clunk
 over each tower.
 
-## Bazaar (Green Bazaar, game about x 960, z -870)
+## Bazaar (Green Bazaar, game about x 953, z -885)
 - V: described as noisy, with sellers calling and haggling as the norm; big indoor hall [19].
 - Indoor: babble (6-10 formant voices, 150-300 Hz fundamentals, syllables 3-6/s), reverb 1.5-2 s. Events: a rising
   two-syllable seller call every 3-8 s, cleaver chop (thud 120 Hz + click), bag rustle, scales beep, trolley wheels
   rattle. Outside: add traffic and car doors. r 60 m, muffled LP 1 kHz outside the walls.
 
 ## Call to prayer
-- Places (OSM): Central Mosque x 830, z -1420 (main one); Al-Hamid x 2410, z 3700; Amankul Ata x 2640, z 1050.
+- Places (OSM): Central Mosque x 810, z -1396 (main one); Al-Hamid x 2389, z 3702; Amankul Ata x 2632, z 1036.
 - V: official guidance (2018) limits azan to 70 dB by day, 60 dB at night [20]; residents have complained about hearing
   it from a neighbourhood mosque [21]. **Whether the Central Mosque is heard outdoors is unknown**: ask the owner first.
 - If added: five times a day by sun time (dawn, after noon, afternoon, sunset, night); 2-4 minutes; one male voice,
@@ -111,9 +114,10 @@ over each tower.
 - Do not synthesise the words or a mock melody: a fake azan can offend. Use a licensed recording by a muezzin, or nothing.
 
 ## Church bells
-- Places (OSM): Ascension Cathedral x 840, z -330 (Panfilov Park); St Nicholas x -1200, z 830; Sophia x 1290, z -1550.
-- V: Ascension's bells are back in the tower and are described as ringing every morning [22]; St Nicholas and Sophia
-  have bells used at the Easter festival [23].
+- Places (OSM): Ascension Cathedral x 814, z -338, bell tower at its west end x 799, z -336 (Panfilov Park);
+  St Nicholas x -1221, z 816; Sophia x 1264, z -1542.
+- V: St Nicholas and Sophia have bell towers used at the 2019 Easter bell festival; a former ringer still rings
+  Ascension's bells at Easter [23]. E: Ascension's bells ring every morning (one travel site only [22]).
 - Russian Orthodox style E: the clapper moves, not the bell, so steady rhythms. One big bell strikes slowly (every
   2 s), then small bells join in fast patterns (4-8 a second), ending on a full chord; 1-3 minutes; Sunday about 09:00
   and before evening service. Bell partials f x 0.5, 1, 1.2, 1.5, 2; D 4-6 s big, 1 s small; f 180 Hz big, 600-1400 small.
@@ -154,6 +158,7 @@ must be original.
 19. https://en.wikipedia.org/wiki/Green_Bazar , https://travelbelka.ru/ekskursii/mesta/zelenyy-bazar/ (search extracts)
 20. https://informburo.kz/novosti/imamam-mechetey-rekomendovali-ne-prevyshat-ustanovlennuyu-gromkost-azana-.html
 21. https://rus.azattyq.org/a/kazakhstan-sound-level-of-muezzin/25112001.html (search extract)
-22. Cathedral restoration coverage, search extract; most likely https://forbes.kz/articles/voznesenskiy_sobor_rekonstruiruyut_po_staryim_eskizam
+22. tonkosti.ru page on the Ascension Cathedral (travel site, search extract; no second source found)
 23. https://www.azattyqasia.org/a/kazakhstan-almaty-who-rings-the-church-bells-in-almaty/29926500.html
 24. https://bes.media/news/dosaev-skazal-kak-reshat-vopros-s-shumom-na-arbate-2323/ (search extract)
+25. https://todayinfo.kz/en/article/v-almaty-s-nachala-maya-poetapno-startuet-sezon-fontanov , https://www.gov.kz/memleket/entities/almaty-almaly/press/news/details/375282?lang=en (search extracts)

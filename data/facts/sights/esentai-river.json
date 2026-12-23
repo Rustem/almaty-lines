@@ -1,0 +1,12 @@
+{
+  "slug": "esentai-river",
+  "name": { "en": "Esentai (Vesnovka) River", "ru": "Река Есентай (Весновка)", "kk": "Есентай өзені" },
+  "osm": ["w237812477", "w1585565081", "w1585565082", "w121522685"],
+  "x": -1924,
+  "z": 1695,
+  "facing": 180,
+  "height_m": { "value": 3.3, "status": "estimated", "source": "Channel depth, not a height: a service stair and lip wall in reference/esentai-river/night-below-karasai-batyr-2025.jpg" },
+  "floors": { "value": 0, "status": "verified", "source": "A river channel, not a building" },
+  "built": { "value": null, "status": "estimated", "source": "Unknown: no date found for the concrete lining" },
+  "blurb": "The Esentai, or Vesnovka: a mountain stream stepping down a concrete channel between tree-lined walks."
+}

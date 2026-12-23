@@ -7,6 +7,6 @@
   "facing": 355,
   "height_m": { "value": 8.5, "status": "estimated", "source": "OSM part w1458466061 gives 8 m to the roof; photo proportions; excludes the glass pyramid (12 m in OSM)" },
   "floors": { "value": 2, "status": "verified", "source": "OSM building:levels on w1458466061" },
-  "built": { "value": "1968", "status": "verified", "source": "https://archcode.kz/objects/view?id=61 (opened 3 September 1968)" },
+  "built": { "value": "1968", "status": "verified", "source": "https://en.wikipedia.org/wiki/Arman_(cinema) (opened 3 September 1968); https://archcode.kz/objects/view?id=61 (1968)" },
   "blurb": "Arman, 1968: a windowless white cinema like a block of mountain ice, wrapped in great carved reliefs."
 }

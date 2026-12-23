@@ -52,7 +52,8 @@ allow 10%. No published height was found.
 - **Second balustrade:** as the first, with a green obelisk-shaped spike about 1.3 m tall on the angle posts (four clear in
   photo 1, a fifth partly hidden; eight in all is [E]).
 - **Lantern:** small yellow eight-sided drum with narrow pointed openings and a flat projecting lid.
-- **Spire:** green drum base inside a light green metal railing, then a slim faceted needle about 7 m long [E].
+- **Spire:** green drum base inside a light green metal railing, then a slim faceted needle about 7 m long [E],
+  ending in a tiny ball [V, Wikipedia and photo 1].
 - Archcode counts five storeys, Wikipedia six. The difference is probably the lantern. [E]
 ## The sides
 - **West front, Panfilov promenade.** 11 window axes counted in photo 1 [V; trees could hide one]. From the tower: a
@@ -109,7 +110,7 @@ No night photo of the building was found: colour and pattern are unknown. Sugges
   Date of the repaint unknown. Today's city should be yellow.
 ## Unknown
 Measured height; yard archway size and exact place; east and yard fronts; exact south bay count; night lighting; the
-cartouche (not legible in photo 1); date of repainting; any change since April 2024. Address is 55 in OSM, 57 in archcode.
+cartouche (not legible in photo 1); date of repainting; any change since April 2024. Address is 55 in OSM, 57 in archcode and Wikipedia.
 ## Sources
 - https://archcode.kz/objects/view?id=53 (best description)
 - https://ru.wikipedia.org/wiki/Здание_Казпотребсоюза and https://en.wikipedia.org/wiki/Kazpotrebsoyuz_building

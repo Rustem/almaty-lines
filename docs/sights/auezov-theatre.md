@@ -22,8 +22,8 @@ Coordinates are game metres (x east, z south).
 - Centre x -2049, z 1563. Front wall midpoint x -2044, z 1618. [V map]
 - Stage tower: OSM part w1311709585, 31 x 31 m, x -2064 to -2032, z 1544 to 1575, tagged 9 levels. [V map]
 - Heights, scaled from the front photo taking the roof edge as 63.5 m wide [E, about 2 m either way]:
-  main roof edge 20 m above the top of the steps, **22 m above the square**; stage tower top about **32 m** [E: OSM levels
-  and the winter photo].
+  main roof edge 20 m above the top of the steps, **22 m above the square**; stage tower top about **39 m** (35 to 41)
+  [E: perspective of the 2018 and 2019 photos against the OSM outline; OSM tags 9 levels].
 - The building stands 2.4 m above the axis of Abay Avenue. [V Tengrinews]
 - OSM tags 5 levels. [V map] Outside you read two: doors, balcony level; above them blank stone.
 
@@ -52,13 +52,15 @@ Coordinates are game metres (x east, z south).
 - Service entrances and goods bays on both sides. [V archcode]
 
 ## West and north sides
-- West: no close photo. Assume a mirror of the east side. [E]
+- West: only the distant 2019 dusk photo. It shows the same corner panel, about 3 bays with pylons and balconies, then two
+  slit windows, as on the east. [V] Build a mirror of the east side; the rest is unseen. [E]
 - North: shell-stone and smooth marble panels, several foyer balconies. No photo seen; layout unknown. [V archcode]
 
 ## Roof and stage tower
 - Flat, with a thin coping: dark red-brown in 2009 and 2012, pale in 2018. [V] OSM roof colour #b34040. [V map]
-- Plain rectangular stage tower rising about 10 m over the roof, set in the middle-rear, clad in figured shell-stone
-  panels. [V archcode, winter photo; size E] A low box about 16 m wide peeks over the front parapet. [V]
+- Plain rectangular stage tower rising about 17 m over the roof, set in the middle-rear, clad in figured shell-stone
+  panels. [V archcode, winter photo; size E] The low box that peeks over the front parapet in
+  the 2018 photo is this tower seen from the square, not a second volume. [E: its apparent width fits the 29 m tower]
 
 ## Materials and colours (sampled from photos, light varies) [E]
 | Part | Sunny 2018 | Warm light 2012 |

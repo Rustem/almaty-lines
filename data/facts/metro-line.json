@@ -1,5 +1,5 @@
 {
- "about": "Metro Line 1, listed north-east to south-west. x east, z south, game metres. axis_deg: platform axis, clockwise from north. travel_s: arrival to arrival including dwell, same both ways. Researched 2026-12-23.",
+ "about": "Metro Line 1, listed north-east to south-west. x east, z south, game metres. axis_deg: platform axis, clockwise from north. travel_s: arrival to arrival including dwell, same both ways. Researched 2026-12-23. x, z are platform centres for Raiymbek batyr and Auezov Theatre and OSM station points for the others.",
  "stations": [
   {
    "name": {
@@ -7,8 +7,8 @@
     "ru": "Райымбек батыра",
     "kk": "Райымбек батыр"
    },
-   "x": 124,
-   "z": -1707,
+   "x": 121,
+   "z": -1752,
    "axis_deg": 176,
    "platform": "island",
    "platform_width_m": 10,
@@ -27,7 +27,7 @@
    "in_map_box": true,
    "status": "verified",
    "source": "https://ru.wikipedia.org/wiki/Райымбек_батыра_(станция_метро)",
-   "note": "no escalator found in photos by the station dossier; fixed stair (docs/research/metro-raiymbek-batyr.md)"
+   "note": "x, z: platform centre (OSM w1315947354 and the station dossier); the OSM station point is 124, -1707. Photos show a fixed stair at one end; the operator (metroalmaty.kz/ru/stations/RMBK) also describes 2 escalators to the platform, which end is not known"
   },
   {
    "name": {
@@ -53,7 +53,7 @@
    ],
    "in_map_box": true,
    "status": "verified",
-   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/ZZ"
+   "source": "https://metroalmaty.kz/ru/stations/ZZ"
   },
   {
    "name": {
@@ -79,7 +79,7 @@
    ],
    "in_map_box": true,
    "status": "verified",
-   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/ALM"
+   "source": "https://metroalmaty.kz/ru/stations/ALM"
   },
   {
    "name": {
@@ -106,7 +106,7 @@
    ],
    "in_map_box": true,
    "status": "verified",
-   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/ABA",
+   "source": "https://metroalmaty.kz/ru/stations/ABA",
    "note": "official depth 78 does not fit its own 46 m escalator rise; build from the escalator (estimated about 50)"
   },
   {
@@ -134,17 +134,17 @@
    ],
    "in_map_box": true,
    "status": "verified",
-   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/BKNR"
+   "source": "https://metroalmaty.kz/ru/stations/BKNR"
   },
   {
    "name": {
     "en": "Auezov Theatre",
     "ru": "Театр имени Мухтара Ауэзова",
-    "kk": "Мұхтар Әуезов атындағы театр"
+    "kk": "Мұхтар Әуезов атындағы театры"
    },
-   "x": -2121,
-   "z": 1715,
-   "axis_deg": 86,
+   "x": -2257,
+   "z": 1722,
+   "axis_deg": 84,
    "platform": "island",
    "platform_width_m": 15.2,
    "depth_m": 30,
@@ -161,7 +161,8 @@
    ],
    "in_map_box": true,
    "status": "verified",
-   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/TEATR"
+   "source": "https://metroalmaty.kz/ru/stations/TEATR",
+   "note": "x, z: platform centre (OSM w1286977826, see docs/research/metro-auezov-theatre.md); the OSM station point -2121, 1715 is at the entrance hall"
   },
   {
    "name": {
@@ -189,7 +190,7 @@
    "escalator_rise_len_m": null,
    "in_map_box": false,
    "status": "verified",
-   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/ALA ; depth: https://news.metro.ru/yg060526.html"
+   "source": "https://metroalmaty.kz/ru/stations/ALA ; depth: https://news.metro.ru/yg060526.html"
   },
   {
    "name": {
@@ -214,7 +215,7 @@
    "escalator_rise_len_m": null,
    "in_map_box": false,
    "status": "verified",
-   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/SRN",
+   "source": "https://metroalmaty.kz/ru/stations/SRN",
    "note": "depth disputed: official 16, ru.wikipedia and metro.ru 11"
   },
   {
@@ -240,7 +241,7 @@
    "escalator_rise_len_m": null,
    "in_map_box": false,
    "status": "verified",
-   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/MSK",
+   "source": "https://metroalmaty.kz/ru/stations/MSK",
    "note": "depth disputed: official 20, metro.ru 11"
   },
   {
@@ -253,7 +254,7 @@
    "z": 3558,
    "axis_deg": 45,
    "platform": "island",
-   "platform_width_m": null,
+   "platform_width_m": 19.8,
    "depth_m": 33,
    "length_m": 110,
    "opened": "2022-05-30",
@@ -264,7 +265,8 @@
    "escalator_rise_len_m": null,
    "in_map_box": false,
    "status": "verified",
-   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/SA"
+   "source": "https://metroalmaty.kz/ru/stations/SA",
+   "note": "width 19.8 and 4 escalator lanes with 27 m rise from ru.wikipedia, which gives 104 m length; length 110 is official"
   },
   {
    "name": {
@@ -276,7 +278,7 @@
    "z": 4371,
    "axis_deg": 74,
    "platform": "island",
-   "platform_width_m": null,
+   "platform_width_m": 15.2,
    "depth_m": 16.2,
    "length_m": 108,
    "opened": "2022-05-30",
@@ -291,8 +293,8 @@
    "escalator_rise_len_m": null,
    "in_map_box": false,
    "status": "verified",
-   "source": "https://metroalmaty.kz/ru/poor-vision/schedule/BM",
-   "note": "depth from https://news.metro.ru/yg060526.html"
+   "source": "https://metroalmaty.kz/ru/stations/BM",
+   "note": "width from ru.wikipedia, which gives 104 m length; length 108 is official; depth 16.2 official"
   },
   {
    "name": {
@@ -304,9 +306,9 @@
    "z": 5084,
    "axis_deg": 73,
    "platform": "island",
-   "platform_width_m": null,
+   "platform_width_m": 15.2,
    "depth_m": 18,
-   "length_m": 104,
+   "length_m": 93,
    "opened": "2026-12-01",
    "entrances": [
     14458337128,
@@ -315,9 +317,9 @@
    ],
    "escalator_rise_len_m": null,
    "in_map_box": false,
-   "status": "estimated",
-   "source": "https://news.metro.ru/yg060526.html",
-   "note": "depth from metro.ru; length assumed; platform type estimated"
+   "status": "verified",
+   "source": "https://ru.wikipedia.org/wiki/Калкаман_(станция_метро) ; depth also https://metroalmaty.kz/ru/stations/KLM",
+   "note": "platform 93 x 15.2 m island from ru.wikipedia only"
   }
  ],
  "travel_s": [
@@ -388,7 +390,7 @@
    "track_m": 2345
   }
  ],
- "travel_status": "verified (official timetable; track_m measured on OSM relation 5555280)",
+ "travel_status": "verified (official timetable; track_m measured between OSM stop points on relation 5555280; the Auezov Theatre stop point is about 136 m east of its platform)",
  "travel_source": "https://metroalmaty.kz/ru/poor-vision/schedule/ALM",
  "headway_s": {
   "weekday_peak_min": 204,

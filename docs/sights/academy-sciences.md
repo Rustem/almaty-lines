@@ -17,7 +17,7 @@
 
 ## Height and floors
 - Central block: about **28 m** to the top of the attic; side shoulders about 24 m. [E: scaled from 30 m width in front-2012]
-- Wings about 17 m, 4 storeys; end pavilions about 20 m with a plain attic. [E: photo, rough]
+- Wings about 17 m, three storeys of tall windows above a low basement storey in the granite plinth (OSM counts this as 4) [V: front-2012, left edge]; end pavilions about 20 m with a plain attic. [E: photo, rough]
 - OSM parts say 16 m for the central block (5 levels) and 11 m for wings; the photos show this is too low. [E]
 
 ## North front, central block, bottom to top (heights above the top of the steps, all [E], layout [V])
@@ -41,23 +41,25 @@ The source calls it a mirror of the north front. back-2023 is taken to be this f
 - No steps or forecourt: pavement, then the road about 14 m from wall to centre line. [V photo, OSM]
 
 ## Other sides
-- Wings: 4 rows of upright windows with dark wooden frames, white bands, flat white-framed pilasters with plant capitals, ornament panels between windows. [V: archcode, front-2012 edges]
+- Wings: 3 rows of tall upright windows, plus small basement openings in the plinth, with dark wooden frames, white bands, flat white-framed pilasters with plant capitals, ornament panels between windows. [V: archcode, front-2012 edges]
 - West and east (Kunaev and Pushkin streets): **no photo seen**. Assume the same wing treatment. [E]
+- OSM shows four raised links with open passages under them (from 4 m up): west (752, 1102), east (876, 1090) and either side of the south block (801, 1151) and (837, 1148). They probably let you walk into the courtyards. [V: OSM; look unknown]
+- OSM gives the southern halves of the west and east sides 3 floors, the northern halves 4. [V: OSM]
 - Courtyards: paving, lawns, lamps; not visible from the street. [V: zakon.kz]
 
 ## Roof
-Low hipped and gabled metal roofs behind parapets; terracotta orange after restoration. [V: vlast.kz 2023 plan; OSM #ff811a] A dome covers the main vestibule; whether it shows from the street is unknown. [V source; E]
+Low hipped and gabled metal roofs behind parapets; terracotta orange [V: vlast.kz 2023 plan; OSM #ff811a; E that it was carried out]. The south block has a flat dark grey roof [V: OSM #4f4f4f]. A dome covers the main vestibule; whether it shows from the street is unknown. [V source; E]
 
 ## Materials and colours [E from photos; names of colours V]
 | Part | Hex |
 |---|---|
-| Walls, light beige-yellow | #e9c98c |
+| Walls, light beige-yellow (old paint; the 2023 plan chose "light beige", so today is probably paler) | #e9c98c |
 | Cornices, columns, arch frame, ornament | #ece9e2 |
 | Granite plinth and steps, grey | #85827f |
 | Lamp pedestals, reddish granite | #9a6a5e |
 | Roof, terracotta | #c4673a |
 | Window frames, doors | #6e3b2a |
-| Fountain animals, gilded | #c99a3e |
+| Fountain animals, golden bronze | #c99a3e |
 | Fountain rim, white-grey marble | #c9c6bf |
 
 ## Night lighting
@@ -66,7 +68,7 @@ New architectural facade lighting and courtyard lamps were fitted in the 2023-20
 ## Grounds and fountains
 - Open paved forecourt before the central block (z 990-1020), dense tall trees and lawns either side. [V]
 - Large free-standing red letters "ҒЫЛЫМ ОРДАСЫ" west of the entrance, with a row of about 7 pale-blue flags. [V: 2012; today unknown]
-- **Eastern Calendar** fountain (1979-80), w1454393217: centre x 913, z 1021, about 21 m across. Two low marble steps, 12 gilded animals on stone blocks around the rim (a snail stands for the dragon), a central pillar about 8 m with a golden sunburst, arcing jets. [V: photo, welcome.kz; E sizes]
+- **Eastern Calendar** fountain (1979-80), w1454393217: centre x 913, z 1021, about 21 m across. Two low marble steps, 12 golden bronze animals on stone blocks around the rim (a snail stands for the dragon), a central pillar about 8 m with a golden sunburst, arcing jets. [V: photo, welcome.kz; E sizes]
 - Two rectangular fountains on the west, each about 16 x 31 m: w368644425 (x 702, z 1038), w1454393216 (x 706, z 1086). [V: OSM; look unknown]
 - Plain memorials: Margulan (719, 1056) and Ondasynov (722, 1083) west, Pushkin (904, 1068) east. [V: OSM]
 - A one-storey cafe pavilion at the east side (x 900-937, z 1096-1153). [V: OSM]
@@ -76,9 +78,9 @@ New architectural facade lighting and courtyard lamps were fitted in the 2023-20
 - South: Kurmangazy street (z about 1187), 4-5 storey grey-beige apartment blocks. West: Kunaev street (x about 665). East: Pushkin street (x about 955). [V: OSM]
 
 ## Changes over time
-- Designed by A. Shchusev with N. Prostakov; built 1948/1951-1957 (sources differ on the start). Listed monument 1980. [V]
-- South wing added 1981 (V. Ekk, N. Belousova, A. Ordabaev). [V: vlast.kz] Repairs 2007-2010 and 2012-2014. [V]
-- Restoration 2023 to 15 March 2026: facades stripped and refinished, roof replaced, wooden windows kept, emblem to be replaced, lighting added. [V] **No photo of the restored building was seen**; both photos are older. Model today's colour from the owner or a new photo.
+- Designed by A. Shchusev with N. Prostakov; built 1948/1951-1957 (sources differ on the start; silkadv gives 1953 as the end, the others 1957). Listed monument 1980. [V]
+- South wing added 1981 (V. Ekk, A. Ordabaev, with N. Belousova per vlast.kz or M. Pavlova per archcode; silkadv names both and says 1980). [V] Repairs 2006-2010 and 2012-2014. [V]
+- Restoration 2023 to 15 March 2026: facades stripped and refinished in six layers, roof repaired, wooden windows restored and kept, lighting added; most of it done by May 2024. [V: informburo, zakon.kz] The 2023 plan was to swap the coat of arms for the current one [V: vlast.kz]; not confirmed as done. **No photo of the restored building was seen**; both photos are older. Model today's colour from the owner or a new photo.
 
 ## Unknown
 Measured heights; east and west sides; exact new colour; inscription and emblem today; flags and big letters today; present state of the fountains; night appearance.

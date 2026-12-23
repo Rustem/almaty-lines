@@ -15,7 +15,7 @@ Photos: `reference/hotel-kazakhstan/` (CREDITS.md there). Coordinates are game m
 - The axis is turned about 5 degrees, south end further east, so the west face looks to bearing about 265. [E from OSM]
 - Height **102 m** to the crown tips. [V Wikipedia, CTBUH Skyscraper Center]. OSM's outline tag says 108; 129.8 m also circulates. Use 102.
 - Floors **26** [V most sources]; Kazakh Wikipedia says 25. Typical floor about 3.0-3.1 m. [E photo]
-- Built 1975-1977. Architects Yu. Ratushny, L. Ukhobotov (also credited: A. Anchugov, V. Kashtanov). [V]
+- Built 1975-1977 [V archcode, Wikipedia; the CTBUH page says 1974]. Architects Yu. Ratushny, L. Ukhobotov (also credited: A. Anchugov, V. Kashtanov). [V]
 - Low two-storey **podium** under and around it; whole OSM outline about 97 x 147 m (x 1137-1234, z 1154-1301). [V OSM r19439823]
 
 ### Vertical stack (heights from OSM building parts, checked by eye against photos) [E]
@@ -23,7 +23,7 @@ Photos: `reference/hotel-kazakhstan/` (CREDITS.md there). Coordinates are game m
 |---|---|
 | 0 - 8/10 | Podium, two storeys, with a flat roof slab (w1453073694, w1453073669) |
 | 10 - about 19 | First three tower floors, continuous balcony bands, deepest at the bottom [V archcode] |
-| 19 - 84/86 | Typical floors with the triangular grid |
+| 19 - 84/86 | Typical floors with the triangular grid. The top storey of this zone is **blank folded panels, no windows** [V front-2025] |
 | 86 - 88 | Recessed dark glazed floor (restaurant level), window frames follow the zig-zag |
 | 88 - 91 | Folded parapet band, overhanging about 1.5-4 m (31 x 51 m, w1420996634) |
 | 91 - 102 | Crown, standing on a set-back ring; solid core inside to about 99 |
@@ -43,8 +43,9 @@ Photos: `reference/hotel-kazakhstan/` (CREDITS.md there). Coordinates are game m
 Read from the middle outwards [V view-2018, tower-2018; taken to be the south end, E]:
 - A central rounded pale pier that rises **through** the parapet into the crown (OSM end pieces reach 95 m).
 - Each side of it, a narrow recessed slot: one small dark window per floor, alternating with cream panels.
-- Then a broad flat white stone wall each side, with **pairs of small square windows**, one pair per floor.
-- On the long-face photo these white walls show as the left and right end strips, about 8 m wide each. [E]
+- Then a broad white stone wall each side, **folded at a vertical corner**: the inner facet, next to the slot, is blank;
+  the outer facet, next to the long face, has **pairs of small square windows**, one pair per floor. [V both 2018 photos]
+- On the long-face photo these outer facets show as the left and right end strips, about 8 m wide each. [E]
 - North end assumed the mirror of the south. [E]
 
 ## Crown and roof
@@ -91,7 +92,7 @@ The crown looks pale cream-gold, not bright yellow; it warms to amber at low sun
   fountain plaza (w1420967921, x 1056, z 1206) and Caspian University to the south-west. [V OSM]
 - North: Kurmangazy Street (z about 1140), then nine-storey flats. [V OSM]
 - South / south-east: the fountains, Abai Square and the Palace of the Republic, built as one ensemble with it. [V]
-- East: Druzhba square park with a playground, camels relief panel, Shamshi Kaldayakov monument (x 1325), then the
+- East: Druzhba square park (OSM now maps it as part of "Kok Tobe Park", w1420967949) with a playground, camels relief panel, Shamshi Kaldayakov monument (x 1325), then the
   Malaya Almatinka river. [V OSM, Russian Wikipedia]
 
 ## Changes over time

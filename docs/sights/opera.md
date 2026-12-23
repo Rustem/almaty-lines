@@ -29,7 +29,7 @@
 - Recessed walls either side of the portico block (about 8 m each) carry tall vertical show banners. [V]. Use invented ones.
 
 ## Sides
-- West (seen in the aerial photo): yellow wall; near the front a group of 4 tall white pilasters around a large dark window; then a long run of about 18 slim white pilasters with two rows of narrow windows between, above a lower storey hidden by trees. White cornice, white lattice railing on the roof edge. [V; count approximate]
+- West (seen in the aerial photo): yellow wall; near the front a group of 4 tall white pilasters around a large dark window; then a long run of 18 slim white pilasters with two rows of narrow windows between (the upper windows are tall in the first 8 bays, clearly shorter in the rest), above a lower storey hidden by trees. White cornice, white lattice railing on the roof edge. [V, counted]
 - East: only its front end is seen (front-day-2018, far left): a white pilaster group and tall glazing, as on the west. The rest is assumed to mirror the west. [E: symmetrical plan in OSM]
 - South (rear): **not seen**. OSM shows a low 2-storey annex, pale stone colour, with gabled green roofs. [E]
 
@@ -53,12 +53,12 @@
 Unknown. No night photo or description found. Suggested [E]: warm floodlight on columns and frieze, lit doors and lamp posts.
 
 ## Forecourt and square (coordinates are game x, z from OSM)
-- A raised granite terrace (about x 173-248, z 710-746) with a low grey wall and reddish steps in the centre (x 208, z 705-714), about 8-10 steps. [V layout; E step count]
-- **Two clock lamp posts** at (196, 717) and (223, 715): white post on a pink granite pedestal, cluster of lanterns, two round clock faces, gilded eagle on top, about 7-8 m. [V; E height]
+- A raised granite terrace (about x 173-248, z 710-746) with a low grey wall and reddish steps in the centre (x 208, z 709-714), 6 steps by OSM's count (w1459522453). [V: OSM]
+- **Two clock lamp posts** at (196, 717) and (223, 715): white post on a pink granite pedestal, cluster of lanterns, round clock faces on four sides (OSM; two show in each photo), gilded eagle on top, about 7-8 m. [V; E height]
 - Small white portal-shaped poster stands beside them. [V]
 - **Front fountain**: rectangle 47 x 11 m (x 182-231, z 684-699), thick rounded pinkish granite rim, green-tinted water, ring-shaped brass nozzles with dome "bell" jets and tall white plumes about 8-10 m. [V; E plume height]
 - Long narrow fountain on the west (x 131-145, z 712-776). Smaller pools on the east (x 296-314, z 722-782). [V: OSM; appearance unknown]
-- **Nedelka** fountain, further west at Baiseitova (about x 72, z 761): seven arches for the days of the week, red granite. [V: OSM, zakon.kz 2021]
+- **Nedelka** fountain, further west at Baiseitova: a long water feature, x 64-83, z 711-852 (r15932323, about 140 m north to south), with seven arches for the days of the week, red granite and a large round basin. [V: OSM, zakon.kz 2021] Where along it the arches stand: unknown.
 - Busts: Zhambyl to the west (122, 716), grey granite pedestal about 2.3 m, 1971; Mukhtar Auezov to the east (298, 707). Plain figures only. [V]
 - Formal lawns, rows of trees, paths, benches; dense tall broadleaf trees on both sides of the building. [V]
 
