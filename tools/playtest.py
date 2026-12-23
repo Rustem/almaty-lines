@@ -1,13 +1,13 @@
 """Plays the parts of the game that must keep working, and fails loudly if one breaks.
 
     python3 tools/playtest.py            # everything, sections in parallel
-    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic
+    python3 tools/playtest.py gondola    # one section: rides, gondola, timetable, traffic, bikes, phone, eras
 
 It drives the real game through its own controls (walk key, HUD buttons) wherever it can, so a
 passing run means a player can do these things, not only that the functions exist.
 """
 import subprocess, sys
-from harness import game
+from harness import game, open_game
 
 FAILED = []
 def check(ok, what, detail=''):
@@ -101,7 +101,75 @@ def traffic(page):
     check(r['cars'] < .4, 'cars are not gridlocked', f"{r['cars'] * 100:.0f}% stopped")
 
 
-SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic}
+BIKES = """window.all = () => [...standing.values()].flat(); window.up = () => { G.hud(); return document.getElementById('a0').hidden ? '' : document.getElementById('a0').textContent; };
+  // stand beside the k-th bicycle of a kind, wait for the ground to load, take it with the key
+  window.fetchBike = async (k, i = 0) => { const o = all().filter(o => o.k == k && o.ride).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[i];
+    G.go({sx: o.x - Math.sin(o.yaw) * 1.4, sz: o.z - Math.cos(o.yaw) * 1.4, yaw: o.yaw}); await G.settle(); adv(6); const label = up(); key('KeyE', 1); key('KeyE', 0); adv(6); return [label, G.bike && G.bike.kind]; };
+  // a straight, empty piece of street for measuring: put the rider at its start
+  window.track = async (len) => { const e = net.edges.filter(e => e.len > len + 60 && e.k > 2 && e.p.length <= 6).sort((a, b) => Math.hypot(a.p[0], a.p[1]) - Math.hypot(b.p[0], b.p[1]))[0], l = Math.hypot(e.p[2] - e.p[0], e.p[3] - e.p[1]);
+    const dx = (e.p[2] - e.p[0]) / l, dz = (e.p[3] - e.p[1]) / l; Object.assign(G.p, {x: e.p[0] + dx * 20, z: e.p[1] + dz * 20}); await G.settle(); Object.assign(G.bike, {head: Math.atan2(dx, dz), v: 0, steer: 0, yaw: 0}); return e; }; 0"""
+
+
+def bikes(page):
+    """Take a bicycle and a scooter, ride, turn, ring, brake, hit a wall, leave it; people and cars react."""
+    page.evaluate(BIKES)
+    for kind, label in (('city', 'Take the city bicycle'), ('scooter', 'Take the scooter'), ('own', 'Borrow the bicycle')):
+        r = page.evaluate("async k => { const n = all().length, r = await fetchBike(k); return [...r, n - all().length]; }", kind)
+        check(r == [label, kind, 1], f'{kind}: walk up, press E, ride it', r)
+        r = page.evaluate("""async () => { await track(120); const b = G.bike, p = G.p; cars.forEach(c => { c.x = c.z = 1e6; c.on = null; c.still = 0; });
+          const go = (key_, n) => { let far = 0, x = p.x, z = p.z, top = 0; for (let i = 0; i < n; i++) { cars.forEach(c => c.on = null); G.step(.04); top = Math.max(top, b.v); } return [Math.hypot(p.x - x, p.z - z), top]; };
+          key('KeyW', 1); const [far, top] = go(0, 250), eye = G.cam.position.y - H(p.x, p.z), h0 = b.head; key('KeyD', 1); go(0, 25); const lean = b.lean, turned = h0 - b.head; key('KeyD', 0); key('KeyW', 0);
+          const v = b.v, x = p.x, z = p.z; key('Space', 1); go(0, 60); key('Space', 0); return {far, top, eye, lean, turned, v, stop: b.v, brake: Math.hypot(p.x - x, p.z - z)}; }""")
+        check(r['far'] > 20 and 3 < r['top'] < 9.7, f'{kind}: rides at a believable speed', f"{r['top'] * 3.6:.0f} km/h")
+        check(r['lean'] > .03 and r['turned'] > .3, f'{kind}: steers right and leans into it', f"{r['turned']:.2f} rad, lean {r['lean']:.2f}")
+        check(r['stop'] < .05 and r['brake'] < 8, f'{kind}: brakes to a stop', f"{r['brake']:.1f} m from {r['v'] * 3.6:.0f} km/h")
+        r = page.evaluate("""() => { const n = all().length; key('KeyW', 1); adv(20); key('KeyW', 0); tap('a0'); adv(80); const p = G.p, x = p.x, z = p.z, o = all().filter(o => o.ride && !o.slot && !o.turn).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+          return {off: !G.bike, added: all().length - n, gap: o ? Math.hypot(o.x - x, o.z - z) : 99, y: p.y, again: up()}; }""")
+        check(r['off'] and r['added'] == 1 and .3 < r['gap'] < 1.6 and r['y'] < .3 and r['again'] == label, f'{kind}: get off anywhere and it waits there', f"{r['gap']:.2f} m away")
+    r = page.evaluate("""async () => { await fetchBike('city'); const s = [...slots()].filter(s => !s.bike).sort((a, b) => Math.hypot(a.x - G.p.x, a.z - G.p.z) - Math.hypot(b.x - G.p.x, b.z - G.p.z))[0];
+      G.p.x = s.x - Math.sin(s.yaw) * 1.2; G.p.z = s.z - Math.cos(s.yaw) * 1.2; tap('a0'); adv(40); return !G.bike && !!s.bike; }""")
+    check(r, 'a city bicycle left at a free dock goes back into it')
+    r = page.evaluate("""async () => { await fetchBike('own'); const b = G.bike, p = G.p; let worst = 0, stuck = 0, seed = 5; const c = city(); key('KeyW', 1);
+      for (let i = 0; i < 6000; i++) { if (i % 90 == 0) { seed = (seed * 16807) % 2147483647; b.head = seed % 628 / 100; } const x = p.x, z = p.z; G.step(.04);
+        worst = Math.max(worst, Math.hypot(p.x - x, p.z - z)); const q = {x: p.x, z: p.z}; if (W.city.pushOut(q, .2) && Math.hypot(q.x - p.x, q.z - p.z) > .25) stuck++; }
+      key('KeyW', 0); return {worst, stuck, there: !!G.bike}; }""")
+    check(r['there'] and r['stuck'] == 0, 'four minutes of riding into things never ends inside a wall', f"{r['stuck']} steps inside")
+    r = page.evaluate("""async () => { await track(60); const b = G.bike, p = G.p, fx = Math.sin(b.head), fz = Math.cos(b.head), w = peds[0]; b.v = 5; key('KeyW', 1); key('KeyB', 1); key('KeyB', 0); const rang = G.time - b.ring < .2; let near = 9;
+      w.x = p.x + fx * 9 + fz * .2; w.z = p.z + fz * 9 - fx * .2; w.v = 0; for (let i = 0; i < 60; i++) { G.step(.04); near = Math.min(near, Math.hypot(w.x - p.x, w.z - p.z)); } key('KeyW', 0); return {rang, near}; }""")
+    check(r['rang'] and r['near'] > .75, 'the bell rings and a walker steps aside', f"{r['near']:.2f} m")
+    r = page.evaluate("""async () => { const b = G.bike, p = G.p; let gap = 99, seen = 0;
+      for (let t = 0; t < 4000 && seen < 4; t++) { G.step(.04); const c = cars.find(c => c.on && c.on === c.lane && c.lane.len - c.s > 45 && c.v > 6 && c.age > 2 && !(c.used)); if (!c) continue; c.used = seen++;
+        p.x = c.x + Math.sin(c.yaw) * 22; p.z = c.z + Math.cos(c.yaw) * 22; b.head = c.yaw; b.v = 0; const go = [p.x, p.z];
+        for (let i = 0; i < 100; i++) { b.v = 0; G.step(.04); gap = Math.min(gap, Math.hypot(c.x - go[0], c.z - go[1])); } }
+      return [seen, gap]; }""")
+    check(r[0] >= 3 and r[1] > 2.4, 'cars stop behind the rider', f'closest {r[1]:.1f} m, {r[0]} cars')
+    r = page.evaluate("""async () => { leaveBike(G); G.go(LANDMARKS[0]); await G.settle(); let seen = new Set(), idle = 0, far = 0, n = 0; const at = riders.map(r => [r.x, r.z]);
+      for (let i = 0; i < 4000; i++) { G.step(.05); if (i % 200 == 199) riders.forEach((r, j) => { if (r.line) { n++; if (Math.hypot(r.x - at[j][0], r.z - at[j][1]) < 1) idle++; const q = {x: r.x, z: r.z}; if (W.city.pushOut(q, .1)) far++; } at[j] = [r.x, r.z]; }); }
+      return {n, idle, far, on: riders.filter(r => r.line).length}; }""")
+    check(r['on'] >= 6 and r['idle'] < .2 * r['n'] and r['far'] == 0, 'the other riders keep moving and stay out of walls', r)
+
+
+def phone(page):
+    """The same ride with thumbs on an upright phone."""
+    phone = open_game(page.context.browser, page.url, width=390, height=844, mobile=True)
+    phone.evaluate(BIKES)
+    r = phone.evaluate("""async () => { const o = all().filter(o => o.k == 'scooter').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; G.go({sx: o.x - Math.sin(o.yaw), sz: o.z - Math.cos(o.yaw), yaw: o.yaw}); await G.settle(); adv(6);
+      const label = up(); tap('a0'); adv(4); await track(100); const c = document.getElementById('c'), ev = (t, x, y) => c.dispatchEvent(new PointerEvent(t, {pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true}));
+      ev('pointerdown', 90, 650); ev('pointermove', 90, 600); adv(60); const v = G.bike.v, h = G.bike.head; ev('pointermove', 125, 612); adv(12); const t = h - G.bike.head; ev('pointermove', 90, 700); adv(40); const s = G.bike.v; ev('pointerup', 90, 700); adv(4);
+      const stick = !document.getElementById('stick').hidden; tap('a0'); adv(10); return {label, v, t, s, stick, off: !G.bike}; }""")
+    check(r['label'] == 'Take the scooter' and r['v'] > 2.5 and r['t'] > .1 and r['s'] <= .05 and r['stick'] and r['off'], 'phone: the stick rides, steers and brakes a scooter, the button takes and leaves it', {k: round(v, 2) if isinstance(v, float) else v for k, v in r.items()})
+
+
+def eras(page):
+    """Rental bicycles from 2016, scooters from 2019; before that a few private bicycles."""
+    for year, want in ((1992, ['own']), (2000, ['own']), (2017, ['city', 'own']), (2026, ['city', 'own', 'scooter'])):
+        old = open_game(page.context.browser, page.url + f'&year={year}', start=False)
+        r = old.evaluate("() => { const a = [...standing.values()].flat().filter(o => o.ride); return [[...new Set(a.map(o => o.k))].sort(), a.length, [...new Set(riders.map(r => r.kind))].sort()]; }")
+        check(r[0] == want and r[2] == want, f'{year}: the right bicycles and scooters stand about', f'{r[1]} in all')
+        old.context.close()
+
+
+SECTIONS = {'rides': rides, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'bikes': bikes, 'phone': phone, 'eras': eras}
 if len(sys.argv) != 2:      # several sections: one process each, side by side
     names = sys.argv[1:] or list(SECTIONS)
     runs = [subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in names]

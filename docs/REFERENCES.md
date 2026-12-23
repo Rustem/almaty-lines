@@ -37,6 +37,9 @@ Re-check anything the game states to players; these were gathered quickly from w
 
 ## Assets
 
+Bicycles, scooters, docks and riders are drawn in code (`src/bikeforms.js`) from the photos credited in
+`reference/bikes-scooters/CREDITS.md`, without names or emblems.
+
 Everything in the prototype is generated in code: all textures are painted on canvases at load
 time, all models are built from boxes and lathes, and the sound and the promo music
 (`tools/reel/music.py`) are synthesised. Fonts are Unbounded and Golos Text from Google Fonts

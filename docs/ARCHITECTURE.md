@@ -14,11 +14,13 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/places.js` | The sights: position, where you arrive, text. |
 | `src/landmarks/` | Places modelled by hand, one file each (`kbtu.js` is the example); `index.js` explains the format. |
 | `src/transport.js` | Lines, stops, rails and wires, vehicle bodies and interiors, `Vehicle`, arrival prediction. |
+| `src/bikes.js` | Bicycles and scooters: where they stand, the player's ride (`G.bike`), other riders. |
+| `src/bikeforms.js` | Their shapes: bicycles, scooter, dock, riders, the player's hands, and the one material for all. |
 | `src/koktobe.js` | Gondola on its real line, hilltop park, TV tower. |
 | `src/city.js` | `Batch` mesh builder, painted textures and materials. `buildCity()` is **no longer used**: it is the source of the prototype's landmark models until each is moved to its real place. |
 | `src/game.js` | Renderer, sky, light, plants, input, player, riding, HUD, map, sound, frame loop, boot. `plant()` fills a chunk. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
-| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json). |
+| `tools/osm/` | `fetch.mjs` (downloads, once), `bake.py` (city.json and chunks), `net.py` (net.json), `bikes.py` (bikes.json, after `bake.py`). |
 | `poc/` | The original prototype, untouched. |
 
 Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it as its own change, comparing screenshots.
@@ -39,6 +41,9 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 - **From OpenStreetMap:** streets, names, footprints, trees, signals, metro and gondola line, trolleybus 19, 5 and 1.
 - **From open elevation data:** ground heights, smoothed.
 - **Estimated:** 67% of building heights, 41% of street widths, gondola pylons, trolleybus 1's way back along Tole Bi.
+- **Bicycles:** station, rack and cycle path positions are OpenStreetMap's. Estimated: scooter bays and their paint, how
+  full anything is, all sizes, the scooter's colour, and that the stations of 2016 still work (sources say they stopped
+  in 2023).
 - **Placeholder:** the tram's route and stops (waits for `docs/research/tram-history.md`), bus 2, building facades,
   every landmark's appearance, the hilltop park's layout, the mountain skyline.
 - Lines are edited in `data/facts/lines.json`; run `tools/osm/net.py`, then `tools/calibrate.py`.
@@ -57,6 +62,10 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
   from curvature, stops, signals, a following distance, and doors that wait for a player in the
   doorway. The player inside a vehicle has a real local position (`G.ride.lx`, `lz`) and collides
   with seat and wall boxes (`userData.walls`), so interiors are walkable while moving.
+- **Bicycles** (`bikes.js`): everything standing lives in one grid (`standing`); the nearest are copied into a few
+  instanced meshes every 7 m, so taking or leaving one is moving an entry and `dirty = true`. Speed comes from watts per
+  kilogram against rolling, air and the real slope. Cyclists' legs turn in the vertex shader. Other riders follow cycle
+  paths, else the street edge; cars see them through `G.riders`. Years: docks from 2016, scooters from 2019.
 - **`arrivals()`**: predicts seconds to each stop from distance, stops and junctions on the way.
   The three constants per line were fitted by `tools/calibrate.py` against the simulation. Refit
   them whenever routes, speeds or signals change.
@@ -94,7 +103,7 @@ the game deterministically:
 
 `G.start()`, `G.step(dt)`, `G.render()`, `G.visible()`, `G.hud()`, `G.reflect()`,
 `G.undergrowth()`, `G.go({sx, sz, yaw, top})`, `G.setTod(0..3, true)`, `G.boardV(vehicle, drive)`,
-`G.p` (player), `G.ride`, `G.gon`, `G.renderer.info.render`. Opening the page with `?test` also puts `fleet`,
+`G.p` (player), `G.ride`, `G.gon`, `G.bike`, `G.renderer.info.render`. Opening the page with `?test` also puts `fleet`,
 `stops`, `paths`, `cabins`, `LANDMARKS`, `KT` and a few more on `window` (see the end of `src/game.js`). Keep an equivalent of
 these hooks through any restructuring; the tests and the promo-video tool depend on them.
 
