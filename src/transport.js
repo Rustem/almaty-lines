@@ -561,7 +561,7 @@ const poles = [],
   })();
 /* arrivals: seconds until each vehicle reaches a stop, from its distance, the stops on the way and
    the junctions. The three rates per line were fitted to the game's own traffic (about 9 s off on average). */
-const RATE = { tram: [0.115, 12.27, 3.43], trolley: [0.099, 13.88, 5.76], bus: [0.1, 14.0, 4.38] };
+const RATE = { tram: [0.114, 11.54, 4.32], trolley: [0.101, 12.18, 5.83], bus: [0.106, 12.77, 2.46] };
 function arrivals(q) {
   const p = q.path,
     r = RATE[p.line],
