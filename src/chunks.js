@@ -245,7 +245,9 @@ export class City {
       const r = await fetch(`data/c/${c.k}.json`);
       if (!r.ok) throw new Error(r.status);
       c.d = await r.json();
-      c.d.buildings = c.d.buildings.filter((q) => !this.replaced.has(q.id));
+      c.d.buildings = c.d.buildings.filter(
+        (q) => !this.replaced.has(q.id) && !this.clear?.(c.x + q.p[0] / 10, c.z + q.p[1] / 10),
+      );
     } catch (e) {
       setTimeout(() => (c.asked = false), 3000); // offline or a hiccup: try again
     }
@@ -290,7 +292,7 @@ export class City {
     this.parent.remove(c[k]);
     c[k].traverse((m) => {
       if (m.isInstancedMesh) m.dispose();
-      else if (m.isMesh && !m.userData.shared) m.geometry.dispose();
+      else if (m.isMesh || m.isPoints) m.geometry.dispose();
     });
     c[k] = null;
     if (k === 'nearG') c.solid = c.low = null;

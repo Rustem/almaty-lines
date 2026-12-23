@@ -8,8 +8,8 @@ import numpy as np
 from harness import game
 
 with game() as page:
-    data = page.evaluate("""() => { Object.assign(G.p, {x: 590, z: -690}); const out = {tram: [], trolley: [], bus: []}, open = [];
-      for (let i = 0; i < 30000; i++) { G.time += .05; for (const v of fleet) v.update(.05, G);
+    data = page.evaluate("""() => { Object.assign(G.p, {x: -40, z: -99}); const out = {tram: [], trolley: [], bus: []}, open = [];
+      for (let i = 0; i < 16000; i++) { G.time += .05; for (const v of fleet) v.update(.05, G); updateCars(.05, G);
         if (i % 400 == 0) for (const v of fleet) for (const q of v.path.stops) { const d = v.path.ahead(v.s, q.s); if (d < 5 || d > 1700) continue;
           const n = v.path.stops.filter(s => v.path.ahead(v.s, s.s) < d - 2).length, g = v.path.gates.filter(s => v.path.ahead(v.s, s.s) < d).length;
           open.push([v, q, G.time, d, n, g, Math.max(0, v.dwell)]); }

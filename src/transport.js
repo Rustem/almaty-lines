@@ -1,25 +1,10 @@
 /* Almaty Lines - rails, wires, stops, vehicles, cars and walkers */
 import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
-import {
-  RIVER_X,
-  NS,
-  EW,
-  BX0,
-  BX1,
-  BZ0,
-  BZ1,
-  rnd,
-  rr,
-  pick,
-  Batch,
-  canvasTex,
-  solid,
-  pushOut,
-  onBridge,
-  blocks,
-  intersections,
-} from './city.js';
+import { H, map, nearestRoad, net } from './map.js';
+import { groundAt, hold, on, pushOut } from './world.js';
+import { buildCars as carsOn, carMesh, cars, updateCars as moveCars, walkOn } from './streets.js';
+import { rnd, rr, pick, Batch, canvasTex, solid } from './city.js';
 import { TOPWALK } from './koktobe.js';
 
 const RED = '#c0322a',
@@ -66,50 +51,20 @@ const LINES = {
   },
 };
 
-/* closed path resampled every metre, with speed limits, stops and signal lines */
+/* A closed line from net.json, resampled every metre, with speed limits, stops and signal lines */
 class Path {
-  constructor(line, corners, name) {
-    this.line = line;
-    this.name = name;
-    const raw = [],
-      n = corners.length;
-    for (let i = 0; i < n; i++) {
-      const [px, pz] = corners[(i + n - 1) % n],
-        [x, z, r] = corners[i],
-        [qx, qz] = corners[(i + 1) % n];
-      const a = Math.hypot(px - x, pz - z),
-        b = Math.hypot(qx - x, qz - z),
-        ux = (px - x) / a,
-        uz = (pz - z) / a,
-        vx = (qx - x) / b,
-        vz = (qz - z) / b;
-      const cos = clamp(ux * vx + uz * vz, -1, 1),
-        th = Math.acos(cos);
-      if (Math.PI - th < 0.02) {
-        raw.push([x, z]);
-        continue;
-      }
-      let t = Math.min(r / Math.tan(th / 2), a * 0.49, b * 0.49);
-      const R = t * Math.tan(th / 2),
-        bx = ux + vx,
-        bz = uz + vz,
-        bl = Math.hypot(bx, bz),
-        cx = x + ((bx / bl) * R) / Math.sin(th / 2),
-        cz = z + ((bz / bl) * R) / Math.sin(th / 2);
-      const a0 = Math.atan2(z + uz * t - cz, x + ux * t - cx);
-      let a1 = Math.atan2(z + vz * t - cz, x + vx * t - cx),
-        d = a1 - a0;
-      while (d > Math.PI) d -= 2 * Math.PI;
-      while (d < -Math.PI) d += 2 * Math.PI;
-      const k = Math.max(4, Math.ceil((Math.abs(d) * R) / 1));
-      for (let j = 0; j <= k; j++) raw.push([cx + Math.cos(a0 + (d * j) / k) * R, cz + Math.sin(a0 + (d * j) / k) * R]);
-    }
-    raw.push(raw[0]);
+  constructor(L) {
+    const S = LINES[L.mode],
+      pts = L.p;
+    this.line = L.mode;
+    this.name = `${S.kind} ${L.no}`;
     this.p = [];
     let carry = 0;
-    for (let i = 0; i < raw.length - 1; i++) {
-      const [x, z] = raw[i],
-        [X, Z] = raw[i + 1],
+    for (let i = 0; i < pts.length; i += 2) {
+      const x = pts[i],
+        z = pts[i + 1],
+        X = pts[(i + 2) % pts.length],
+        Z = pts[(i + 3) % pts.length],
         l = Math.hypot(X - x, Z - z);
       let s = carry;
       while (s < l) {
@@ -118,8 +73,8 @@ class Path {
       }
       carry = s - l;
     }
-    this.len = this.p.length;
-    const N = this.len;
+    const N = (this.len = this.p.length),
+      k = N / L.len;
     this.v = new Float32Array(N);
     for (let i = 0; i < N; i++) {
       const h0 = this.dir(i - 4),
@@ -128,15 +83,31 @@ class Path {
       if (d > Math.PI) d = 2 * Math.PI - d;
       this.v[i] = d < 0.03 ? 99 : clamp(1.75 / Math.sqrt(d / 8), 3.2, 99);
     }
-    this.gates = [];
-    let inside = null;
-    for (let i = 0; i < N; i++) {
-      const [x, z] = this.p[i],
-        q = intersections.find((q) => Math.abs(q.x - x) < q.n.hw + 6.5 && Math.abs(q.z - z) < q.e.hw + 6.5);
-      if (q && q !== inside) this.gates.push({ s: i, ns: Math.abs(Math.cos(this.dir(i - 1))) > 0.7 });
-      inside = q;
-    }
-    this.stops = [];
+    this.gates = L.gates.map(([s, phase]) => ({ s: Math.round(s * k) % N, ns: phase === 0 }));
+    this.stops = L.stops.map(([n, s]) => {
+      const i = Math.round(s * k) % N;
+      return {
+        name: n[2] || n[1] || n[0] || 'Stop',
+        kk: n[0],
+        ru: n[1],
+        s: i,
+        x: this.p[i][0],
+        z: this.p[i][1],
+        yaw: this.dir(i),
+        wait: 2 + ((rnd() * 5) | 0),
+        path: this,
+      };
+    });
+    const ends = [this.stops[0], this.stops[this.stops.length >> 1]].map((q) => (q?.kk || q?.name || '').toUpperCase());
+    this.S = { ...S, no: L.no, head: `${L.no} · ${ends.join(' – ')}`, n: Math.max(3, Math.round(N / 2100)) };
+  }
+  /* metres from the line to the right-hand kerb */
+  kerb(i) {
+    const [x, z] = this.p[((i % this.len) + this.len) % this.len],
+      d = this.dir(i),
+      q = nearestRoad(x, z, 16, (s) => s.k !== 'pedestrian');
+    if (!q) return 2;
+    return clamp(q.road.w / 2 - ((q.x - x) * Math.cos(d) - (q.z - z) * Math.sin(d)), 1.6, 14);
   }
   dir(i) {
     const N = this.p.length,
@@ -158,24 +129,6 @@ class Path {
   ahead(from, to) {
     return (((to - from) % this.len) + this.len) % this.len;
   }
-  addStop(name, x, z) {
-    const N = this.len,
-      d = this.p.map((q) => Math.hypot(q[0] - x, q[1] - z));
-    for (let i = 0; i < N; i++)
-      if (d[i] < 17 && d[i] <= d[(i + 1) % N] && d[i] < d[(i + N - 1) % N]) {
-        if (!this.stops.some((q) => Math.abs(q.s - i) < 12))
-          this.stops.push({
-            name,
-            s: i,
-            x: this.p[i][0],
-            z: this.p[i][1],
-            yaw: this.dir(i),
-            wait: 2 + ((rnd() * 5) | 0),
-            path: this,
-          });
-      }
-    this.stops.sort((a, b) => a.s - b.s);
-  }
   nearest(x, z) {
     let m = 1e9,
       k = 0;
@@ -189,130 +142,36 @@ class Path {
     return k;
   }
 }
-/* keep-right loop around the given corner junctions */
-function loop(c, rev) {
-  if (rev) c = [...c].reverse();
-  const n = c.length,
-    seg = c.map((p, i) => {
-      const q = c[(i + 1) % n],
-        ns = p[0] === q[0],
-        dx = Math.sign(q[0] - p[0]),
-        dz = Math.sign(q[1] - p[1]),
-        off = !ns && p[1] === 650 ? 14.2 : 5.1;
-      return { ns, v: ns ? p[0] - dz * off : p[1] + dx * off };
-    });
-  return c.map((p, i) => {
-    const a = seg[(i + n - 1) % n],
-      b = seg[i];
-    return [a.ns ? a.v : b.v, a.ns ? b.v : a.v, 9];
-  });
-}
 const paths = [],
   stops = [];
 function buildPaths() {
-  const g = 1.7,
-    r = 15.4,
-    q = 12;
-  paths.push(
-    new Path(
-      'tram',
-      [
-        [-600 + g, 200 + g, r],
-        [-600 + g, -300 + g, q],
-        [560, -300 + g, 14],
-        [572, -288, 12],
-        [592, -288, 11],
-        [592, -312, 11],
-        [572, -312, 12],
-        [560, -300 - g, 14],
-        [-600 - g, -300 - g, r],
-        [-600 - g, 200 - g, q],
-        [-862, 200 - g, 14],
-        [-874, 188, 12],
-        [-894, 188, 11],
-        [-894, 212, 11],
-        [-874, 212, 12],
-        [-862, 200 + g, 14],
-      ],
-      'Tram 4',
-    ),
-  );
-  const T = [
-      [500, 400],
-      [500, -600],
-      [-100, -600],
-      [-100, 400],
-    ],
-    U = [
-      [100, 0],
-      [-840, 0],
-      [-840, 650],
-      [-400, 650],
-      [-400, 520],
-      [100, 520],
-    ];
-  for (const k of [0, 1]) paths.push(new Path('trolley', loop(T, k), 'Trolleybus 9'));
-  for (const k of [0, 1]) paths.push(new Path('bus', loop(U, k), 'Bus 2'));
-  const S = {
-    tram: [
-      ['Dostyk Ave (Lenina)', 455, -300],
-      ['Kunaev St (Karla Marksa)', 250, -300],
-      ['Nazarbayev Ave (Furmanova)', 55, -300],
-      ['KBTU · Old Square', -50, -300],
-      ['Zheltoksan St (Mira)', -250, -300],
-      ['Seifullin Ave', -445, -300],
-      ['Bogenbai Batyr St', -600, -150],
-      ['Zhambyl St', -600, 50],
-      ['Vesnovka embankment', -670, 200],
-      ['Baizakov St', -800, 200],
-    ],
-    trolley: [
-      ['Abay – Lenina', 500, 345],
-      ['Shevchenko St', 500, 150],
-      ['Kabanbai Batyr St', 500, -50],
-      ['Tole Bi St', 500, -250],
-      ['Panfilov Park', 500, -500],
-      ['Gogol – Kunaev', 250, -600],
-      ['Gogol – Panfilov', 50, -600],
-      ['TsUM', -100, -550],
-      ['KBTU', -100, -350],
-      ['Kabanbai Batyr – Opera', -100, 50],
-      ['Kurmangazy St', -100, 250],
-      ['Nazarbayev Ave', 55, 400],
-      ['Academy of Sciences', 350, 400],
-    ],
-    bus: [
-      ['Opera House', -30, 0],
-      ['Zheltoksan St (Mira)', -250, 0],
-      ['Masanchi St', -550, 0],
-      ['Vesnovka · Kabanbai Batyr', -665, 0],
-      ['Shevchenko St', -840, 250],
-      ['Circus', -840, 455],
-      ['Bukhar Zhyrau – Baizakov', -795, 650],
-      ['Bukhar Zhyrau · Vesnovka', -665, 650],
-      ['Botanichesky Blvd', -450, 650],
-      ['Satpayev St', -250, 520],
-      ['Republic Square', -50, 520],
-      ['Abay Ave', 100, 450],
-      ['Kurmangazy St', 100, 250],
-      ['Zhambyl St (Dzhambula)', 100, 50],
-    ],
-  };
-  for (const p of paths) {
-    for (const s of S[p.line]) p.addStop(...s);
-    stops.push(...p.stops);
-  }
+  for (const l of net.lines) paths.push(new Path(l));
+  for (const p of paths) stops.push(...p.stops);
 }
 
 /* rails, overhead wires, poles and shelters */
 function buildLineside(world, M) {
   const B = new Batch(),
-    wires = [],
-    w = (a, b) => wires.push(...a, ...b),
-    poles = new Set();
+    wires = new Map(), // by map square, so that far ones are not drawn
+    w = (a, b) => {
+      const k = Math.floor(a[0] / 512) + ',' + Math.floor(a[2] / 512);
+      (wires.get(k) || wires.set(k, []).get(k)).push(
+        a[0],
+        a[1] + H(a[0], a[2]),
+        a[2],
+        b[0],
+        b[1] + H(b[0], b[2]),
+        b[2],
+      );
+    },
+    wired = new Set(), // lines that share a street share its wires and poles
+    fresh = (q, r) => {
+      const k = Math.round(q[0] / r) + ',' + Math.round(q[1] / r);
+      return !wired.has(k + '|' + r) && wired.add(k + '|' + r);
+    };
+  B.lift = H;
   for (const p of paths) {
-    const step = 2,
-      N = p.len,
+    const N = p.len,
       tram = p.line === 'tram';
     if (p.line === 'bus') continue;
     const side = (i, o) => {
@@ -320,59 +179,34 @@ function buildLineside(world, M) {
         q = p.p[((i % N) + N) % N];
       return [q[0] - Math.cos(d) * o, q[1] + Math.sin(d) * o];
     };
-    for (let i = 0; i < N; i += step) {
-      const j = Math.min(N, i + step);
-      if (tram)
-        for (const o of [-0.76, 0.76]) {
-          const a = side(i, o - 0.05),
-            b = side(i, o + 0.05),
-            c = side(j, o + 0.05),
-            d = side(j, o - 0.05);
-          B.quad(
-            'plain',
-            [a[0], 0.022, a[1]],
-            [b[0], 0.022, b[1]],
-            [c[0], 0.022, c[1]],
-            [d[0], 0.022, d[1]],
-            [0, 1, 0],
-            '#b9bcc0',
-          );
-          if (i % 4 === 0) {
-            const e = side(i, o - 0.16),
-              f = side(i, o + 0.16),
-              g = side(Math.min(N, i + 4), o + 0.16),
-              h = side(Math.min(N, i + 4), o - 0.16);
-            B.quad(
-              'plain',
-              [e[0], 0.01, e[1]],
-              [f[0], 0.01, f[1]],
-              [g[0], 0.01, g[1]],
-              [h[0], 0.01, h[1]],
-              [0, 1, 0],
-              '#4a4643',
-            );
+    if (tram)
+      for (let i = 0; i < N; i += 2) {
+        const j = Math.min(N, i + 2);
+        for (const o of [-0.76, 0.76])
+          for (const [h, y, c] of [
+            [0.05, 0.03, '#b9bcc0'],
+            [0.16, 0.02, '#4a4643'],
+          ]) {
+            const q = [side(i, o - h), side(i, o + h), side(j, o + h), side(j, o - h)].map((q) => [q[0], y, q[1]]);
+            B.quad('plain', ...q, [0, 1, 0], c);
           }
-        }
+      }
+    for (let i = 0; i < N; i += 5) {
+      if (!fresh(side(i, 0), 4)) continue;
       for (const o of tram ? [0] : [-0.3, 0.3]) {
         const a = side(i, o),
-          b = side(j, o);
+          b = side(Math.min(N, i + 5), o);
         w([a[0], 5.75, a[1]], [b[0], 5.75, b[1]]);
       }
     }
     for (let i = 0; i < N; i += 30) {
-      const d = p.dir(i),
-        straight = Math.abs(Math.sin(2 * d)) < 0.05,
-        q = p.p[i];
-      if (!straight) continue;
-      const off = tram ? 8.1 - 1.7 : 3;
-      if (intersections.some((t) => Math.abs(t.x - q[0]) < 13 && Math.abs(t.z - q[1]) < 13)) continue;
-      if (Math.abs(q[0] - RIVER_X) < 12) continue;
-      const a = side(i, off);
+      const bend = Math.abs(Math.sin(p.dir(i + 6) - p.dir(i - 6)));
+      if (bend > 0.06 || p.gates.some((g) => p.ahead(g.s, i) < 34 || p.ahead(i, g.s) < 6)) continue;
+      const a = side(i, p.kerb(i) + 0.7);
+      if (!fresh(a, 16)) continue;
       B.cyl('plain', a[0], 0, a[1], 0.12, 7, '#6f7b78', 7, 0.08);
-      w(
-        [a[0], 6.7, a[1]],
-        [...side(i, 0)].length ? [side(i, tram ? -1.7 : -0.4)[0], 5.78, side(i, tram ? -1.7 : -0.4)[1]] : a,
-      );
+      const e = side(i, tram ? 0 : -0.4);
+      w([a[0], 6.7, a[1]], [e[0], 5.78, e[1]]);
     }
   }
   for (const s of stops) {
@@ -381,43 +215,41 @@ function buildLineside(world, M) {
       rz = Math.sin(d),
       fx = Math.sin(d),
       fz = Math.cos(d),
-      blvd = Math.abs(s.z) > 630,
-      hw = blvd ? 19 - 14.2 : s.path.line === 'tram' ? 7 - 1.7 : 1.9,
-      o = hw + 6.2;
-    s.sx = s.x + rx * (hw + 3.6);
-    s.sz = s.z + rz * (hw + 3.6);
+      hw = s.path.kerb(s.s),
+      o = hw + 2.6;
+    s.sx = s.x + rx * (hw + 0.9);
+    s.sz = s.z + rz * (hw + 0.9);
     s.rx = rx;
     s.rz = rz;
+    s.hw = hw;
     const cx = s.x + rx * o,
       cz = s.z + rz * o,
-      L = 2.2,
-      c = LINES[s.path.line].color;
-    const ew = Math.abs(fx) > 0.5,
-      bx = (f, y, r, sf, sy, sr, col, m = 'plain') => {
-        const x = cx + fx * f + rx * r,
-          z = cz + fz * f + rz * r;
-        ew ? B.box(m, x, y, z, sf, sy, sr, col) : B.box(m, x, y, z, sr, sy, sf, col);
-      };
-    bx(0, 0.14, 0.9, 4.6, 0.75, 0.06, '#6f8a88');
-    bx(0, 0.95, 0.9, 4.4, 1.35, 0.03, '#a9bcbd');
-    for (const f of [-2.2, -0.75, 0.75, 2.2]) bx(f, 0.14, 0.92, 0.07, 2.35, 0.08, '#55625f');
-    bx(0, 1.25, 0.86, 1.1, 0.8, 0.03, '#f1ead8');
-    bx(0, 1.8, 0.845, 1.1, 0.2, 0.03, c);
-    bx(0, 2.45, 0.1, 5, 0.14, 2, c);
-    for (const f of [-2.2, 2.2]) bx(f, 0.14, -0.6, 0.09, 2.35, 0.09, '#7c8583');
-    bx(0, 0.55, 0.55, 3.4, 0.1, 0.45, '#9b6b3e');
-    for (const f of [-1.4, 1.4]) bx(f, 0.14, 0.55, 0.1, 0.42, 0.4, '#5b5b58');
-    const px = s.x + rx * (hw + 0.8) + fx * 4,
-      pz = s.z + rz * (hw + 0.8) + fz * 4;
+      c = s.path.S.color;
+    s.quiet = !fresh([cx, cz], 26); // another line already put a shelter here
+    const bx = (f, y, r, sf, sy, sr, col, m = 'plain') => B.box(m, -r, y, f, sr, sy, sf, col);
+    if (!s.quiet) {
+      B.at(cx, cz, d);
+      bx(0, 0.14, 0.9, 4.6, 0.75, 0.06, '#6f8a88');
+      bx(0, 0.95, 0.9, 4.4, 1.35, 0.03, '#a9bcbd');
+      for (const f of [-2.2, -0.75, 0.75, 2.2]) bx(f, 0.14, 0.92, 0.07, 2.35, 0.08, '#55625f');
+      bx(0, 1.25, 0.86, 1.1, 0.8, 0.03, '#f1ead8');
+      bx(0, 1.8, 0.845, 1.1, 0.2, 0.03, c);
+      bx(0, 2.45, 0.1, 5, 0.14, 2, c);
+      for (const f of [-2.2, 2.2]) bx(f, 0.14, -0.6, 0.09, 2.35, 0.09, '#7c8583');
+      bx(0, 0.55, 0.55, 3.4, 0.1, 0.45, '#9b6b3e');
+      for (const f of [-1.4, 1.4]) bx(f, 0.14, 0.55, 0.1, 0.42, 0.4, '#5b5b58');
+      B.at();
+      for (const f of [-2, -1, 0, 1, 2]) {
+        const X = cx + rx * 0.9 + fx * f,
+          Z = cz + rz * 0.9 + fz * f;
+        solid(X - 0.5, Z - 0.1, X + 0.5, Z + 0.1);
+      }
+    }
+    const px = s.x + rx * (hw + 0.6) + fx * (s.quiet ? 5.4 : 4),
+      pz = s.z + rz * (hw + 0.6) + fz * (s.quiet ? 5.4 : 4);
     B.cyl('plain', px, 0, pz, 0.045, 3, '#d8dbdc', 6);
     s.signX = px;
     s.signZ = pz;
-    solid(
-      cx + rx * 0.9 - Math.abs(fx) * 2.3 - 0.1,
-      cz + rz * 0.9 - Math.abs(fz) * 2.3 - 0.1,
-      cx + rx * 0.9 + Math.abs(fx) * 2.3 + 0.1,
-      cz + rz * 0.9 + Math.abs(fz) * 2.3 + 0.1,
-    );
     const t = canvasTex(
       256,
       160,
@@ -429,10 +261,10 @@ function buildLineside(world, M) {
         g.fillStyle = '#fff';
         g.font = '800 80px Unbounded,Arial';
         g.textAlign = 'center';
-        g.fillText({ tram: 'T', trolley: 'Ш', bus: 'A' }[s.path.line] + LINES[s.path.line].no, W / 2, 76);
+        g.fillText({ tram: 'T', trolley: 'Ш', bus: 'A' }[s.path.line] + s.path.S.no, W / 2, 76);
         g.fillStyle = '#1c1c1c';
         g.font = '700 25px "Golos Text",Arial';
-        g.fillText(s.name, W / 2, 132, 244);
+        g.fillText(s.kk || s.name, W / 2, 132, 244);
       },
       false,
     );
@@ -440,28 +272,31 @@ function buildLineside(world, M) {
       back = new THREE.Mesh(signGeo, m.material);
     back.rotation.y = Math.PI;
     m.add(back);
-    m.position.set(px, 2.75, pz);
+    m.position.set(px, H(px, pz) + 2.75, pz);
     m.rotation.y = d + Math.PI;
     world.add(m);
     s.sign = m;
     {
       const h = new THREE.Group();
       s.led = h;
-      h.position.set(cx - fx * 0 - rx * 0.75, 2.02, cz - rz * 0.75);
+      h.position.set(cx - rx * 0.75, H(cx, cz) + 2.02, cz - rz * 0.75);
       h.rotation.y = Math.atan2(-rx, -rz);
       world.add(h);
       h.visible = false;
     }
   }
   B.build(M, world);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
-  world.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x23282a })));
+  const wm = new THREE.LineBasicMaterial({ color: 0x23282a });
+  for (const a of wires.values()) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
+    world.add(new THREE.LineSegments(g, wm));
+  }
 }
 const signGeo = new THREE.PlaneGeometry(1.1, 0.69);
 /* arrivals: seconds until each vehicle reaches a stop, from its distance, the stops on the way and
-   the junctions. The three rates per line were fitted to the game's own traffic (about 7 s off on average). */
-const RATE = { tram: [0.2, 10.36, -0.61], trolley: [0.099, 18.15, 5.27], bus: [0.131, 13.54, 4.61] };
+   the junctions. The three rates per line were fitted to the game's own traffic (about 9 s off on average). */
+const RATE = { tram: [0.088, 17.07, 8.96], trolley: [0.099, 13.98, 5.62], bus: [0.103, 11.39, 3.52] };
 function arrivals(q) {
   const p = q.path,
     r = RATE[p.line],
@@ -490,9 +325,8 @@ const towards = (q) => {
 
 /* ---------- vehicle bodies. Local axes: +z forward, -x is the kerb (door) side ---------- */
 const VMat = {};
-function vehicleMesh(kind) {
-  const S = LINES[kind],
-    L = S.L,
+function vehicleMesh(kind, S) {
+  const L = S.L,
     H = L / 2,
     W = 1.25,
     B = new Batch(false),
@@ -900,7 +734,7 @@ class Vehicle {
   constructor(path, s, world) {
     this.path = path;
     this.kind = path.line;
-    this.S = LINES[path.line];
+    this.S = path.S;
     this.s = s;
     this.v = 0;
     this.x = this.z = this.yaw = 0;
@@ -911,7 +745,7 @@ class Vehicle {
     this.free = false;
     this.blend = 0;
     this.pax = 3 + ((rnd() * 6) | 0);
-    this.g = vehicleMesh(this.kind);
+    this.g = vehicleMesh(this.kind, this.S);
     this.g.rotation.order = 'YXZ';
     world.add(this.g);
     this.pickNext();
@@ -960,8 +794,15 @@ class Vehicle {
       this.z = z;
       this.yaw = y;
     }
-    this.g.position.set(this.x, 0, this.z);
-    this.g.rotation.y = this.yaw;
+    const l = this.S.L * 0.36,
+      sn = Math.sin(this.yaw) * l,
+      cs = Math.cos(this.yaw) * l,
+      f = H(this.x + sn, this.z + cs),
+      b = H(this.x - sn, this.z - cs);
+    this.y = (f + b) / 2; // ground height under the middle
+    this.grade = (f - b) / (2 * l);
+    this.g.position.set(this.x, this.y, this.z);
+    this.g.rotation.set(-Math.atan(this.grade), this.yaw, 0);
     for (const d of this.g.userData.doors) {
       d.position.z = d.userData.z + d.userData.dz * this.door;
       d.position.x = -1.28 - Math.min(0.05, this.door * 0.3);
@@ -1035,10 +876,7 @@ class Vehicle {
           const [a, b] = this.toLocal(G.p.x, G.p.z);
           if (G.ride || Math.abs(a) > 18 || b < -9) this.req = null;
           d = Math.max(0, b - 0.2);
-        } else if (
-          intersections.some((q) => Math.abs(q.x - this.x) < q.n.hw + H && Math.abs(q.z - this.z) < q.e.hw + H)
-        )
-          d = 99;
+        } else if (p.gates.some((g) => p.ahead(g.s, this.s + H) < 34 || p.ahead(this.s + H, g.s) < 1)) d = 99;
         if (this.req) {
           lim = Math.min(lim, brake(d));
           if (d < 0.6 && this.v < 0.12) {
@@ -1088,7 +926,17 @@ class Vehicle {
         this.bell = G.time;
         G.sound?.(this.kind === 'tram' ? 'bell' : 'horn', this);
       }
-      for (const o of fleet) if (o.free) chk(o.x, o.z, 2.6);
+      for (const o of fleet) {
+        if (o === this || Math.abs(o.x - this.x) + Math.abs(o.z - this.z) > 60) continue;
+        if (o.free) chk(o.x, o.z, 2.6);
+        else if (o.path !== p && Math.cos(o.yaw - this.yaw) > 0.7) {
+          o.local(0, -o.S.L / 2, _a);
+          chk(_a.x, _a.z, 0.8);
+        }
+      }
+      for (const o of cars)
+        if (Math.abs(o.x - this.x) + Math.abs(o.z - this.z) < 45 && Math.cos(o.yaw - this.yaw) > 0.6)
+          chk(o.x, o.z, 1.2);
       if (this.door > 0.02) lim = 0;
       this.v = this.v < lim ? Math.min(lim, this.v + this.S.acc * dt) : Math.max(lim, this.v - 3.2 * dt);
       this.s = (this.s + this.v * dt) % p.len;
@@ -1124,18 +972,10 @@ class Vehicle {
       this.yaw -= ((this.v * Math.tan(st)) / wb) * dt;
       this.x += Math.sin(this.yaw) * this.v * dt;
       this.z += Math.cos(this.yaw) * this.v * dt;
-      let bad = Math.abs(this.x - RIVER_X) < 11.5 && !onBridge(this.x, this.z);
+      let bad = false;
       for (const q of [-H + 1.3, 0, H - 1.3]) {
         const p = this.local(0, q);
-        if (
-          pushOut(p, 1.25) ||
-          p.x < BX0 + 6 ||
-          p.x > BX1 - 6 ||
-          p.z < BZ0 + 6 ||
-          p.z > BZ1 - 6 ||
-          (Math.abs(p.x - RIVER_X) < 10.5 && !onBridge(p.x, p.z))
-        )
-          bad = true;
+        if (pushOut(p, 1.25) || hold(p, map) || on('water', p.x, p.z)) bad = true;
       }
       if (bad) {
         this.x = x0;
@@ -1173,10 +1013,7 @@ class Vehicle {
 const beamGeo = new THREE.PlaneGeometry(7, 14).rotateX(-Math.PI / 2).rotateY(Math.PI);
 
 /* ---------- cars ---------- */
-const parked = [],
-  cars = [],
-  lanes = new Map();
-let carMesh;
+let carGeo;
 function buildCars(world, n) {
   const B = new Batch(false),
     w = '#fff',
@@ -1215,138 +1052,15 @@ function buildCars(world, n) {
   }
   const t = new THREE.Group(),
     [m] = B.build(VMat, t);
-  carMesh = new THREE.InstancedMesh(m.geometry, VMat.car, n);
-  // parked along the quiet streets
-  parked.geo = m.geometry;
-  let q = 5;
-  const pr = () => (q = (q * 1664525 + 1013904223) >>> 0) / 4294967296;
-  for (const ns of [true, false])
-    for (const s of ns ? NS : EW) {
-      if (s.river || s.walk || s.transit || s.tram || s.blvd) continue;
-      for (let u = s.a + 24; u < s.b - 24; u += 6.6)
-        for (const d of [-1, 1]) {
-          if (pr() > 0.36) continue;
-          if (
-            intersections.some((j) => (ns ? j.x : j.z) === s.p && Math.abs((ns ? j.z : j.x) - u) < 19) ||
-            (!ns && Math.abs(u - RIVER_X) < 16)
-          )
-            continue;
-          const o = s.p + (ns ? -d : d) * 6.02,
-            x = ns ? o : u,
-            z = ns ? u : o;
-          parked.push([
-            x,
-            z,
-            1,
-            ns ? (d > 0 ? 0 : Math.PI) : (d * Math.PI) / 2,
-            0,
-            [
-              '#e4e2da',
-              '#c9ccce',
-              '#2c3035',
-              '#8c2f28',
-              '#31546f',
-              '#8f9699',
-              '#d8c9a2',
-              '#4d5c4a',
-              '#17191c',
-              '#f3f2ee',
-            ][(pr() * 10) | 0],
-          ]);
-          ns ? solid(x - 0.8, z - 2, x + 0.8, z + 2) : solid(x - 2, z - 0.8, x + 2, z + 0.8);
-        }
-    }
-  carMesh.castShadow = true;
-  carMesh.frustumCulled = false;
-  world.add(carMesh);
-  const st = [
-      ...NS.filter((s) => !s.river && !s.walk).map((s) => ({ ...s, ns: true })),
-      ...EW.map((s) => ({ ...s, ns: false })),
-    ],
-    C = new THREE.Color(),
-    pal = [
-      '#f0ece0',
-      '#b5372c',
-      '#2d5d86',
-      '#d9c79a',
-      '#5c7a55',
-      '#c7cbcc',
-      '#33373c',
-      '#e08a2e',
-      '#7fa7b8',
-      '#7d2f36',
-    ];
-  for (let i = 0; i < n; i++) {
-    const s = st[i % st.length],
-      d = ((i / st.length) | 0) % 2 ? 1 : -1,
-      off = s.blvd ? 10.4 : s.tram ? 5.2 : s.transit ? 1.9 : 3.3,
-      key = s.p + '|' + s.ns + '|' + d;
-    if (!lanes.has(key)) lanes.set(key, []);
-    const c = {
-      st: s,
-      ns: s.ns,
-      d,
-      lane: lanes.get(key),
-      u: lerp(s.a + 10, s.b - 10, rnd()),
-      v: 0,
-      vm: rr(8, 12),
-      off: s.p + (s.ns ? -d : d) * off,
-      cross: intersections
-        .filter((q) => (s.ns ? q.x : q.z) === s.p)
-        .map((q) => [s.ns ? q.z : q.x, (s.ns ? q.e.hw : q.n.hw) + 7]),
-    };
-    c.lane.push(c);
-    cars.push(c);
-    carMesh.setColorAt(i, C.set(pick(pal)));
-  }
+  carGeo = m.geometry;
+  carsOn(world, carGeo, VMat.car, n);
 }
 const _m = new THREE.Matrix4(),
   _q = new THREE.Quaternion(),
   _v = new THREE.Vector3(),
   _s = new THREE.Vector3(),
   _up = new THREE.Vector3(0, 1, 0);
-function updateCars(dt, G) {
-  cars.forEach((c, i) => {
-    let lim = c.vm;
-    const br = (d) => Math.sqrt(Math.max(0, 5 * d));
-    for (const o of c.lane)
-      if (o !== c) {
-        const d = (o.u - c.u) * c.d;
-        if (d > 0 && d < 40) lim = Math.min(lim, br(d - 5.6));
-      }
-    if (!signalGreen(G.time, c.ns))
-      for (const [q, h] of c.cross) {
-        const d = (q - c.u) * c.d - h - 2.3;
-        if (d > -1 && d < 35 && br(d + 0.4) > c.v * 0.7) lim = Math.min(lim, br(d));
-      }
-    const x = c.ns ? c.off : c.u,
-      z = c.ns ? c.u : c.off,
-      look = (X, Z, r) => {
-        const f = (c.ns ? Z - z : X - x) * c.d,
-          l = Math.abs(c.ns ? X - x : Z - z);
-        if (f > 0 && f < 16 + r && l < r + 0.4) lim = Math.min(lim, br(f - r - 3));
-      };
-    if (Math.abs(x - G.p.x) < 260 && Math.abs(z - G.p.z) < 260)
-      for (const f of fleet) {
-        if (Math.abs(f.x - x) + Math.abs(f.z - z) > 40) continue;
-        for (const q of [-0.32, 0, 0.32]) {
-          f.local(0, q * f.S.L, _a);
-          look(_a.x, _a.z, 1.7);
-        }
-      }
-    if (!G.ride) look(G.p.x, G.p.z, 1.1);
-    c.v = c.v < lim ? Math.min(lim, c.v + 2 * dt) : Math.max(lim, c.v - 6 * dt);
-    c.u += c.v * c.d * dt;
-    if (c.u > c.st.b - 4) c.u = c.st.a + 5;
-    if (c.u < c.st.a + 4) c.u = c.st.b - 5;
-    const k = clamp(Math.min(c.u - c.st.a - 4, c.st.b - 4 - c.u) / 8, 0.01, 1);
-    c.x = x;
-    c.z = z;
-    _q.setFromAxisAngle(_up, c.ns ? (c.d > 0 ? 0 : Math.PI) : (c.d * Math.PI) / 2);
-    carMesh.setMatrixAt(i, _m.compose(_v.set(x, 0, z), _q, _s.set(k, k, k)));
-  });
-  carMesh.instanceMatrix.needsUpdate = true;
-}
+const updateCars = (dt, G) => moveCars(dt, G, fleet, signalGreen);
 
 /* ---------- people on the pavements ---------- */
 const peds = [];
@@ -1419,69 +1133,39 @@ function buildPeds(world, n) {
   });
   const C = new THREE.Color();
   for (let i = 0; i < n; i++) {
-    peds.push({
-      r: null,
-      u: 0,
-      d: rnd() < 0.5 ? 1 : -1,
-      v: rr(0.9, 1.6),
-      k: rr(0.9, 1.06),
-      o: rr(4.2, 6.6),
-      ph: rnd() * 6,
-    });
+    peds.push({ x: 0, z: 0, yaw: 0, line: null, s: 0, j: rnd(), v: rr(0.9, 1.6), k: rr(0.9, 1.06), ph: rnd() * 6 });
     const t = pick(['#2d3440', '#3f3a35', '#6b6252', '#23272b', '#5a6c80']);
     [pick(CLOTH), pick(SKIN), pick(HAIR), t, t].forEach((c, j) => pedM[j].setColorAt(i, C.set(c)));
   }
 }
 function updatePeds(dt, G) {
-  const near = G.p.top
-    ? [TOPWALK]
-    : blocks.filter(
-        (r) => Math.abs(clamp(G.p.x, r[0], r[2]) - G.p.x) < 90 && Math.abs(clamp(G.p.z, r[1], r[3]) - G.p.z) < 90,
-      );
   peds.forEach((p, i) => {
-    const place = () => {
-      const r = p.r,
-        a = r[0] + p.o,
-        b = r[1] + p.o,
-        w = r[2] - r[0] - 2 * p.o,
-        h = r[3] - r[1] - 2 * p.o,
-        P = 2 * (w + h);
-      let u = ((p.u % P) + P) % P;
-      if (u < w) {
-        p.x = a + u;
-        p.z = b;
-        p.y = Math.PI / 2;
-      } else if ((u -= w) < h) {
-        p.x = a + w;
-        p.z = b + u;
-        p.y = 0;
-      } else if ((u -= h) < w) {
-        p.x = a + w - u;
-        p.z = b + h;
-        p.y = -Math.PI / 2;
-      } else {
-        p.x = a;
-        p.z = b + h - (u - w);
-        p.y = Math.PI;
+    const stop = Math.hypot(p.x - G.p.x, p.z - G.p.z) < 1.3 && !G.ride && !G.gon;
+    if (G.p.top) {
+      // the park's own walkers stroll from one spot to another
+      const [x0, z0, x1, z1] = TOPWALK;
+      if (!p.top || Math.hypot(p.tx - p.x, p.tz - p.z) < 0.6) {
+        if (!p.top) Object.assign(p, { x: rr(x0, x1), z: rr(z0, z1), top: true, line: null });
+        p.tx = rr(x0, x1);
+        p.tz = rr(z0, z1);
       }
-      if (p.d < 0) p.y += Math.PI;
-    };
-    if (p.r) place();
-    if (!p.r || Math.hypot(p.x - G.p.x, p.z - G.p.z) > 130) {
-      p.r = pick(near) || blocks[0];
-      p.u = rnd() * 600;
-      place();
+      const y = Math.atan2(p.tx - p.x, p.tz - p.z);
+      p.yaw += Math.atan2(Math.sin(y - p.yaw), Math.cos(y - p.yaw)) * Math.min(1, dt * 4);
+      if (!stop) {
+        p.x += Math.sin(p.yaw) * p.v * dt;
+        p.z += Math.cos(p.yaw) * p.v * dt;
+      }
+    } else {
+      if (p.top) Object.assign(p, { top: false, line: null, x: 0 });
+      if (!stop) walkOn(p, dt, G.p);
     }
-    const stop = Math.hypot(p.x - G.p.x, p.z - G.p.z) < 1.3 && !G.ride;
-    if (!stop) {
-      p.u += p.v * p.d * dt;
-      p.ph += p.v * dt * 4.4;
-    }
+    p.y = p.yaw;
+    if (!stop) p.ph += p.v * dt * 4.4;
     const sw = stop ? 0 : Math.sin(p.ph) * 0.5,
       bob = Math.abs(Math.cos(p.ph)) * 0.03;
     _q.setFromAxisAngle(_up, p.y);
     _s.set(p.k, p.k, p.k);
-    const gy = p.r[4] || 0.14;
+    const gy = p.line || p.top ? H(p.x, p.z) + groundAt(p.x, p.z) : -99;
     _m.compose(_v.set(p.x, gy + bob, p.z), _q, _s);
     for (let j = 0; j < 3; j++) pedM[j].setMatrixAt(i, _m);
     for (const s of [-1, 1]) {
@@ -1514,7 +1198,7 @@ export {
   fleet,
   signalGreen,
   Vehicle,
-  parked,
+  carGeo,
   cars,
   carMesh,
   buildCars,

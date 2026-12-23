@@ -83,5 +83,41 @@ export function streetName(x, z) {
   const q = nearestRoad(x, z, 90, named);
   if (!q) return null;
   const [kk, ru, en, old] = map.names[q.road.s];
-  return { kk, ru, en, old };
+  // tags list every former name; numbered ones ("16th Kalinina") mean nothing to a walker today
+  const once = (old || '').split(';').find((n) => n && !/\d/.test(n)) || '';
+  return { kk, ru, en, old: once.trim() };
+}
+
+/* ---------- the network: streets as a graph, signals, transit lines, metro (public/data/net.json) ---------- */
+export const net = {};
+export async function loadNet() {
+  const r = await fetch('data/net.json');
+  if (!r.ok) throw new Error(`The street network did not load (${r.status})`);
+  Object.assign(net, await r.json());
+  const m = (a) => a.map((v) => v / 10);
+  net.nodes = net.nodes.map(([x, z, j]) => ({ x: x / 10, z: z / 10, j, out: [], w: 0 }));
+  net.junctions = net.junctions.map(([x, z, r, lit]) => ({ x: x / 10, z: z / 10, r, lit }));
+  net.edges.forEach((e, i) => {
+    e.i = i;
+    e.p = m(e.p);
+    e.len = 0;
+    for (let k = 0; k + 3 < e.p.length; k += 2) e.len += Math.hypot(e.p[k + 2] - e.p[k], e.p[k + 3] - e.p[k + 1]);
+    const a = net.nodes[e.a],
+      b = net.nodes[e.b];
+    a.out.push([i, 1]);
+    if (!e.one) b.out.push([i, 0]);
+    a.w = Math.max(a.w, e.w);
+    b.w = Math.max(b.w, e.w);
+  });
+  for (const l of net.lines) l.p = m(l.p);
+  return net;
+}
+/* Kok-Tobe's summit is levelled where the park stands. The grid is coarse (64 m), so whole corners move. */
+export function level(x0, z0, x1, z1, h) {
+  for (let j = 0; j < map.nz; j++)
+    for (let i = 0; i < map.nx; i++) {
+      const x = map.x0 + i * map.cell,
+        z = map.z0 + j * map.cell;
+      if (x > x0 - map.cell && x < x1 + map.cell && z > z0 - map.cell && z < z1 + map.cell) map.h[j * map.nx + i] = h;
+    }
 }

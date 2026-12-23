@@ -1,11 +1,22 @@
 /* Almaty Lines - Kok-Tobe: the hill, the gondola from Lenina, and the park on top.
-   Own simplified models. Heights are in the same flat local space as the city. */
+   Own simplified models. The line runs where the real one does (net.json), over the real
+   ground; the park is laid out in its own frame and set down on the levelled summit. */
 import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
-import { BX0, BX1, BZ0, BZ1, col, Batch, canvasTex, dress, solid } from './city.js';
+import { col, Batch, canvasTex, dress, solid } from './city.js';
+import { H as ground, KERB, level, map, net } from './map.js';
+import { W as here } from './world.js';
 import { CLOTH, SKIN, HAIR } from './transport.js';
 
-const KT = { H: 205, cx: 968, cz: 1036, hx: 62, hz: 52, A: [556, 560], B: [932, 1008], R: 2.9, N: 17, HANG: 4.35 };
+/* PARK is the frame the hilltop was modelled in; KT is where everything is in the city. */
+const PARK = { cx: 968, cz: 1036, hx: 62, hz: 52, B: [932, 1008] };
+const line = net.gondola[0].map((v) => v / 10),
+  KT = { hx: 62, hz: 52, A: line.slice(0, 2), B: line.slice(-2), R: 2.9, N: 34, HANG: 4.35 };
+if (ground(...KT.A) > ground(...KT.B)) [KT.A, KT.B] = [KT.B, KT.A];
+const DX = KT.B[0] - PARK.B[0],
+  DZ = KT.B[1] - PARK.B[1];
+KT.cx = PARK.cx + DX;
+KT.cz = PARK.cz + DZ;
 {
   const dx = KT.B[0] - KT.A[0],
     dz = KT.B[1] - KT.A[1];
@@ -13,52 +24,49 @@ const KT = { H: 205, cx: 968, cz: 1036, hx: 62, hz: 52, A: [556, 560], B: [932, 
   KT.d = [dx / KT.L, dz / KT.L];
   KT.r = [-KT.d[1], KT.d[0]];
   KT.yaw = Math.atan2(dx, dz);
-  KT.TOP = KT.H + 0.06;
-}
-const _hh = (x, y) => {
-    const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-    return s - Math.floor(s);
-  },
-  _vn = (x, y) => {
-    const i = Math.floor(x),
-      j = Math.floor(y),
-      u = x - i,
-      v = y - j,
-      a = u * u * (3 - 2 * u),
-      b = v * v * (3 - 2 * v);
-    return lerp(lerp(_hh(i, j), _hh(i + 1, j), a), lerp(_hh(i, j + 1), _hh(i + 1, j + 1), a), b);
-  };
-function hillH(x, z) {
-  const ex = Math.max(Math.abs(x - KT.cx) - KT.hx, 0) * Math.sign(x - KT.cx),
-    ez = Math.max(Math.abs(z - KT.cz) - KT.hz, 0) * Math.sign(z - KT.cz),
-    d = Math.hypot(ex, ez);
-  if (d < 0.01) return KT.H;
-  const t = clamp(((ex * 0.55 + ez * 0.83) / d) * 0.5 + 0.5, 0, 1),
-    R = lerp(335, 900, t * t * (3 - 2 * t)),
-    q = Math.pow(clamp(d / R, 0, 1), lerp(0.6, 1, t));
-  if (q >= 1) return 0;
-  const f = 1 - q * q * (3 - 2 * q),
-    n = _vn(x * 0.017, z * 0.017) * 0.65 + _vn(x * 0.05, z * 0.05) * 0.35;
-  return Math.max(0, KT.H * f + (n - 0.5) * 46 * f * (1 - f) * 4 * clamp(d / 40, 0, 1));
+  KT.TOP = 0.3; // the paving, above the ground
+  KT.BASE = ground(...KT.B);
+  const pad = [KT.cx - KT.hx, KT.cz - KT.hz, KT.cx + KT.hx, KT.cz + KT.hz];
+  level(...pad, KT.BASE);
+  here.pad = [...pad, KT.TOP];
 }
 /* the cable: supports (distance along, height) with a gentle sag between them */
 const cableSup = (() => {
-  const y0 = 0.2 + KT.HANG,
-    y1 = KT.TOP + 0.06 + KT.HANG,
+  const L = KT.L,
+    g = (w) => ground(KT.A[0] + KT.d[0] * w, KT.A[1] + KT.d[1] * w),
+    // the boarding floor is level, at the highest ground under it
+    floor = Math.max(
+      ...[-6, 0, 6, 12, 16].flatMap((w) =>
+        [-3.8, 0, 3.8].map((e) => ground(KT.A[0] + KT.d[0] * w + KT.r[0] * e, KT.A[1] + KT.d[1] * w + KT.r[1] * e)),
+      ),
+    ),
+    y0 = floor + KERB + 0.1 + KT.HANG,
+    y1 = KT.BASE + KT.TOP + 0.06 + KT.HANG,
+    n = Math.round((L - 100) / 165),
     S = [
       [-30, y0],
       [11, y0],
-    ],
-    L = KT.L;
-  for (const [w, c] of [
-    [52, 19],
-    [190, 24],
-    [330, 20],
-    [448, 17],
-    [514, 15],
-  ])
-    S.push([w, hillH(KT.A[0] + KT.d[0] * w, KT.A[1] + KT.d[1] * w) + c]);
+    ];
+  for (let i = 0; i <= n; i++) {
+    const w = 52 + ((L - 118) * i) / n;
+    S.push([w, g(w) + (i && i < n ? 19 : 15)]);
+  }
   S.push([L - 38, y1], [L + 30, y1]);
+  // estimated pylons: raise them until the cabins clear the ground and the houses under the line
+  for (let t = 0; t < 60; t++)
+    for (let i = 2; i < S.length - 3; i++) {
+      const [a, p] = S[i],
+        [b, q] = S[i + 1];
+      for (let w = a; w <= b; w += 6) {
+        const u = (w - a) / (b - a),
+          y = lerp(p, q, u) - (b - a) * 0.07 * u * (1 - u);
+        if (y - KT.HANG - g(w) < 9) {
+          if (i > 2) S[i][1] += 0.5;
+          if (i + 1 < S.length - 3) S[i + 1][1] += 0.5;
+          break;
+        }
+      }
+    }
   return S;
 })();
 function cableY(w) {
@@ -126,6 +134,7 @@ function gondolaS(time) {
   return (a + (time - GT.t[a]) / (GT.t[b] - GT.t[a])) * GT.ds;
 }
 const cabins = [];
+const TV = [2690, 3010]; // the television tower, from OpenStreetMap
 
 function buildKokTobe(C) {
   const { world, M, hazy, leaf, crown, trunk, scatter, spray, barkM, touch, FAR } = C,
@@ -175,81 +184,6 @@ function buildKokTobe(C) {
   const put = (B, parent = g, opt) => B.build(H, parent, opt),
     T = KT.TOP;
 
-  /* ---- the hill ---- */
-  {
-    const x0 = 560,
-      z0 = 640,
-      n = 118,
-      st = 11,
-      p = [],
-      uv = [],
-      c = [],
-      ix = [],
-      a = col('#8f9a72'),
-      b = col('#b3a878'),
-      e = col('#6f8350');
-    for (let j = 0; j <= n; j++)
-      for (let i = 0; i <= n; i++) {
-        const x = x0 + i * st,
-          z = z0 + j * st,
-          inP = Math.abs(x - KT.cx) <= KT.hx && Math.abs(z - KT.cz) <= KT.hz,
-          h = hillH(x, z);
-        p.push(x, inP ? h - 0.8 : h - (h <= 0 ? 0.6 : 0), z);
-        uv.push(x / 7, z / 7);
-        const k = _vn(x * 0.03, z * 0.03),
-          m = k < 0.5 ? a : k < 0.72 ? e : b;
-        c.push(m[0] * 1.5, m[1] * 1.5, m[2] * 1.4);
-      }
-    for (let j = 0; j < n; j++)
-      for (let i = 0; i < n; i++) {
-        const a = j * (n + 1) + i,
-          b = a + n + 1;
-        ix.push(a, b, a + 1, a + 1, b, b + 1);
-      }
-    const G = new THREE.BufferGeometry();
-    G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-    G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    G.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-    G.setIndex(ix);
-    G.computeVertexNormals();
-    const m = new THREE.Mesh(G, H.grass);
-    m.receiveShadow = true;
-    g.add(m);
-  }
-
-  /* ---- woods and orchards on the slopes, clear under the cable ---- */
-  const lists = [[], [], []],
-    corridor = (x, z) => {
-      const dx = x - KT.A[0],
-        dz = z - KT.A[1],
-        w = dx * KT.d[0] + dz * KT.d[1];
-      return w > -5 && w < KT.L && Math.abs(dx * KT.r[0] + dz * KT.r[1]) < 9;
-    };
-  for (let i = 0, k = 0; k < (touch ? 1300 : 2100) && i < 9000; i++) {
-    const x = rkr(610, 1420),
-      z = rkr(660, 1500),
-      h = hillH(x, z);
-    if (
-      h < 5 ||
-      (h > 128 && (x < KT.cx - KT.hx || z < KT.cz - KT.hz)) ||
-      corridor(x, z) ||
-      _vn(x * 0.021 + 9, z * 0.021) < 0.4 ||
-      (Math.abs(x - KT.cx) < KT.hx + 3 && Math.abs(z - KT.cz) < KT.hz + 3) ||
-      Math.hypot(x - 952, z - 1168) < 16
-    )
-      continue;
-    const v = rkr(0.72, 1.12),
-      t = rk() < 0.2 ? 2 : 0;
-    lists[t].push([
-      x,
-      z,
-      rkr(0.55, 1.1),
-      rk() * 6.28,
-      h - 0.3,
-      new THREE.Color(v * (1 + rk() * 0.2), v, v * 0.85).getHex(),
-    ]);
-    k++;
-  }
   const deco = [[], [], []];
   for (const [x, z, k, s] of [
     [912, 1082, 2, 0.8],
@@ -269,11 +203,11 @@ function buildKokTobe(C) {
     [1006, 1034, 0, 0.7],
     [957, 990, 0, 0.7],
   ])
-    deco[k].push([x, z, s, x, T, 0xffffff]);
+    deco[k].push([x + DX, z + DZ, s, x, T, 0xffffff]);
   const hl = [hazy(leaf('#7d9448', spray[0], '.010')), null, hazy(leaf('#4f7560', spray[1], '.004'))];
   C.hillLeaf = hl;
   for (const k of [0, 2]) {
-    const all = [...lists[k], ...deco[k]];
+    const all = deco[k];
     scatter(all, [
       [crown(k, touch ? 26 : 36), hl[k], -999, 60, 1],
       [crown(k, 12), hl[k], 60, 5000, 0],
@@ -284,90 +218,12 @@ function buildKokTobe(C) {
     );
   }
 
-  /* ---- houses and gardens around the centre, seen from above ---- */
-  const wallC = ['#e8dfcc', '#d9c8a8', '#cfd4d2', '#e9d3b5', '#c9b8a2', '#f0ece2'],
-    roofC = ['#9a4a3a', '#7d3f34', '#5f7a6a', '#8a7a68', '#a85c40', '#5a6a7a'],
-    W = [],
-    R = [],
-    Tw = [],
-    tr = [];
-  const homes = (x0, z0, x1, z1, n) => {
-    for (let i = 0; i < n; i++) {
-      const x = rkr(x0, x1),
-        z = rkr(z0, z1);
-      if (
-        hillH(x, z) > 26 ||
-        (x > BX0 - 12 && x < BX1 + 12 && z > BZ0 - 12 && z < BZ1 + 12) ||
-        Math.hypot(x - 604, z - 617) < 22
-      )
-        continue;
-      const y = Math.max(-0.02, hillH(x, z) - 0.5),
-        s = rkr(0.8, 1.35),
-        a = (((rk() * 4) | 0) * Math.PI) / 2 + rkr(-0.1, 0.1);
-      if (rk() < 0.07 && x < 620) {
-        Tw.push([x, z, s, a, y, wallC[(rk() * 6) | 0]]);
-        continue;
-      }
-      W.push([x, z, s, a, y, wallC[(rk() * 6) | 0]]);
-      R.push([x, z, s, a, y, roofC[(rk() * 6) | 0]]);
-      tr.push(
-        [x + rkr(-10, 10), z + rkr(-10, 10), rkr(0.6, 1), rk() * 6, y, 0xe8eed0],
-        [x + rkr(-14, 14), z + rkr(-14, 14), rkr(0.5, 0.9), rk() * 6, y, 0xffffff],
-      );
-    }
-  };
-  homes(612, 250, 1150, 1000, touch ? 300 : 420);
-  homes(-1500, -1400, 1300, -712, touch ? 380 : 620);
-  homes(-1600, -700, -952, 900, touch ? 220 : 360);
-  homes(612, -700, 1300, 250, touch ? 160 : 260);
-  homes(-950, 762, 620, 1050, touch ? 180 : 280);
-  const hb = new Batch(false),
-    hr = new Batch(false),
-    ht = new Batch(false),
-    tg = new THREE.Group(),
-    MM = { a: barkM };
-  hb.box('a', 0, 0, 0, 10, 3.6, 8, '#fff', 'b');
-  for (const [x, z] of [
-    [-3, 4.02],
-    [0, 4.02],
-    [3, 4.02],
-    [-3, -4.02],
-    [3, -4.02],
-  ])
-    hb.box('a', x, 1.2, z, 1.3, 1.3, 0.06, '#46545c');
-  const e = [
-      [-5.6, 3.5, 4.6],
-      [5.6, 3.5, 4.6],
-      [5.6, 3.5, -4.6],
-      [-5.6, 3.5, -4.6],
-    ],
-    a = [-2, 6.1, 0],
-    b = [2, 6.1, 0];
-  hr.quad('a', e[0], e[1], b, a, [0, 1, 1]);
-  hr.quad('a', e[3], e[2], b, a, [0, 1, -1]);
-  hr.quad('a', e[0], e[3], a, a, [-1, 1, 0]);
-  hr.quad('a', e[1], e[2], b, b, [1, 1, 0]);
-  ht.box('a', 0, 0, 0, 16, 34, 14, '#fff', 'b');
-  for (let y = 2; y < 33; y += 3)
-    for (const s of [-1, 1]) {
-      ht.box('a', 0, y, s * 7.03, 14, 1.4, 0.06, '#55646c', 'b');
-      ht.box('a', s * 8.03, y, 0, 0.06, 1.4, 12, '#55646c', 'b');
-    }
-  const G1 = hb.build(MM, tg)[0].geometry,
-    G2 = hr.build(MM, tg)[0].geometry,
-    G3 = ht.build(MM, tg)[0].geometry,
-    F = FAR * 0.95;
-  scatter(W, [[G1, barkM, -999, F, 0]]);
-  scatter(R, [[G2, barkM, -999, F, 0]]);
-  scatter(Tw, [[G3, barkM, -999, F, 0]]);
-  scatter(tr, [[crown(0, 12), C.leafM[0], -999, F, 0]]);
-
   /* ---- TV tower on the far slope ---- */
   {
     const B = new Batch(false),
-      x = 952,
-      z = 1168,
-      y = hillH(x, z) - 3,
+      x = 0,
+      z = 0,
+      y = -1,
       gr = '#a9afb1',
       dk = '#7f878a';
     B.lathe(
@@ -417,7 +273,12 @@ function buildKokTobe(C) {
       for (let i = 0; i < (r > 2 ? 6 : 1); i++)
         B.box('bulb', x + Math.sin(i * 1.047) * r, y + dy, z + Math.cos(i * 1.047) * r, 0.8, 0.8, 0.8, '#fff');
     B.box('plain', x, y, z - 17, 30, 7, 10, '#c9c4b8');
-    put(B);
+    // modelled 159 m tall; the real tower is 372 m
+    const tower = new THREE.Group();
+    put(B, tower);
+    tower.scale.setScalar(372 / 159);
+    tower.position.set(TV[0], ground(...TV), TV[1]);
+    g.add(tower);
   }
 
   /* ---- a station: white vault over the wheel; built along local z (uphill) ---- */
@@ -499,7 +360,7 @@ function buildKokTobe(C) {
       B.box('gold', s * (KT.R + 1.7), 0.01, -2, 0.12, 0.02, 13, '#ffcf3a', 'b');
     }
     put(B, S);
-    S.position.set(cx, y, cz);
+    S.position.set(cx, ground(cx, cz) + y, cz);
     S.rotation.y = KT.yaw + (flip ? Math.PI : 0);
     g.add(S);
     const c = Math.cos(S.rotation.y),
@@ -518,8 +379,8 @@ function buildKokTobe(C) {
   }
   station(KT.A[0], KT.A[1], 0.15, true, '#eef1f1');
   station(KT.B[0], KT.B[1], T, false, '#f4f6f6');
-  /* ticket hall in dark glass beside the lower station */
-  {
+  /* ticket hall in dark glass beside the lower station (estimated: replaced when the station is modelled) */
+  if (map.oldTicketHall) {
     const B = new Batch(false),
       x = 532,
       z = 590;
@@ -560,7 +421,7 @@ function buildKokTobe(C) {
       at = (w, side = 0) => [KT.A[0] + KT.d[0] * w + KT.r[0] * side, KT.A[1] + KT.d[1] * w + KT.r[1] * side];
     for (const [w, y] of cableSup.slice(2, -2)) {
       const [x, z] = at(w),
-        b = hillH(x, z) - 1;
+        b = ground(x, z) - 1;
       B.lathe(
         'plain',
         x,
@@ -756,8 +617,20 @@ function buildKokTobe(C) {
     cabins.push({ g: G, door: D, i, o: {} });
   }
 
-  /* ---- the park on top ---- */
+  /* ---- the park on top, in its own frame ---- */
+  const park = new THREE.Group(),
+    addTo = put,
+    block = solid,
+    HX = KT.hx,
+    HZ = KT.hz,
+    TOP = KT.TOP;
+  park.position.set(DX, KT.BASE, DZ);
+  world.add(park);
   {
+    const g = park,
+      KT = { ...PARK, hx: HX, hz: HZ, TOP },
+      put = (B, parent = g, opt) => addTo(B, parent, opt),
+      solid = (a, b, c, d) => block(a + DX, b + DZ, c + DX, d + DZ);
     const B = new Batch(false),
       x0 = KT.cx - KT.hx,
       x1 = KT.cx + KT.hx,
@@ -1172,9 +1045,10 @@ function buildKokTobe(C) {
       z: wz,
     };
   }
-  g.traverse((o) => {
-    if (o.isMesh && o.geometry.boundingSphere?.radius > 200) o.castShadow = false;
-  });
+  for (const q of [g, park])
+    q.traverse((o) => {
+      if (o.isMesh && o.geometry.boundingSphere?.radius > 200) o.castShadow = false;
+    });
   return g;
 }
 /* where the park's own walkers stroll: [x0, z0, x1, z1, height] */
@@ -1201,4 +1075,4 @@ function moveKokTobe(time, C) {
   }
 }
 
-export { KT, hillH, cableY, cabins, buildKokTobe, TOPWALK, moveKokTobe };
+export { KT, cableY, cabins, buildKokTobe, TOPWALK, moveKokTobe };

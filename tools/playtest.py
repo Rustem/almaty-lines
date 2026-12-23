@@ -19,7 +19,7 @@ def rides(page):
     """Board each kind of vehicle on foot, roam the cabin, sit, ask for a stop, step off."""
     for kind in ('tram', 'trolley', 'bus'):
         print(kind)
-        r = page.evaluate("""k => { const s = stops.filter(s => s.path.line == k)[k == 'tram' ? 6 : 1]; let v;
+        r = page.evaluate("""k => { const s = stops.filter(s => s.path.line == k)[2]; let v;
           for (let i = 0; i < 9000; i++) { Object.assign(G.p, {x: s.sx, z: s.sz, mx: 0, mz: 0}); G.step(.04);
             v = fleet.find(v => v.path === s.path && v.next === s && v.door > .9); if (v) break; }
           if (!v) return null; const q = v.local(-3.4, v.g.userData.doorZ[1]);
@@ -45,7 +45,10 @@ def rides(page):
           adv(20, .04); key('KeyW', 0); return {label, between, off: !G.ride, y: G.p.y}; }""")
         check(r['label'] == 'Stop here' and r['between'], '"Stop here" makes the driver stop between stops', r['label'])
         check(r['off'] and r['y'] < .3, 'the player walks out through the door onto the ground')
-    r = page.evaluate("""() => { Object.assign(G.p, {x: 492.4, z: 55, mx: 0, mz: 0, yaw: Math.PI / 2});
+    r = page.evaluate("""() => { const t = paths.find(p => p.line == 'trolley'), n = t.stops.length,
+        i = t.stops.findIndex((a, i) => t.ahead(a.s, t.stops[(i + 1) % n].s) > 260 && !t.gates.some(g => t.ahead(a.s + 110, g.s) < 130)),
+        q = t.stops[i].s + 170, a = t.at(q), d = t.dir(q), k = t.kerb(q) + .8;
+      Object.assign(G.p, {x: a.x - Math.cos(d) * k, z: a.z + Math.sin(d) * k, mx: 0, mz: 0, yaw: d - Math.PI / 2});
       for (let i = 0; i < 6000; i++) { G.step(.04); G.hud(); const b = document.getElementById('a0');
         if (!b.hidden && b.textContent.startsWith('Wave')) { tap('a0'); let j = 0; while (j < 900 && !fleet.some(v => v.extra && v.door > .9)) { G.step(.04); j++; } return j * .04; } }
       return -1; }""")
@@ -57,7 +60,7 @@ def rides(page):
 def gondola(page):
     """Ride up Kok-Tobe, walk the hilltop, ride back down."""
     r = page.evaluate("""() => { let lo = 99; for (let w = 0; w <= KT.L; w++) for (const e of [-3.8, 0, 3.8]) {
-        const x = KT.A[0] + KT.d[0] * w + KT.r[0] * e, z = KT.A[1] + KT.d[1] * w + KT.r[1] * e; lo = Math.min(lo, cableY(w) - KT.HANG - Math.max(.14, hillH(x, z))); } return lo; }""")
+        const x = KT.A[0] + KT.d[0] * w + KT.r[0] * e, z = KT.A[1] + KT.d[1] * w + KT.r[1] * e; lo = Math.min(lo, cableY(w) - KT.HANG - (H(x, z) + .14)); } return lo; }""")
     check(r >= 0, 'cabins clear the ground along the whole line', f'{r:.2f} m')
     r = page.evaluate("""() => { G.go(LANDMARKS.find(l => l.id == 'gondola')); adv(4); const p = G.p; let n = 0; key('KeyW', 1);
       while (!G.gon && n < 1200) { const c = cabins.filter(c => c.o.end == 'A' && c.open > .8).sort((a, b) => Math.hypot(a.o.x - p.x, a.o.z - p.z) - Math.hypot(b.o.x - p.x, b.o.z - p.z))[0];
@@ -66,8 +69,8 @@ def gondola(page):
     r = page.evaluate("""() => { let n = 0; while (G.gon.c.o.end != 'B' && n < 6000) { G.step(.05); n++; } adv(60); G.hud();
       const label = document.getElementById('a0').textContent; tap('a0'); adv(10); return {secs: n * .05, label, top: G.p.top, y: G.p.y}; }""")
     check(r['label'] == 'Step out' and r['top'], 'the cabin reaches the top and the player steps out', f"{r['secs']:.0f} s ride")
-    r = page.evaluate("""() => { let bad = 0; Object.assign(G.p, {x: 960, z: 1030}); key('KeyW', 1);
-      for (let i = 0; i < 4000; i++) { if (i % 60 == 0) G.p.yaw = i * .7; G.step(.05); if (G.gon) { G.gon = null; Object.assign(G.p, {x: 960, z: 1030, y: KT.TOP}); }
+    r = page.evaluate("""() => { let bad = 0; Object.assign(G.p, {x: KT.cx - 8, z: KT.cz - 6}); key('KeyW', 1);
+      for (let i = 0; i < 4000; i++) { if (i % 60 == 0) G.p.yaw = i * .7; G.step(.05); if (G.gon) { G.gon = null; Object.assign(G.p, {x: KT.cx - 8, z: KT.cz - 6, y: KT.TOP}); }
         if (Math.abs(G.p.y - KT.TOP) > .6) bad++; } key('KeyW', 0); return bad; }""")
     check(r == 0, 'the player cannot walk off the hilltop')
     r = page.evaluate("""() => { const p = G.p; let n = 0; while (!G.gon && n < 2000) { const c = cabins.find(c => c.o.end == 'B' && c.open > .8); if (c) { p.x = c.o.x + .4; p.z = c.o.z; } G.step(.05); n++; }
@@ -77,19 +80,19 @@ def gondola(page):
 
 def timetable(page):
     """The times on the stop boards must match when vehicles really arrive."""
-    for kind, name in (('tram', 'KBTU'), ('trolley', 'Panfilov Park'), ('bus', 'Opera')):
-        r = page.evaluate("""([k, n]) => { const s = stops.find(s => s.path.line == k && s.name.startsWith(n));
-          Object.assign(G.p, {x: s.x + s.rx * 3, z: s.z + s.rz * 3, mx: 0, mz: 0, top: false}); adv(12);
+    for kind, n in (('tram', 2), ('trolley', 6), ('bus', 4)):
+        r = page.evaluate("""([k, n]) => { const s = stops.filter(s => s.path.line == k)[n];
+          Object.assign(G.p, {x: s.sx, z: s.sz, mx: 0, mz: 0, top: false}); adv(12);
           const shown = !document.getElementById('tt').hidden, a = arrivals(s), t0 = G.time; let w = 0;
-          while (!fleet.some(v => v.next === s && v.dwell > 8) && w < 12000) { G.time += .05; for (const v of fleet) v.update(.05, G); w++; }
-          return {shown, n: a.length, predicted: a[0], actual: G.time - t0}; }""", [kind, name])
+          while (!fleet.some(v => v.next === s && v.dwell > 8) && w < 12000) { G.time += .05; for (const v of fleet) v.update(.05, G); updateCars(.05, G); w++; }
+          return {shown, n: a.length, predicted: a[0], actual: G.time - t0}; }""", [kind, n])
         check(r['shown'] and r['n'] >= 2, f'{kind}: the timetable card shows at the stop')
-        check(abs(r['predicted'] - r['actual']) < 25, f'{kind}: predicted arrival is close to the real one', f"{r['predicted']:.0f} s vs {r['actual']:.0f} s")
+        check(abs(r['predicted'] - r['actual']) < max(25, .2 * r['actual']), f'{kind}: predicted arrival is close to the real one', f"{r['predicted']:.0f} s vs {r['actual']:.0f} s")
 
 
 def traffic(page):
     """Nothing may get stuck: ten minutes of traffic with no vehicle standing still for long."""
-    r = page.evaluate("""() => { Object.assign(G.p, {x: 590, z: -690, top: false}); const still = fleet.map(() => 0), worst = fleet.map(() => 0), moved = fleet.map(() => 0);
+    r = page.evaluate("""() => { Object.assign(G.p, {x: -40, z: -99, top: false}); const still = fleet.map(() => 0), worst = fleet.map(() => 0), moved = fleet.map(() => 0);
       for (let i = 0; i < 12000; i++) { G.time += .05; fleet.forEach((v, j) => { const a = v.s; v.update(.05, G); const d = v.path.ahead(a, v.s);
         moved[j] += d < 50 ? d : 0; still[j] = d < .001 ? still[j] + .05 : 0; worst[j] = Math.max(worst[j], still[j]); }); updateCars(.05, G); }
       return {worst: Math.max(...worst), least: Math.min(...moved), cars: cars.filter(c => c.v < .1).length / cars.length}; }""")

@@ -12,26 +12,31 @@ import json, sys
 from harness import game, OUT
 
 DAY = "G.setTod(1, true); G.winter = false; G.wint = 0; G.applyLight();"
+PLACE = lambda i, more='': f"G.go(LANDMARKS.find(l => l.id == '{i}')); {more}"
 VIEWS = {
-    'start':        DAY + "G.go({sx:-43, sz:-267, yaw:3.24}); G.p.pitch = .14",
-    'kbtu':         "G.go({sx:-50, sz:-254, yaw:Math.PI}); G.p.pitch = .13",
-    'kbtu_corner':  "G.go({sx:-8, sz:-289, yaw:-2.35}); G.p.pitch = .2",
-    'spire_house':  "G.go({sx:-12, sz:-291, yaw:1.25}); G.p.pitch = .32",
-    'golden_square':"G.go({sx:187, sz:40, yaw:.12})",
-    'dostyk':       "G.go({sx:488, sz:230, yaw:.3})",
-    'vesnovka':     "G.go({sx:-706, sz:260, yaw:-.25})",
-    'bukhar_zhyrau':"G.go({sx:-690, sz:650, yaw:1.57})",
-    'cathedral':    "G.go({sx:420, sz:-440, yaw:3.5})",
-    'opera':        "G.go({sx:-50, sz:-4, yaw:0}); G.p.pitch = .1",
-    'hotel':        "G.go({sx:512, sz:408, yaw:2.5}); G.p.pitch = .62",
-    'abay_dostyk':  "G.go({sx:513, sz:436, yaw:.42}); G.p.pitch = .14",
-    'gondola_lower':"G.go({sx:536, sz:542, yaw:.75}); G.p.pitch = .1; adv(40)",
-    'koktobe_park': "G.go(LANDMARKS.find(l => l.id == 'koktobe')); G.p.x = 1016; G.p.z = 1062; G.p.yaw = -2.55; G.p.pitch = .1",
-    'koktobe_view': "G.go(LANDMARKS.find(l => l.id == 'koktobe')); G.p.x = 909; G.p.z = 1022; G.p.yaw = -2.3; G.p.pitch = -.1",
-    'tram_stop':    "const s = stops.find(s => s.path.line == 'tram' && s.name.startsWith('KBTU')); Object.assign(G.p, {x: s.x + s.rx * 3, z: s.z + s.rz * 3, yaw: Math.atan2(s.rx, s.rz), pitch: .02, top: false, y: .14, vy: 0}); adv(12)",
-    'night_hotel':  "G.setTod(3, true); G.go({sx:512, sz:408, yaw:2.5}); G.p.pitch = .62",
-    'night_street': "G.go({sx:-88, sz:-140, yaw:.2})",
-    'winter':       "G.setTod(0, true); G.winter = true; G.wint = 1; G.applyLight(); G.go({sx:187, sz:40, yaw:.12})",
+    'start':        DAY + PLACE('kbtu'),
+    'old_square':   "G.go({sx:-10, sz:-330, yaw:0}); G.p.pitch = .1",
+    'tole_bi':      "G.go({sx:-230, sz:-66, yaw:1.62})",
+    'panfilov_st':  "G.go({sx:180, sz:300, yaw:.1})",
+    'opera':        PLACE('opera', 'G.p.pitch = .08'),
+    'abylai_khan':  "G.go({sx:-176, sz:380, yaw:.1})",
+    'cathedral':    PLACE('cathedral', 'G.p.pitch = .1'),
+    'mosque':       PLACE('mosque'),
+    'arasan':       PLACE('arasan'),
+    'academy':      PLACE('academy'),
+    'dostyk':       "G.go({sx:1066, sz:700, yaw:.1})",
+    'hotel':        PLACE('hotel', 'G.p.pitch = .35'),
+    'abay_ave':     "G.go({sx:600, sz:1470, yaw:-1.5})",
+    'akimat':       PLACE('akimat'),
+    'museum':       PLACE('museum'),
+    'auezov':       PLACE('auezov'),
+    'gondola_lower':PLACE('gondola', 'adv(40)'),
+    'gondola_ride': "const c = cabins.reduce((a, c) => Math.abs(c.o.w - 700) < Math.abs(a.o.w - 700) ? c : a); G.go({sx: c.o.x, sz: c.o.z, yaw: -2.2}); G.p.y = c.o.y - H(c.o.x, c.o.z) - 3; G.high = 1",
+    'koktobe_park': PLACE('koktobe'),
+    'koktobe_view': PLACE('koktobe', 'G.p.yaw = -2.0; G.p.pitch = -.1'),
+    'tram_stop':    "const s = stops.filter(s => s.path.line == 'tram')[2]; G.go({sx: s.sx, sz: s.sz, yaw: s.yaw + 2.6})",
+    'night_street': "G.setTod(3, true); G.go({sx:-230, sz:-66, yaw:1.62})",
+    'winter':       "G.setTod(0, true); G.winter = true; G.wint = 1; G.applyLight(); G.go({sx:180, sz:300, yaw:.1})",
 }
 
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -41,7 +46,7 @@ names = args or list(VIEWS)
 size = dict(width=390, height=780, mobile=True) if mobile else {}
 with game(**size) as page:
     for n in names:
-        info = page.evaluate("()=>{" + VIEWS[n] + "; adv(2); draw(); return G.renderer.info.render}")
+        info = page.evaluate("async () => {" + VIEWS[n] + "; await G.settle(); adv(n0); await G.settle(); draw(); return G.renderer.info.render}".replace('n0', '1' if n == 'gondola_ride' else '5'))
         page.wait_for_timeout(250)
         page.evaluate('G.render()')
         page.screenshot(path=str(OUT / f'{n}.jpg'), type='jpeg', quality=85)

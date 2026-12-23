@@ -12,7 +12,6 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Unbounded:wght@600;800&display=swap"
     />
-    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <canvas id="c" aria-label="Street view of Almaty"></canvas>
@@ -23,7 +22,7 @@
           <div>
             <h1>Almaty Lines</h1>
             <p>
-              Walk the Golden Square, follow the Vesnovka to Bukhar Zhyrau, and ride the old tram, trolleybus and bus.
+              Walk the Golden Square, find KBTU, the Opera and Abay Avenue, and ride the old tram, trolleybus and bus.
               Then take the gondola up Kok-Tobe and see it all from above.
             </p>
             <p class="help" id="touchhelp">
@@ -38,6 +37,12 @@
           <div>
             <button id="go" disabled>Laying the tracks…</button>
             <div id="load"><div id="bar"></div></div>
+            <p class="credit">
+              Map data ©
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+                >OpenStreetMap contributors</a
+              >
+            </p>
           </div>
         </div>
       </div>
@@ -100,15 +105,19 @@
         <div>
           <canvas id="mapc"></canvas>
           <p id="key">
-            <span><b style="background: #c0322a"></b>Tram 4</span
-            ><span><b style="background: #2b6fb0"></b>Trolleybus 9</span
-            ><span><b style="background: #d99a1c"></b>Bus 2</span><span>Mountains are at the bottom, to the south</span>
+            <span id="lines"></span><span>Mountains are at the bottom, to the south</span
+            ><span
+              >Map data ©
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+                >OpenStreetMap contributors</a
+              ></span
+            >
           </p>
         </div>
         <div id="places"></div>
       </div>
     </section>
 
-    <script type="module" src="/src/game.js"></script>
+    <script type="module" src="/src/main.js"></script>
   </body>
 </html>

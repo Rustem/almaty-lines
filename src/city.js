@@ -3,7 +3,6 @@
    The real street order is kept; distances are roughly halved. */
 import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
-import { KT, hillH } from './koktobe.js';
 
 const SEED0 = 4121966416;
 const SLOPE = 0.032; // the whole city climbs towards the mountains
@@ -242,6 +241,13 @@ class Batch {
   constructor(chunked = true) {
     this.m = new Map();
     this.chunked = chunked;
+    this.tf = null; // set by at(): where local x, z go
+    this.lift = null; // (x, z) => ground height, added when the mesh is built
+  }
+  /* draw what follows around (x, z), turned by yaw; at() alone goes back to world coordinates */
+  at(x, z, yaw = 0) {
+    this.tf = x === undefined ? null : [x, z, Math.cos(yaw), Math.sin(yaw)];
+    return this;
   }
   buf(mat, x, z) {
     const k = this.chunked ? mat + '|' + Math.floor(x / CHUNK) + '|' + Math.floor(z / CHUNK) : mat;
@@ -250,6 +256,12 @@ class Batch {
     return b;
   }
   quad(mat, a, b, c, d, hint, color = '#fff', uv = [0, 0, 1, 0, 1, 1, 0, 1]) {
+    if (this.tf) {
+      const [X, Z, k, s] = this.tf,
+        f = (q) => [X + q[0] * k + q[2] * s, q[1], Z - q[0] * s + q[2] * k];
+      [a, b, c, d] = [f(a), f(b), f(c), f(d)];
+      hint = [hint[0] * k + hint[2] * s, hint[1], hint[2] * k - hint[0] * s];
+    }
     const B = this.buf(mat, (a[0] + c[0]) / 2, (a[2] + c[2]) / 2),
       o = B.p.length / 3;
     const ux = b[0] - a[0],
@@ -317,6 +329,10 @@ class Batch {
   }
   /* surface of revolution with smooth normals; profile is [radius, y] from the bottom up */
   lathe(mat, cx, cz, prof, seg, color, tint) {
+    if (this.tf) {
+      const [X, Z, k, s] = this.tf;
+      [cx, cz] = [X + cx * k + cz * s, Z - cx * s + cz * k];
+    }
     const B = this.buf(mat, cx, cz),
       o = B.p.length / 3,
       n = prof.length;
@@ -377,6 +393,12 @@ class Batch {
     const out = [];
     for (const b of this.m.values()) {
       const g = new THREE.BufferGeometry();
+      if (this.lift) {
+        const gy = [];
+        for (let i = 0; i < b.p.length; i += 3) gy.push(this.lift(b.p[i], b.p[i + 2]));
+        for (let i = 0; i < gy.length; i++) b.p[i * 3 + 1] += gy[i];
+        g.setAttribute('gy', new THREE.Float32BufferAttribute(gy, 1));
+      }
       g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
@@ -1369,13 +1391,6 @@ function onRoad(x, z) {
   }
   return null;
 }
-function groundAt(x, z, y = 0) {
-  if (z > BZ1 || x > BX1) return Math.abs(x - KT.cx) < KT.hx && Math.abs(z - KT.cz) < KT.hz ? KT.TOP : hillH(x, z);
-  const d = Math.abs(x - RIVER_X);
-  if (d < 10 && !(onBridge(x, z) && y > -1.2)) return d < 5.5 ? -2.75 : lerp(-2.75, 0.14, (d - 5.5) / 4.5);
-  return onRoad(x, z) ? 0 : 0.14;
-}
-
 /* ---------- the city ---------- */
 const details = { win: [], ped: [], ac: [], dish: [], bin: [] },
   blocks = [],
@@ -3363,7 +3378,6 @@ export {
   pushOut,
   onBridge,
   onRoad,
-  groundAt,
   details,
   blocks,
   trees,

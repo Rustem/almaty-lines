@@ -289,6 +289,10 @@ for f in sorted((ROOT / 'data' / 'facts' / 'sights').glob('*.json')):
 city = dict(sights=sights, credit='© OpenStreetMap contributors', chunk=CHUNK, cell=CELL, i0=I0, j0=J0, i1=I1, j1=J1, sea=round(SEA0),
             nx=NX, nz=NZ, heights=[round(float(v) * 10) for v in H.ravel()], names=names,
             roads=[dict(p=[round(v * 10) for q in r['p'] for v in q], w=round(r['w'], 1), k=r['k'], s=r['s'], one=int(r['one']), l=r['lanes']) for r in roads])
+def outline(n, least):        # simplified shapes for the paper map in the game
+    g = layers[n].intersection(EXTENT).simplify(4)
+    return [[round(v * 10) for c in q.exterior.coords[:-1] for v in c] for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > least]
+city.update(green=outline('grass', 900), water=outline('water', 250))
 s = json.dumps(city, separators=(',', ':'), ensure_ascii=False); (OUT / 'city.json').write_text(s)
 say('city.json', f'{len(s) / 1e6:.2f} MB')
 

@@ -1,38 +1,13 @@
 /* Almaty Lines - light, sky, player, rides, driving, map, sound */
 import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
+import { rnd, rr, Batch, canvasTex, rt, U, makeMaterials } from './city.js';
+import { H, KERB, map, nearestRoad, net, streetName } from './map.js';
+import { City, hash } from './chunks.js';
+import { W, groundAt, hold as keepIn, on, pushOut, solid } from './world.js';
+import { furnish } from './streets.js';
+import { PLACES as LANDMARKS } from './places.js';
 import {
-  SLOPE,
-  RIVER_X,
-  NS,
-  EW,
-  BX0,
-  BX1,
-  BZ0,
-  BZ1,
-  LANDMARKS,
-  rnd,
-  rr,
-  CHUNK,
-  Batch,
-  canvasTex,
-  rt,
-  U,
-  makeMaterials,
-  HASH,
-  pushOut,
-  onRoad,
-  groundAt,
-  details,
-  blocks,
-  trees,
-  lamps,
-  benches,
-  intersections,
-  buildCity,
-} from './city.js';
-import {
-  LINES,
   paths,
   stops,
   buildPaths,
@@ -44,7 +19,7 @@ import {
   fleet,
   signalGreen,
   Vehicle,
-  parked,
+  carGeo,
   cars,
   carMesh,
   buildCars,
@@ -53,7 +28,7 @@ import {
   updatePeds,
   peds,
 } from './transport.js';
-import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.js';
+import { KT, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
 
 {
   const $ = (id) => document.getElementById(id),
@@ -63,7 +38,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     time: 0,
     started: false,
     ride: null,
-    p: { x: -43, z: -267, y: 0.14, vy: 0, yaw: Math.PI + 0.1, pitch: 0.14 },
+    p: { x: LANDMARKS[0].sx, z: LANDMARKS[0].sz, y: KERB, vy: 0, yaw: LANDMARKS[0].yaw, pitch: 0.12 },
     input: { x: 0, y: 0, gas: false, brake: false, rev: false, steer: 0, run: false },
     stamps: {},
     rides: {},
@@ -72,7 +47,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     winter: false,
     view: 0,
   });
-  const SAVE = 'almaty-lines-v1';
+  const SAVE = 'almaty-lines-v2';
 
   /* ---------- renderer and scene ---------- */
   const renderer = new THREE.WebGLRenderer({
@@ -88,8 +63,6 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     cam = new THREE.PerspectiveCamera(68, 1, 0.12, 6000);
   cam.rotation.order = 'YXZ';
   const world = new THREE.Group();
-  world.matrixAutoUpdate = false;
-  world.matrix.set(1, 0, 0, 0, 0, 1, SLOPE, 0, 0, 0, 1, 0, 0, 0, 0, 1);
   scene.add(world);
   scene.fog = new THREE.Fog(0xffffff, 120, FAR);
   const sun = new THREE.DirectionalLight(0xffffff, 3),
@@ -228,6 +201,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
   sky.renderOrder = -2;
   scene.add(sky);
 
+  let ridgeline;
   const mtU = {
     haze: { value: new THREE.Color() },
     sunC: { value: new THREE.Color() },
@@ -316,6 +290,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     );
     m.renderOrder = -1;
     scene.add(m);
+    ridgeline = m;
   }
 
   /* clear-air materials for the hill: no street fog, only the same soft haze as the mountains */
@@ -570,7 +545,8 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     S3 = new THREE.Vector3(),
     UP = new THREE.Vector3(0, 1, 0);
   const CC = new THREE.Color();
-  function scatter(list, parts, y = 0.14) {
+  const CHUNK = 170;
+  function scatter(list, parts, y = KERB) {
     // parts: [geometry, material, near, far, castsShadow]
     const by = new Map();
     for (const t of list) {
@@ -593,7 +569,10 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
           const s = t.length > 3 ? t[2] : 1,
             r = t.length > 3 ? t[3] : t[2];
           if (t[5]) I.setColorAt(i, CC.set(t[5]));
-          I.setMatrixAt(i, X4.compose(P3.set(t[0], t[4] ?? y, t[1]), QQ.setFromAxisAngle(UP, r), S3.setScalar(s)));
+          I.setMatrixAt(
+            i,
+            X4.compose(P3.set(t[0], (t[4] ?? y) + H(t[0], t[1]), t[1]), QQ.setFromAxisAngle(UP, r), S3.setScalar(s)),
+          );
         });
         I.castShadow = !!sh;
         I.receiveShadow = true;
@@ -605,9 +584,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     }
     return out;
   }
-  let pools = [],
-    glow,
-    flakes;
+  let glow, flakes;
   let envDirty = true,
     envAt = -9;
   const nightMat = new THREE.MeshBasicMaterial({ color: 0xe8e4d4 });
@@ -859,11 +836,18 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     }
   };
   let bird = 3;
+  /* metres to running water, roughly */
+  function wetness() {
+    for (const r of [0, 8, 18, 32])
+      for (let a = 0; a < 6; a++)
+        if (on('water', G.p.x + Math.sin(a * 1.05) * r, G.p.z + Math.cos(a * 1.05) * r)) return r;
+    return 99;
+  }
   function updateSound(dt) {
     if (!AC || !G.started) return;
     const t = AC.currentTime,
       set = (p, v) => p.setTargetAtTime(G.mute ? 0 : v, t, 0.15),
-      rd = Math.abs(G.p.x - RIVER_X);
+      rd = wetness();
     set(snd.city.g, 0.1);
     set(snd.river.g, clamp(1 - rd / 45, 0, 1) * 0.35);
     let b = null,
@@ -1076,22 +1060,22 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       }
     }
     for (const c of cars)
-      if (Math.abs(c.x - p.x) < 3 && Math.abs(c.z - p.z) < 3) {
-        const a = c.ns ? c.x : c.z,
-          b = c.ns ? c.z : c.x,
-          u = c.ns ? p.x : p.z,
-          w = c.ns ? p.z : p.x;
-        if (Math.abs(u - a) < 1.15 && Math.abs(w - b) < 2.4) {
-          const k = a + Math.sign(u - a || 1) * 1.15;
-          c.ns ? (p.x = k) : (p.z = k);
+      if (Math.abs(c.x - p.x) < 4 && Math.abs(c.z - p.z) < 4) {
+        const k = Math.cos(c.yaw),
+          q = Math.sin(c.yaw),
+          u = (p.x - c.x) * k - (p.z - c.z) * q,
+          w = (p.x - c.x) * q + (p.z - c.z) * k;
+        if (Math.abs(u) < 1.15 && Math.abs(w) < 2.4) {
+          const m = Math.sign(u || 1) * 1.15 - u;
+          p.x += k * m;
+          p.z -= q * m;
         }
       }
     if (p.top) {
       p.x = clamp(p.x, KT.cx - KT.hx + 1, KT.cx + KT.hx - 1);
       p.z = clamp(p.z, KT.cz - KT.hz + 1, KT.cz + KT.hz - 1);
     } else {
-      p.x = clamp(p.x, BX0 + 3, BX1 - 3);
-      p.z = clamp(p.z, BZ0 + 3, BZ1 - 3);
+      keepIn(p, map);
     }
     nearC = null;
     if (G.time > cabinWait) {
@@ -1117,7 +1101,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     const v = Math.hypot(p.mx, p.mz);
     bob += v * dt * 1.9;
     const by = Math.abs(Math.sin(bob)) * 0.035 * Math.min(1, v / 3);
-    cam.position.set(p.x, p.y + 1.68 + by + SLOPE * p.z, p.z);
+    cam.position.set(p.x, H(p.x, p.z) + p.y + 1.68 + by, p.z);
     cam.rotation.set(p.pitch, p.yaw + Math.PI, 0);
   }
   /* Riding. The player has a real position inside the cabin (r.lx, r.lz, metres from the middle of the
@@ -1209,7 +1193,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       mz: 0,
       from: c.o.end,
       ease: 0.8,
-      eye: [dx * k - dz * s, p.y + 1.66 - c.o.y, dx * s + dz * k],
+      eye: [dx * k - dz * s, H(p.x, p.z) + p.y + 1.66 - c.o.y, dx * s + dz * k],
     };
     nearC = null;
     p.mx = p.mz = 0;
@@ -1238,7 +1222,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       mx: 0,
       mz: 0,
     });
-    p.y = p.top ? KT.TOP : 0.14;
+    p.y = p.top ? KT.TOP : KERB;
     pushOut(p, 0.4);
     cabinWait = G.time + 4;
   }
@@ -1261,7 +1245,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       x = o.x + e[0] * k + e[2] * s,
       z = o.z - e[0] * s + e[2] * k,
       sw = o.end ? 0 : Math.sin(G.time * 0.9) * 0.008;
-    cam.position.set(x, o.y + e[1] + SLOPE * z, z);
+    cam.position.set(x, o.y + e[1], z);
     cam.rotation.set(r.pitch, o.yaw + r.yaw + Math.PI, sw);
     G.p.x = x;
     G.p.z = z;
@@ -1278,7 +1262,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       acc = clamp((v.v - (r.pv ?? v.v)) / Math.max(dt, 0.001), -4, 4);
     r.pv = v.v;
     r.lean = lerp(r.lean || 0, acc, Math.min(1, dt * 3));
-    const H = v.S.L / 2;
+    const half = v.S.L / 2;
     if (!r.drive && !r.out) walkInside(dt);
     if (!G.ride) return;
     if (r.out) {
@@ -1288,12 +1272,12 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       r.cy = r.cy === undefined ? a : r.cy + Math.atan2(Math.sin(a - r.cy), Math.cos(a - r.cy)) * Math.min(1, dt * 4);
       const x = v.x - Math.sin(r.cy) * d,
         z = v.z - Math.cos(r.cy) * d;
-      cam.position.set(x, h + SLOPE * z, z);
-      cam.lookAt(v.x, 2.2 + SLOPE * v.z, v.z);
+      cam.position.set(x, Math.max(H(x, z), v.y) + h, z);
+      cam.lookAt(v.x, v.y + 2.2, v.z);
     } else {
       const s = Math.min(1, Math.abs(v.v) / 6),
         t = r.drive
-          ? [0.55, 2.28, H - 1.72]
+          ? [0.55, 2.28, half - 1.72]
           : r.mode === 'seat'
             ? [r.seat[0], FLOOR + 1.16, r.seat[1] + 0.02]
             : [r.lx, FLOOR + EYE - clamp((-1.02 - r.lx) * 0.9, 0, 0.4) + Math.abs(Math.sin(r.step)) * 0.025, r.lz];
@@ -1301,8 +1285,12 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       const k = r.ease > 0 ? 1 - Math.exp(-dt * 9) : 1;
       for (let i = 0; i < 3; i++) r.eye[i] = lerp(r.eye[i], t[i], k);
       v.local(r.eye[0] + Math.sin(G.time * 2.1) * 0.008 * s, r.eye[2] - r.lean * 0.02, o);
-      cam.position.set(o.x, r.eye[1] + Math.sin(G.time * 17) * 0.004 * s + SLOPE * o.z, o.z);
-      cam.rotation.set(r.pitch, v.yaw + r.yaw + Math.PI, Math.sin(G.time * 1.7) * 0.005 * s);
+      cam.position.set(o.x, v.y + r.eye[1] + r.eye[2] * v.grade + Math.sin(G.time * 17) * 0.004 * s, o.z);
+      cam.rotation.set(
+        r.pitch + Math.atan(v.grade) * Math.cos(r.yaw),
+        v.yaw + r.yaw + Math.PI,
+        Math.sin(G.time * 1.7) * 0.005 * s,
+      );
       if (!look && !document.pointerLockElement && r.drive) r.yaw *= Math.exp(-dt * 1.2);
     }
     v.local(r.lx, r.lz, o);
@@ -1588,8 +1576,8 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     winter: G.winter,
     p: [G.p.x, G.p.z, G.p.yaw],
   });
-  const mapX = (x) => mx(clamp(x, BX0 + 40, BX1 - 40)),
-    mapZ = (z) => mz(clamp(z, BZ0 + 40, BZ1 - 40));
+  const mapX = (x) => mx(clamp(x, map.x0 + 40, map.x1 - 40)),
+    mapZ = (z) => mz(clamp(z, map.z0 + 40, map.z1 - 40));
   function save() {
     try {
       localStorage.setItem(SAVE, JSON.stringify(state()));
@@ -1610,51 +1598,61 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
   }
 
   /* ---------- map ---------- */
-  const MS = 1.1,
+  const MS = touch ? 0.4 : 0.55, // map pixels per metre
     mapC = document.createElement('canvas');
-  mapC.width = (BX1 - BX0) * MS;
-  mapC.height = (BZ1 - BZ0) * MS;
-  const mx = (x) => (x - BX0) * MS,
-    mz = (z) => (z - BZ0) * MS;
+  mapC.width = (map.x1 - map.x0) * MS;
+  mapC.height = (map.z1 - map.z0) * MS;
+  const mx = (x) => (x - map.x0) * MS,
+    mz = (z) => (z - map.z0) * MS;
   function drawBase() {
-    const g = mapC.getContext('2d');
-    g.fillStyle = '#fbf7ec';
+    const g = mapC.getContext('2d'),
+      trace = (p, close) => {
+        g.beginPath();
+        for (let i = 0; i < p.length; i += 2) i ? g.lineTo(mx(p[i]), mz(p[i + 1])) : g.moveTo(mx(p[i]), mz(p[i + 1]));
+        if (close) g.closePath();
+      };
+    g.fillStyle = '#efe6d2';
     g.fillRect(0, 0, mapC.width, mapC.height);
-    for (const r of blocks) {
-      const pk = r[0] > 300 && r[2] < 500 && r[3] < -400 && r[2] - r[0] > 150;
-      g.fillStyle = pk ? '#a9cb86' : '#eadfc8';
-      g.fillRect(mx(r[0]), mz(r[1]), (r[2] - r[0]) * MS, (r[3] - r[1]) * MS);
-    }
-    g.fillStyle = '#dccdb0';
-    const seen = new Set();
-    for (const a of HASH.values())
-      for (const b of a) {
-        if (seen.has(b)) continue;
-        seen.add(b);
-        if ((b[2] - b[0]) * (b[3] - b[1]) > 60) g.fillRect(mx(b[0]), mz(b[1]), (b[2] - b[0]) * MS, (b[3] - b[1]) * MS);
+    for (const [k, c] of [
+      ['green', '#a9cb86'],
+      ['water', '#5fb3cf'],
+    ])
+      for (const p of map[k] || []) {
+        g.fillStyle = c;
+        trace(
+          p.map((v) => v / 10),
+          true,
+        );
+        g.fill();
       }
-    g.fillStyle = '#5fb3cf';
-    let z = BZ0;
-    for (const s of [...EW.filter((s) => s.a < RIVER_X && s.b > RIVER_X), { p: BZ1, hw: 0 }]) {
-      g.fillRect(mx(RIVER_X - 9), mz(z), 18 * MS, (s.p - s.hw - z) * MS);
-      z = s.p + s.hw;
-    }
-    g.fillStyle = '#a9cb86';
-    g.fillRect(mx(BX0), mz(642), (540 - 13) * MS, 16 * MS);
+    g.lineCap = g.lineJoin = 'round';
+    for (const [grow, c] of [
+      [3, '#cdbf9f'],
+      [0, '#fffdf6'],
+    ])
+      for (const s of map.roads) {
+        g.strokeStyle = c;
+        g.lineWidth = Math.max(1.2, s.w * MS) + grow * MS * 1.6;
+        trace(s.p);
+        g.stroke();
+      }
     for (const p of paths) {
-      g.strokeStyle = LINES[p.line].color;
-      g.lineWidth = 5;
-      g.beginPath();
-      p.p.forEach((q, i) => (i ? g.lineTo(mx(q[0]), mz(q[1])) : g.moveTo(mx(q[0]), mz(q[1]))));
-      g.closePath();
+      g.strokeStyle = p.S.color;
+      g.lineWidth = 2.4;
+      trace(p.p.filter((_, i) => i % 6 === 0).flat(), true);
       g.stroke();
     }
+    g.strokeStyle = '#6b7f86';
+    g.setLineDash([8, 6]);
+    trace([...KT.A, ...KT.B]);
+    g.stroke();
+    g.setLineDash([]);
     for (const s of stops) {
       g.fillStyle = '#fff';
-      g.strokeStyle = LINES[s.path.line].color;
-      g.lineWidth = 3;
+      g.strokeStyle = s.path.S.color;
+      g.lineWidth = 1.6;
       g.beginPath();
-      g.arc(mx(s.x), mz(s.z), 6, 0, 7);
+      g.arc(mx(s.x), mz(s.z), 3, 0, 7);
       g.fill();
       g.stroke();
     }
@@ -1663,7 +1661,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     const c = $('mini'),
       g = c.getContext('2d'),
       w = c.width,
-      k = 1.25;
+      k = 1.35 / MS;
     g.save();
     g.clearRect(0, 0, w, w);
     g.beginPath();
@@ -1679,9 +1677,9 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     for (const v of fleet) {
       g.fillStyle = v.S.color;
       g.strokeStyle = '#fff';
-      g.lineWidth = 2;
+      g.lineWidth = 2 / k;
       g.beginPath();
-      g.arc(mx(v.x) - mx(G.p.x), mz(v.z) - mz(G.p.z), 6, 0, 7);
+      g.arc(mx(v.x) - mx(G.p.x), mz(v.z) - mz(G.p.z), 6 / k, 0, 7);
       g.fill();
       g.stroke();
     }
@@ -1690,7 +1688,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       g.save();
       g.translate(mx(l.x) - mx(G.p.x), mz(l.z) - mz(G.p.z));
       g.rotate(Math.PI / 4);
-      g.fillRect(-4.5, -4.5, 9, 9);
+      g.fillRect(-4.5 / k, -4.5 / k, 9 / k, 9 / k);
       g.restore();
     }
     g.restore();
@@ -1707,40 +1705,63 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     g.fill();
   }
   function bigMap() {
+    $('lines').replaceChildren(
+      ...paths.map((p) => {
+        const e = document.createElement('span'),
+          b = document.createElement('b');
+        b.style.background = p.S.color;
+        e.append(b, p.name);
+        return e;
+      }),
+    );
     const c = $('mapc');
     c.width = mapC.width;
     c.height = mapC.height;
     const g = c.getContext('2d');
     g.drawImage(mapC, 0, 0);
     const sm = innerWidth < 820,
-      F = sm ? 46 : 21;
+      F = sm ? 44 : 24;
     g.font = `600 ${F}px "Golos Text",Arial`;
     g.textAlign = 'center';
-    const lab = (t, x, y, r) => {
-      g.save();
-      g.translate(x, y);
-      g.rotate(r);
-      g.lineWidth = F / 4;
-      g.strokeStyle = '#fbf7ec';
-      g.strokeText(t, 0, F / 3);
-      g.fillStyle = '#2b3338';
-      g.fillText(t, 0, F / 3);
-      g.restore();
-    };
-    if (sm) {
-      lab('Gogol', mx(-430), mz(-600), 0);
-      lab('Tole Bi', mx(-430), mz(-300), 0);
-      lab('Kabanbai Batyr', mx(-430), mz(0), 0);
-      lab('Abay Ave', mx(-350), mz(400), 0);
-      lab('Bukhar Zhyrau', mx(-560), mz(705), 0);
-      lab('Vesnovka', mx(RIVER_X), mz(-420), -Math.PI / 2);
-      lab('Dostyk (Lenina)', mx(500), mz(-90), -Math.PI / 2);
-      lab('Abylai Khan', mx(-100), mz(-100), -Math.PI / 2);
-    } else
-      for (const s of NS)
-        if ((!s.walk && s.p % 200 !== 0) || s.river || s.p === -400 || s.p === 200)
-          lab(s.en, mx(s.p), mz(s.p === 500 ? -100 : 330), -Math.PI / 2);
-    if (!sm) for (const s of EW) lab(s.en, mx(s.blvd ? -560 : s.p % 200 ? -480 : -320), mz(s.p), 0);
+    // name the longest streets once each, along the street, where no other name is
+    const by = new Map(),
+      taken = [];
+    for (const r of map.roads) {
+      if (r.s < 0) continue;
+      let l = 0;
+      for (let i = 0; i + 3 < r.p.length; i += 2) l += Math.hypot(r.p[i + 2] - r.p[i], r.p[i + 3] - r.p[i + 1]);
+      const q = by.get(r.s) || by.set(r.s, { l: 0, r: [] }).get(r.s);
+      q.l += l;
+      q.r.push(r);
+    }
+    for (const [id, q] of [...by].sort((a, b) => b[1].l - a[1].l).slice(0, sm ? 16 : 44)) {
+      const t = map.names[id][2].replace(/ (Street|street|Avenue|avenue|boulevard|Boulevard)$/, ''),
+        w = g.measureText(t).width / 2,
+        spots = [];
+      for (const r of q.r)
+        for (let i = 0; i + 3 < r.p.length; i += 2)
+          spots.push([r.p[i], r.p[i + 1], r.p[i + 2] - r.p[i], r.p[i + 3] - r.p[i + 1]]);
+      spots.sort((a, b) => Math.hypot(a[0], a[1] - 700) - Math.hypot(b[0], b[1] - 700));
+      for (const [x, z, dx, dz] of spots) {
+        if (Math.hypot(dx, dz) < 15) continue;
+        let a = Math.atan2(dz, dx);
+        if (a > Math.PI / 2 - 0.2) a -= Math.PI;
+        if (a < -Math.PI / 2 - 0.2) a += Math.PI;
+        const pts = [-1, -0.5, 0, 0.5, 1].map((u) => [mx(x) + Math.cos(a) * w * u, mz(z) + Math.sin(a) * w * u]);
+        if (pts.some((p) => taken.some((o) => Math.hypot(o[0] - p[0], o[1] - p[1]) < F * 1.5))) continue;
+        taken.push(...pts);
+        g.save();
+        g.translate(mx(x), mz(z));
+        g.rotate(a);
+        g.lineWidth = F / 4;
+        g.strokeStyle = '#fbf7ec';
+        g.strokeText(t, 0, F / 3);
+        g.fillStyle = '#2b3338';
+        g.fillText(t, 0, F / 3);
+        g.restore();
+        break;
+      }
+    }
     for (const v of fleet) {
       g.fillStyle = v.S.color;
       g.strokeStyle = '#fff';
@@ -1793,16 +1814,16 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       top: !!l.top,
       x: l.sx,
       z: l.sz,
-      y: l.top ? KT.TOP + 0.1 : 0.3,
+      y: l.top ? KT.TOP + 0.1 : KERB + 0.1,
       vy: 0,
       yaw: l.yaw,
       pitch: 0.12,
       mx: 0,
       mz: 0,
     });
+    settle();
     pushOut(G.p, 0.4);
     closeMap();
-    visible();
   }
   function toggleMap() {
     $('map').hidden ? (bigMap(), ($('map').hidden = false), document.exitPointerLock?.()) : closeMap();
@@ -1820,30 +1841,9 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       const e = $(id);
       if (e.textContent !== t) e.textContent = t;
     };
-  function streetName(x, z) {
-    let b = null,
-      m = 105;
-    for (const s of NS)
-      if (z > s.a && z < s.b) {
-        const d = Math.abs(x - s.p);
-        if (d < m) {
-          m = d;
-          b = s;
-        }
-      }
-    for (const s of EW)
-      if (x > s.a && x < s.b) {
-        const d = Math.abs(z - s.p);
-        if (d < m) {
-          m = d;
-          b = s;
-        }
-      }
-    return b;
-  }
   function hud() {
     const p = G.p,
-      s = streetName(p.x, p.z),
+      s = p.top || G.gon ? null : streetName(p.x, p.z),
       r = G.ride;
     if (p.top || G.gon) {
       txt('st', 'Kök-Töbe');
@@ -1937,7 +1937,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
         ? o.end === 'B'
           ? 'Kok-Tobe station'
           : 'Lower station'
-        : `${up ? 'Kok-Tobe' : 'Lenina'} in ${Math.round((left / 8 + 12) / 5) * 5} s · ${Math.round(cam.position.y - SLOPE * cam.position.z)} m up`;
+        : `${up ? 'Kok-Tobe' : 'Lenina'} in ${Math.round((left / 8 + 12) / 5) * 5} s · ${Math.round(cam.position.y - H(...KT.A))} m up`;
     } else {
       let m = 18,
         q;
@@ -2133,32 +2133,6 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
         ),
       );
   }
-  function grassy(x, z, near) {
-    for (const r of near) {
-      if (x < r[0] || x > r[2] || z < r[1] || z > r[3]) continue;
-      const d = Math.min(x - r[0], r[2] - x, z - r[1], r[3] - z),
-        k = Math.min(x - r[0], r[2] - x) + Math.min(z - r[1], r[3] - z);
-      if (k < 7) return false;
-      if (d > 0.42 && d < 2.44) return true;
-      if (r[0] > 300 && r[2] < 500 && r[3] < -390 && d > 8) {
-        const a = Math.abs(x - 400),
-          b = Math.abs(z + 500);
-        return a > 4.6 && b > 4.6 && !(a < 25 && b < 27) && !(x > 450 && b < 10);
-      }
-      return false;
-    }
-    const b = Math.abs(z - 650);
-    return (
-      b > 2.9 &&
-      b < 7.4 &&
-      x < -414 &&
-      x > BX0 &&
-      Math.abs(x - RIVER_X) > 12 &&
-      Math.abs(x + 840) > 15 &&
-      Math.abs(x + 600) > 15 &&
-      Math.abs(x + 500) > 15
-    );
-  }
   let ux = 1e9,
     uz = 1e9;
   function undergrowth() {
@@ -2170,11 +2144,9 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     if (hide || Math.hypot(px - ux, pz - uz) < 1.6) return;
     ux = px;
     uz = pz;
-    const near = blocks.filter((r) => px > r[0] - 20 && px < r[2] + 20 && pz > r[1] - 20 && pz < r[3] + 20);
     let n = 0;
     const R = touch ? 12 : 17,
       C = 0.36,
-      lawn = px > 295 && px < 505 && pz > -605 && pz < -395,
       thin = (0.92 * NG) / ((Math.PI * R * R) / C / C);
     for (let i = Math.floor((px - R) / C); i < (px + R) / C && n < NG; i++)
       for (let j = Math.floor((pz - R) / C); j < (pz + R) / C && n < NG; j++) {
@@ -2182,9 +2154,12 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
           x = (i + h) * C,
           z = (j + hash2(j, i)) * C,
           d = Math.hypot(x - px, z - pz);
-        if (d > R || (lawn && hash2(x, z) > thin) || !grassy(x, z, near)) continue;
+        if (d > R || hash2(x, z) > thin || !on('grass', x, z)) continue;
         const s = (0.55 + h * 0.75) * clamp((R - d) / 4, 0.05, 1);
-        blades.setMatrixAt(n++, X4.compose(P3.set(x, 0.13, z), QQ.setFromAxisAngle(UP, h * 6.28), S3.set(1, s, 1)));
+        blades.setMatrixAt(
+          n++,
+          X4.compose(P3.set(x, H(x, z) + KERB - 0.01, z), QQ.setFromAxisAngle(UP, h * 6.28), S3.set(1, s, 1)),
+        );
       }
     blades.count = n;
     blades.instanceMatrix.needsUpdate = true;
@@ -2195,19 +2170,21 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
           const h = hash2(i + k * 0.37, j),
             x = i + h,
             z = j + hash2(j, i + k * 0.71);
-          if (hash2(x, z) > 0.38 || Math.abs(x - RIVER_X) < 10.5) continue;
-          const s = onRoad(x, z),
-            edge = s ? Math.abs(Math.abs((NS.includes(s) ? x : z) - s.p) - s.hw) : 0;
-          if (s && edge > 1.1) continue;
+          if (hash2(x, z) > 0.38 || on('road', x, z) || on('water', x, z)) continue;
           fall.setMatrixAt(
             n++,
-            X4.compose(P3.set(x, s ? 0.02 : 0.165, z), QQ.setFromAxisAngle(UP, h * 40), S3.setScalar(0.7 + h * 0.7)),
+            X4.compose(
+              P3.set(x, H(x, z) + KERB + 0.025, z),
+              QQ.setFromAxisAngle(UP, h * 40),
+              S3.setScalar(0.7 + h * 0.7),
+            ),
           );
         }
     fall.count = n;
     fall.instanceMatrix.needsUpdate = true;
   }
   /* soft shadows under trees, cars and benches where the sun shadow does not reach */
+  let shadeKit;
   function buildShade() {
     const t = canvasTex(
         64,
@@ -2231,11 +2208,8 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
         polygonOffsetFactor: -3,
         polygonOffsetUnits: -6,
       }),
-      P = (w, l) => new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2).translate(0, 0.02, 0);
-    scatter(
-      parked.map((p) => p.slice(0, 5)),
-      [[P(2.5, 5), m, -999, 150, 0]],
-    );
+      P = (w, l) => new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2).translate(0, 0.03, 0);
+    shadeKit = [P(2.5, 5), m];
     const c = new THREE.InstancedMesh(P(2.5, 5), m, cars.length);
     c.frustumCulled = false;
     c.instanceMatrix = carMesh.instanceMatrix;
@@ -2251,7 +2225,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       return;
     }
     const a = arrivals(q),
-      L = LINES[q.path.line],
+      L = q.path.S,
       key = q.name + q.yaw;
     if (key !== ttKey) {
       ttKey = key;
@@ -2273,7 +2247,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     const x = cam.position.x,
       z = cam.position.z;
     for (const s of stops) {
-      const near = Math.hypot(s.x - x, s.z - z) < 45;
+      const near = !s.quiet && Math.hypot(s.x - x, s.z - z) < 45;
       s.led.visible = near;
       if (!near) continue;
       if (!s.ledC) {
@@ -2292,7 +2266,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       if (t === s.ledV) continue;
       s.ledV = t;
       const g = s.ledC,
-        L = LINES[s.path.line];
+        L = s.path.S;
       g.fillStyle = '#14110c';
       g.fillRect(0, 0, 384, 128);
       g.fillStyle = '#3a3226';
@@ -2338,6 +2312,15 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       v.nr = n;
     }
     for (const s of stops) s.sign.visible = Math.hypot(s.x - x, s.z - z) < 160;
+    if (!city) return;
+    city.update(x, z, 1, Math.min(V, touch ? 1500 : 2300));
+    for (const c of city.c.values())
+      for (const g of [c.nearG, c.farG])
+        if (g?.visible)
+          for (const q of g.userData.cull || []) {
+            const d = Math.hypot(q.x - x, q.z - z) - q.r;
+            q.m.visible = d < q.f * (G.low ? 0.7 : 1) && d >= q.n;
+          }
   }
   let acc = 0,
     hT = 0,
@@ -2353,6 +2336,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       m.color.set(red ? (g ? 0x3a1512 : 0xff3a22) : g ? 0x35ff7a : 0x0f2b1a);
     });
   }
+  const p1 = G.p;
   function step(dt) {
     G.time += dt;
     readInput();
@@ -2387,13 +2371,13 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     if (ch) applyLight();
     if (!G.started) {
       const a = G.time * 0.02;
-      cam.position.set(501 + Math.sin(a) * 0.8, 4.6 + SLOPE * 292, 292);
-      cam.rotation.set(-0.2, Math.PI - 0.12 + Math.sin(a * 1.3) * 0.05, 0);
+      cam.position.set(60 + Math.sin(a) * 6, H(60, -330) + 42, -330);
+      cam.rotation.set(-0.13, Math.PI + 0.12 + Math.sin(a * 1.3) * 0.05, 0);
     } else if (G.gon) cabinCam(dt);
     else if (G.ride) rideCam(dt);
     else walk(dt);
     {
-      const h = clamp((cam.position.y - SLOPE * cam.position.z - 22) / 90, 0, 1);
+      const h = clamp((cam.position.y - (p1.top ? H(...KT.A) : H(cam.position.x, cam.position.z)) - 22) / 90, 0, 1);
       G.high = h;
       const w = G.wint || 0;
       scene.fog.near = lerp(lerp(130, 50, w), 500, h);
@@ -2401,10 +2385,13 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     }
     const c = cam.position;
     sky.position.copy(c);
+    // the range is a backdrop: far enough away that a walk across the centre hardly shifts it
+    ridgeline.position.set(c.x * 0.94, H(c.x, c.z) * 0.8 - 20, c.z * 0.94);
     const q = 4,
       tx = Math.round((c.x + 0) / q) * q,
       tz = Math.round(c.z / q) * q;
-    sun.target.position.set(tx, c.y > SLOPE * c.z + 30 ? Math.round(c.y / 4) * 4 : SLOPE * tz, tz);
+    const gh = H(tx, tz);
+    sun.target.position.set(tx, G.gon && c.y > gh + 30 ? Math.round(c.y / 4) * 4 : gh, tz);
     sun.position.copy(skyU.sunD.value).multiplyScalar(210).add(sun.target.position);
     if (flakes?.visible) {
       const a = flakes.geometry.attributes.position;
@@ -2477,213 +2464,188 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     $('title').classList.add('off');
     setTimeout(() => ($('title').hidden = true), 700);
     $('hud').hidden = false;
-    toast('KBTU · Old Square', 'Tram 4 stops at the red shelter ahead. When the doors open, walk right in.');
+    toast('KBTU · Old Square', 'Trams run along Tole Bi beside you. When the doors open at a stop, walk right in.');
     hud();
   }
   G.start = start;
 
   const KC = { world, M, hazy, leaf, crown, trunk, scatter, spray, barkM, touch, FAR, leafM, env: cubeRT.texture };
+  /* ---------- the streamed city: trees, lamps, parked cars and signals for one chunk ---------- */
+  let city,
+    props = new Map();
+  const kit = {},
+    underCable = (x, z) => {
+      const dx = x - KT.A[0],
+        dz = z - KT.A[1],
+        w = dx * KT.d[0] + dz * KT.d[1];
+      return w > -14 && w < KT.L + 14 && Math.abs(dx * KT.r[0] + dz * KT.r[1]) < (w < 14 || w > KT.L - 14 ? 10 : 0);
+    };
+  function plant(c, g, near) {
+    const cull = (g.userData.cull = []),
+      put = (list, geo, mat, n, f, shadow, y = KERB) => {
+        if (!list.length) return;
+        const m = new THREE.InstancedMesh(geo, mat, list.length);
+        let sx = 0,
+          sz = 0;
+        list.forEach((t, i) => {
+          sx += t[0];
+          sz += t[1];
+          const s = t.length > 3 ? t[2] : 1,
+            r = t.length > 3 ? t[3] : t[2];
+          if (t[5] !== undefined) m.setColorAt(i, CC.set(t[5]));
+          m.setMatrixAt(
+            i,
+            X4.compose(P3.set(t[0], (t[4] ?? y) + H(t[0], t[1]), t[1]), QQ.setFromAxisAngle(UP, r), S3.setScalar(s)),
+          );
+        });
+        m.castShadow = !!shadow;
+        m.receiveShadow = near;
+        m.computeBoundingSphere();
+        m.matrixAutoUpdate = false;
+        g.add(m);
+        cull.push({ m, n, f, x: sx / list.length, z: sz / list.length, r: m.boundingSphere.radius * 0.7 });
+        return m;
+      };
+    // trees in four squares, so that detail follows the player closely
+    const cells = {};
+    c.d.trees.forEach(([x, z, k], i) => {
+      const X = c.x + x / 10,
+        Z = c.z + z / 10;
+      if (city.clear(X, Z)) return;
+      const a = hash(c.k + i),
+        b = hash(i + c.k + 'b'),
+        v = 0.82 + a * 0.3,
+        q = near ? (x > 1280) + 2 * (z > 1280) : 0,
+        tint = CC.setRGB(v * (1 + (b - 0.5) * 0.16), v, v * 0.92).getHex();
+      (cells[k + '|' + q] ||= []).push([X, Z, 0.75 + a * 0.45, b * 6.28, KERB, tint]);
+    });
+    const nl = touch ? 45 : 70;
+    for (const k in cells) {
+      const n = +k[0],
+        l = cells[k];
+      if (near) {
+        put(l, kit.high[n], leafM[n], -999, nl, true);
+        put(l, kit.low[n], leafM[n], nl, 999, false);
+        put(
+          l.map((t) => t.slice(0, 5)),
+          kit.trunk[n],
+          barkM,
+          -999,
+          150,
+          true,
+        );
+      } else put(l, kit.far[n], leafM[n], -999, 1e4, false);
+    }
+    const P = near && props.get(c.k);
+    if (!P) return;
+    put(P.lamps, kit.lamp[0], barkM, -999, 200);
+    put(P.lamps, kit.lamp[1], nightMat, -999, 260);
+    put(P.lamps, kit.lamp[2], poolM, -999, 200);
+    put(P.parked, carGeo, VMat.car, -999, 190, true);
+    put(
+      P.parked.map((t) => t.slice(0, 5)),
+      shadeKit[0],
+      shadeKit[1],
+      -999,
+      110,
+    );
+    put(P.poles, kit.pole, barkM, -999, 170);
+    for (const i of [0, 1])
+      for (const j of [0, 1]) {
+        const m = put(P.signals[i], kit.disc[j], sigM[i * 2 + j], -999, 200);
+        if (m) m.receiveShadow = false;
+      }
+    if (P.lamps.length) {
+      const a = [];
+      for (const l of P.lamps) a.push(l[0] + Math.sin(l[2]) * 1.4, H(l[0], l[1]) + 6.45, l[1] + Math.cos(l[2]) * 1.4);
+      const q = new THREE.BufferGeometry();
+      q.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
+      g.add(new THREE.Points(q, kit.glow));
+    }
+  }
+  /* load everything near the player before showing it: at the start and after a jump across the map */
+  let settling = 0;
+  async function settle(far = FAR) {
+    const id = ++settling;
+    do {
+      const q = G.started ? G.p : cam.position;
+      city.update(q.x, q.z, 4, far);
+      await new Promise((r) => setTimeout(r, 4));
+    } while (id === settling && (city.pending || city.jobs));
+    if (id !== settling) return;
+    if (G.started && !G.ride && !G.gon) cam.position.set(G.p.x, H(G.p.x, G.p.z) + G.p.y + 1.68, G.p.z);
+    ux = 1e9;
+    if (G.p.y < 3 && !G.ride && !G.gon) pushOut(G.p, 0.4);
+    visible();
+  }
+  G.settle = settle;
   /* ---------- boot, in steps so the bar moves ---------- */
   const sigM = [0, 1, 2, 3].map(() => new THREE.MeshBasicMaterial());
   const jobs = [
     () => {
       size();
-      buildCity(world, M);
+      M.far = L({ vertexColors: true });
+      props = furnish(solid);
+      const P = W.pad;
+      W.city = city = new City({
+        mats: M,
+        parent: world,
+        near: touch ? 210 : 300,
+        far: FAR,
+        replaced: new Set(),
+        clear: (x, z) => (x > P[0] - 6 && x < P[2] + 6 && z > P[1] - 6 && z < P[3] + 6) || underCable(x, z),
+        plant,
+      });
     },
     () => {
       buildPaths();
       buildLineside(world, M);
     },
     () => {
-      let q = 3;
-      const pr = () => (q = (q * 1664525 + 1013904223) >>> 0) / 4294967296,
-        nl = touch ? 80 : 105;
-      trees.forEach((l, k) => {
-        if (!l.length) return;
-        for (const t of l) {
-          const v = 0.82 + pr() * 0.3;
-          t[4] = 0.14;
-          t[5] = CC.setRGB(v * (1 + (pr() - 0.5) * 0.16), v, v * 0.92).getHex();
-        }
-        scatter(l, [
-          [crown(k, [touch ? 34 : 46, touch ? 30 : 40, touch ? 36 : 45][k]), leafM[k], -999, nl, 1],
-          [crown(k, 14), leafM[k], nl, FAR * 0.8, 0],
-        ]);
-        scatter(
-          l.map((t) => t.slice(0, 4)),
-          [[trunk(k), barkM, -999, 170, 1]],
-        );
-      });
-      // relief on the old facades, and the clutter of real walls
-      const tr = '#efe6d3',
-        win = geoOf((B) => {
-          for (const s of [-1, 1]) B.box('a', s * 0.87, -0.04, 0.06, 0.15, 2.34, 0.13, tr);
-          B.box('a', 0, -0.2, 0.11, 2.0, 0.15, 0.24, tr);
-          B.box('a', 0, 2.3, 0.11, 2.05, 0.13, 0.26, tr);
-          B.box('a', 0, 2.16, 0.06, 1.7, 0.14, 0.12, '#e2d7c0');
-        }),
-        ped = geoOf((B) => {
-          for (const s of [-1, 1]) {
-            B.box('a', s * 0.87, -0.04, 0.06, 0.15, 2.34, 0.13, tr);
-            B.quad(
-              'a',
-              [s * 1.12, 2.42, 0.24],
-              [0, 2.98, 0.24],
-              [0, 2.98, 0],
-              [s * 1.12, 2.42, 0],
-              [s * 0.4, 1, 0],
-              '#d9ccb2',
-            );
-          }
-          B.quad('a', [-1.12, 2.42, 0.24], [1.12, 2.42, 0.24], [0, 2.98, 0.24], [0, 2.98, 0.24], [0, 0, 1], tr);
-          B.box('a', 0, 2.3, 0.13, 2.24, 0.13, 0.28, tr);
-          B.box('a', 0, -0.2, 0.11, 2.0, 0.15, 0.24, tr);
-        });
-      const wn = touch ? 5 : 35;
-      scatter(details.win, [[win.a, barkM, -999, wn, 1]]);
-      scatter(details.ped, [[ped.a, barkM, -999, wn, 1]]);
-      const ac = geoOf((B) => {
-          B.box('a', 0, 0, 0.24, 0.82, 0.56, 0.32, '#d9d7cf');
-          B.lathe('a', 0, 0, [[0, 0]], 3, '#fff');
-          for (let i = 0; i < 12; i++) {
-            const t = (i / 12) * 6.283,
-              u = ((i + 1) / 12) * 6.283;
-            B.quad(
-              'a',
-              [-0.12, 0.28, 0.406],
-              [-0.12 + Math.cos(t) * 0.21, 0.28 + Math.sin(t) * 0.21, 0.406],
-              [-0.12 + Math.cos(u) * 0.21, 0.28 + Math.sin(u) * 0.21, 0.406],
-              [-0.12, 0.28, 0.406],
-              [0, 0, 1],
-              i % 2 ? '#5a5c5c' : '#737675',
-            );
-          }
-          for (const s of [-0.3, 0.3]) B.box('a', s, -0.05, 0.2, 0.04, 0.05, 0.4, '#77736a');
-          B.box('a', 0.5, -1.6, 0.03, 0.035, 1.8, 0.035, '#c9c5ba');
-        }),
-        di = geoOf((B) => {
-          B.box('a', 0, 0.2, 0.2, 0.05, 0.05, 0.4, '#777');
-          B.lathe(
-            'a',
-            0,
-            0.42,
-            [
-              [0.02, 0.1],
-              [0.2, 0.16],
-              [0.33, 0.3],
-            ],
-            12,
-            '#c9c8c2',
-          );
-        }),
-        bi = geoOf((B) => {
-          B.lathe(
-            'a',
-            0,
-            0,
-            [
-              [0.2, 0],
-              [0.24, 0.1],
-              [0.27, 0.62],
-              [0.23, 0.64],
-              [0.22, 0.3],
-              [0, 0.28],
-            ],
-            10,
-            '#4b5a52',
-          );
-        });
-      scatter(details.ac, [[ac.a, barkM, -999, touch ? 40 : 90, 0]]);
-      scatter(details.dish, [[di.a, barkM, -999, touch ? 30 : 80, 0]]);
-      scatter(details.bin, [[bi.a, barkM, -999, 60, 1]]);
+      kit.high = [0, 1, 2].map((k) => crown(k, [touch ? 34 : 46, touch ? 30 : 40, touch ? 36 : 45][k]));
+      kit.low = [0, 1, 2].map((k) => crown(k, 14));
+      kit.far = [0, 1, 2].map((k) => crown(k, 7));
+      kit.trunk = [0, 1, 2].map(trunk);
       const lg = geoOf((B) => {
         B.cyl('a', 0, 0, 0, 0.09, 6.6, '#5f6b69', 6, 0.05);
         B.box('a', 0, 6.5, 0.7, 0.06, 0.06, 1.5, '#5f6b69');
         B.box('b', 0, 6.4, 1.4, 0.3, 0.1, 0.6, '#fff');
       });
-      scatter(lamps, [
-        [lg.a, barkM, -999, 200, 0],
-        [lg.b, nightMat, -999, 260, 0],
-      ]);
-      const pg = new THREE.PlaneGeometry(17, 17).rotateX(-Math.PI / 2).translate(0, 0.06, 2.5);
-      scatter(lamps, [[pg, poolM, -999, 200, 0]]);
-      const gp = [];
-      for (const l of lamps) gp.push(l[0] + Math.sin(l[2]) * 1.4, 6.45, l[1] + Math.cos(l[2]) * 1.4);
-      const gg = new THREE.BufferGeometry();
-      gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3));
-      glow = new THREE.Points(
-        gg,
-        new THREE.PointsMaterial({
-          size: 3.4,
-          map: poolM.map,
-          color: 0xffd08a,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-        }),
-      );
-      world.add(glow);
-      const bg = geoOf((B) => {
-        for (const y of [0.42])
-          for (let i = 0; i < 3; i++) B.box('a', 0, y, -0.18 + i * 0.18, 1.7, 0.05, 0.14, '#a8743f');
-        for (let i = 0; i < 2; i++) B.box('a', 0, 0.62 + i * 0.2, -0.3, 1.7, 0.13, 0.05, '#a8743f');
-        for (const s of [-0.7, 0.7]) {
-          B.box('a', s, 0, 0, 0.07, 0.42, 0.5, '#3c4644');
-          B.box('a', s, 0.4, -0.32, 0.07, 0.55, 0.06, '#3c4644');
-        }
+      kit.lamp = [lg.a, lg.b, new THREE.PlaneGeometry(17, 17).rotateX(-Math.PI / 2).translate(0, 0.06, 2.5)];
+      kit.glow = new THREE.PointsMaterial({
+        size: 3.4,
+        map: poolM.map,
+        color: 0xffd08a,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
       });
-      scatter(benches, [[bg.a, barkM, -999, 130, 1]]);
-      // signals: a lamp for each direction, all junctions share one cycle
-      const pol = [],
-        R = [[], [], [], []];
-      for (const q of intersections) {
-        if (!(q.n.transit || q.n.tram || q.e.transit || q.e.tram)) continue;
-        const W = q.n.hw + 0.9,
-          H = q.e.hw + 0.9;
-        for (const s of [-1, 1]) {
-          pol.push([q.x - s * W, q.z + s * (H - 0.2), 0]);
-          const x = q.x - s * W,
-            z = q.z + s * (H - 0.2);
-          R[0].push([x, z + s * 0.18 * -1, s > 0 ? Math.PI : 0]);
-          R[2].push([x - s * 0.18 * -1, z, s > 0 ? Math.PI / 2 : -Math.PI / 2]);
-        }
-      }
+      glow = { material: kit.glow, visible: false };
       const pp = geoOf((B) => {
         B.cyl('a', 0, 0, 0, 0.06, 2.7, '#77807f', 6);
         B.box('a', 0, 2.7, 0, 0.3, 0.85, 0.3, '#23282a');
       });
-      scatter(pol, [[pp.a, barkM, -999, 200, 0]]);
-      const disc = (y) => new THREE.CircleGeometry(0.12, 10).translate(0, y, 0);
-      for (const i of [0, 1]) {
-        const both = i ? R[2] : R[0],
-          flip = both.map((t) => [t[0], t[1], t[2]]);
-        scatter(flip, [
-          [disc(3.32), sigM[i * 2], -999, 200],
-          [disc(2.93), sigM[i * 2 + 1], -999, 200],
-        ]);
-      }
+      const disc = (y) => new THREE.CircleGeometry(0.12, 10).translate(0, y, 0.17);
+      kit.pole = pp.a;
+      kit.disc = [disc(3.32), disc(2.93)];
     },
     () => {
       for (const p of paths) {
-        const n = LINES[p.line].n,
-          k = p.line === 'bus' ? 2 : n;
-        for (let i = 0; i < k; i++) {
-          let s = (p.len * i) / k;
-          if (p.line === 'tram' && i === 0) {
-            const q = p.stops.filter((q) => q.name.startsWith('KBTU'))[0];
-            s = q.s - 42 + p.len;
-          }
-          fleet.push(new Vehicle(p, s % p.len, world));
-        }
+        const k = p.S.n,
+          home =
+            p.line === 'tram'
+              ? p.stops.reduce((a, q) => (Math.hypot(q.x, q.z + 95) < Math.hypot(a.x, a.z + 95) ? q : a))
+              : null;
+        for (let i = 0; i < k; i++)
+          fleet.push(new Vehicle(p, ((p.len * i) / k + (home ? home.s - 42 + p.len : 0)) % p.len, world));
       }
     },
     () => {
       buildKokTobe(KC);
     },
     () => {
-      buildCars(world, touch ? 72 : 100);
-      scatter(parked, [[parked.geo, VMat.car, -999, 230, 1]]);
+      buildCars(world, touch ? 60 : 100);
       buildShade();
       buildPeds(world, touch ? 55 : 90);
       const f = new Float32Array(2700).map((_, i) => (i % 3 === 1 ? rr(-6, 12) : rr(-16, 16))),
@@ -2727,9 +2689,9 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       if (G.winter) G.wint = 1;
       applyLight();
       $('snow').setAttribute('aria-pressed', G.winter);
-      visible();
       count();
     },
+    () => settle(),
   ];
   function boot(d) {
     try {
@@ -2741,9 +2703,10 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
     let i = 0;
     const next = () => {
       if (i < jobs.length) {
-        jobs[i++]();
-        $('bar').style.width = (i / jobs.length) * 100 + '%';
-        setTimeout(next, 16);
+        Promise.resolve(jobs[i++]()).then(() => {
+          $('bar').style.width = (i / jobs.length) * 100 + '%';
+          setTimeout(next, 16);
+        });
       } else {
         undergrowth();
         G.ready = true;
@@ -2787,13 +2750,15 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
   // tools/ drives the game through these names. Open the page with ?test to get them.
   if (new URLSearchParams(location.search).has('test'))
     Object.assign(window, {
-      SLOPE,
       LANDMARKS,
       KT,
       KCX: KC,
       cabins,
       cableY,
-      hillH,
+      H,
+      map,
+      net,
+      W,
       moveKokTobe,
       paths,
       stops,
@@ -2802,5 +2767,7 @@ import { KT, cabins, cableY, hillH, buildKokTobe, moveKokTobe } from './koktobe.
       peds,
       arrivals,
       updateCars,
+      nearestRoad,
+      city: () => city,
     });
 }
