@@ -29,6 +29,7 @@ import {
 import { WALK, around, between, plan, prepare, warm } from './plan.js';
 import * as T from './trail.js';
 import { buildMarkers, choose, hide, move, placeMarkers } from './markers.js';
+import { below, toDoor } from './under.js';
 import { banner, buildScreen, near, point, rows, sheet, strip, ui } from './screen.js';
 
 const RUN = 7.2,
@@ -321,18 +322,37 @@ function enter(i) {
   const l = trip.legs[i];
   T.drop();
   aim = null;
-  Object.assign(trip, { i, said: '', left: 1e9, due: 0, since: G.time });
+  Object.assign(trip, { i, said: '', left: l?.n ?? 1e9, due: 0, since: G.time });
   if (!l) return arrived();
-  if (l.k !== 'walk' || l.top || METRO.inside || G.ride || G.gon) return;
+  if (G.p.top && !G.gon) {
+    trip.goal = l.k === 'gondola' ? board(true) : { x: trip.to.x, z: trip.to.z, floor: KT.TOP };
+    return T.lead(G.p.x, G.p.z, trip.goal);
+  }
+  if (l.k !== 'walk' || METRO.inside || G.ride || G.gon) return;
   const q = l.to.stop || l.to.st || (l.what === 'gondola' ? board() : l.to);
   trip.goal = goalOf(q);
   if (!T.lead(G.p.x, G.p.z, trip.goal)) lose();
 }
-/* in front of the cabins at the lower station */
-function board() {
+/* in front of the cabins at the lower station, or at the upper one */
+function board(up) {
   const c = cabins.length > 4 ? 0 : 1,
-    out = 9 + c * 2;
-  return { x: KT.A[0] - KT.d[0] * out, z: KT.A[1] - KT.d[1] * out };
+    out = 9 + c * 2,
+    [x, z] = up ? KT.B : KT.A,
+    k = up ? out : -out;
+  return { x: x + KT.d[0] * k, z: z + KT.d[1] * k, floor: up && KT.TOP };
+}
+/* where one gets in: the cabin that stands open there, once the player is on the platform; null while none does */
+function toCabin() {
+  let m = 9,
+    c = null;
+  for (const q of cabins) {
+    const d = q.o.end && q.open > 0.7 ? Math.hypot(q.o.x - G.p.x, q.o.z - G.p.z) : 99;
+    if (d < m) {
+      m = d;
+      c = q;
+    }
+  }
+  return c && [c.o.x, c.o.z];
 }
 function lose() {
   toast('No way on foot from here', 'Try again a few steps on.');
@@ -392,13 +412,32 @@ function soonest(opts, ready) {
 const pace = () => (haste > 0.6 ? RUN : WALK);
 
 const ahead = [0, 0];
+let held = null; // a vehicle that stands across the way
+/* does the straight line from here to a, b lead through a tram or bus? To step off one side and be sent in at the other
+   door again would be a poor joke: the player waits until it has gone. */
+function through(a, b) {
+  const p = G.p;
+  for (const v of fleet) {
+    if (Math.abs(v.x - p.x) > 30 || Math.abs(v.z - p.z) > 30) continue;
+    const [ax, az] = v.toLocal(p.x, p.z),
+      [bx, bz] = v.toLocal(a, b);
+    for (let t = 0; t <= 1; t += 0.1)
+      if (Math.abs(ax + (bx - ax) * t) < v.S.hw + 0.3 && Math.abs(az + (bz - az) * t) < v.S.L / 2 + 0.5) return v;
+  }
+  return null;
+}
+const walkTo = (title, sub) => banner(true, title, held ? `Let the ${held.S.kind.toLowerCase()} go first.` : sub);
 /* on foot along the trail; true once the player is where it leads */
 function walking(goal) {
+  held = null;
   const p = G.p,
     d = Math.hypot(goal.x - p.x, goal.z - p.z);
   // a shelter may stand between: only the end of the trail is there, not the back of the wall
-  goal.there = goal.there ? d < AWAY : d < HERE || (T.trail.on && T.trail.left < HERE);
-  if (goal.there) return true;
+  goal.there = goal.there ? d < AWAY + (goal.way ? 24 : 0) : d < HERE || (T.trail.on && T.trail.left < HERE);
+  if (goal.there) {
+    if (goal.way) aim = goal.way.out(0, goal.way.back + 0.3); // down the stairs
+    return true;
+  }
   if (!T.trail.on || !T.follow(p.x, p.z)) {
     if (G.time - (T.trail.asked ?? -9) > 1) {
       T.trail.asked = G.time;
@@ -413,7 +452,8 @@ function walking(goal) {
       ahead[1] = q[1];
       if (T.free(p.x, p.z, q[0], q[1], 0.42)) break;
     }
-    aim = ahead;
+    held = through(ahead[0], ahead[1]);
+    aim = held ? null : ahead;
   }
   return false;
 }
@@ -431,8 +471,7 @@ function toStop() {
   const there = walking(pick.at),
     left = there ? 0 : T.trail.left;
   if (!pick.stop)
-    return banner(
-      true,
+    return walkTo(
       `Walk to ${title(pick).replace('Metro', 'metro')}`,
       `${metres(left)} · ${there ? 'go down the stairs' : 'then down the stairs'}`,
     );
@@ -471,7 +510,7 @@ function onTheWay(opts, left) {
     fast = soonest(opts, left / RUN),
     run = slow[0] - fast[0] > 40,
     [w, o] = run ? fast : slow;
-  banner(true, `${run ? 'Run' : 'Walk'} to ${lineName(o.path)}`, `${metres(left)} · leaves in ${mins(w)}`);
+  walkTo(`${run ? 'Run' : 'Walk'} to ${lineName(o.path)}`, `${metres(left)} · leaves in ${mins(w)}`);
 }
 /* the arrow points at the nearest open door */
 const door = [0, 0];
@@ -489,7 +528,6 @@ function platform(dir, goal) {
   const b = METRO.station(),
     q = METRO.q;
   if (!b) return;
-  const s = b.st.s;
   if (goal) {
     let x = null,
       m = 1e9;
@@ -501,11 +539,11 @@ function platform(dir, goal) {
         x = e;
       }
     }
-    aim = q.y < 0.3 && Math.sign(x.z) * (q.z - s) < 44 ? [0, s + Math.sign(x.z) * 60] : [x.x, s + x.z];
+    aim = below(x);
     return banner(true, `Go up to the street, exit ${x.d.ref}`, 'Follow the arrow to the stairs.');
   }
   const down = q.y < 0.3;
-  aim = down && dir ? [-dir * b.L.hw, q.z] : down ? null : [0, s];
+  aim = (down && (dir ? toDoor(dir) : toDoor(1) || toDoor(-1))) || below(dir);
   if (!dir)
     return banner(
       true,
@@ -515,7 +553,7 @@ function platform(dir, goal) {
   banner(
     true,
     `${down ? 'Train' : 'Go down: train'} to ${metroEnd(dir)}`,
-    `${down ? 'This side' : 'Follow the arrow'} · in ${mins(trains(b.st.k, dir, 0))}`,
+    `${aim ? 'Follow the arrow' : 'Wait here'} · in ${mins(trains(b.st.k, dir, 0))}`,
   );
 }
 function toPlace() {
@@ -536,19 +574,21 @@ function toPlace() {
       if (l.to.st && METRO.k === l.to.st.k) return enter(trip.i + 1);
       return METRO.ride ? again('') : platform(0, trip.goal || spot(l.to));
     }
-    if (l.top || p.top) {
+    if (p.top) {
       const d = Math.hypot(trip.to.x - p.x, trip.to.z - p.z);
-      aim = [trip.to.x, trip.to.z];
-      return d < 9 ? enter(trip.i + 1) : banner(true, `Walk to ${trip.to.name}`, metres(d));
+      if (d < 9 || walking(trip.goal)) return enter(trip.i + 1);
+      aim ||= [trip.to.x, trip.to.z];
+      return banner(true, `Walk to ${trip.to.name}`, metres(d));
     }
     if (!trip.goal || !T.trail.on) return enter(trip.i);
     if (Math.hypot(trip.goal.x - p.x, trip.goal.z - p.z) > l.secs * WALK * 1.6 + 260) return again('Another way');
     const there = walking(trip.goal);
     if (there && !trip.goal.way) return enter(trip.i + 1);
     const m = metres(T.trail.left);
-    if (l.what === 'goal') return banner(true, `Walk to ${trip.to.name}`, m);
-    if (l.what === 'gondola') return banner(true, `Walk to the ${KT.name}`, m);
-    if (l.to.st) return banner(true, `Walk to ${called(l.to)}`, `${m} · then down the stairs`);
+    if (l.what === 'goal') return walkTo(`Walk to ${trip.to.name}`, m);
+    if (l.what === 'gondola') return walkTo(`Walk to the ${KT.name}`, m);
+    if (l.to.st)
+      return walkTo(`Walk to ${called(l.to)}`, there ? 'Go down the stairs.' : `${m} · then down the stairs`);
     return onTheWay(after.options, T.trail.left);
   }
   if (l.k === 'gondola') {
@@ -558,9 +598,9 @@ function toPlace() {
     }
     if (!!p.top === l.up) return enter(trip.i + 1);
     if (trip.flew) return ((trip.flew = false), again(''));
-    if (!l.up) aim = [KT.B[0], KT.B[1]];
-    else if (Math.hypot(p.x - KT.A[0], p.z - KT.A[1]) > 60) return again('Another way');
-    else aim = [KT.A[0], KT.A[1]];
+    if (l.up && Math.hypot(p.x - KT.A[0], p.z - KT.A[1]) > 60) return again('Another way');
+    if (!l.up && !walking(trip.goal)) return banner(true, `Walk to the ${KT.name}`, metres(T.trail.left));
+    aim = toCabin();
     return banner(
       true,
       `Take the next ${cabins.length > 4 ? 'cabin' : 'cable car'}`,
@@ -618,7 +658,7 @@ function toPlace() {
   }
   trip.left = n;
   if (!n && v.dwell > 0 && !v.extra) return banner(true, `Get off here: ${bare(o.b.name)}`, 'The doors are open.', '!');
-  leaving(n + 1, bare(o.b.name));
+  leaving(n + (v.dwell > 0 && !v.extra ? 0 : 1), bare(o.b.name));
 }
 /* n: how many times it still stops until the player gets off, that stop counted */
 function leaving(n, name) {
@@ -646,9 +686,7 @@ function strips() {
       i = row.indexOf(v.next);
     metroStops ||= new Set(
       row && METRO.WAYS.length
-        ? G.guide
-            .groups()
-            .flatMap((g) => (METRO.WAYS.some((w) => Math.hypot(w.x - g.x, w.z - g.z) < 130) ? g.stops : []))
+        ? groups.flatMap((g) => (METRO.WAYS.some((w) => Math.hypot(w.x - g.x, w.z - g.z) < 130) ? g.stops : []))
         : [],
     );
     const off = mode === 'trip' && l?.options?.find((o) => o.path === v.path)?.b;
@@ -682,7 +720,7 @@ function strips() {
     o5.stops.push({ name: heading ? 'Lower station' : 'Kök-Töbe' }, { name: heading ? 'Kök-Töbe' : 'Lower station' });
     Object.assign(o5, {
       kind: 'gondola',
-      no: '⛰',
+      no: heading ? '↑' : '↓',
       end: heading ? 'Kök-Töbe' : 'City',
       now: o.end ? 0 : 1,
       at: !!o.end,
@@ -782,4 +820,5 @@ export const guide = {
   steps: () => trip && steps(trip.legs),
   LOOK,
   T,
+  under: below,
 };

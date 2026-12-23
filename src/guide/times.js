@@ -68,9 +68,10 @@ export const lineName = (path) => `${path.S.kind.toLowerCase()} ${path.S.no}`;
 /* ---------- when does it leave? ---------- */
 /* Seconds until each vehicle stops here, soonest first. departures() of transport.js, once it is there, knows best;
    until then arrivals() is asked. */
+const later = { ...T }.departures;
 function waits(stop) {
-  if (T.departures) {
-    const d = T.departures(stop.sx, stop.sz)?.find?.((d) => d.stop === stop || d.path === stop.path);
+  if (later) {
+    const d = later(stop.sx, stop.sz)?.find?.((d) => d.stop === stop || d.path === stop.path);
     const w = d && (d.waits || d.times);
     if (w) return w;
   }

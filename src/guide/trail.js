@@ -28,6 +28,7 @@ export const trail = {
 let tried = 0, // metres of the way that are known to be clear
   shown = -1,
   lost = 0,
+  floor = 0, // metres above the street
   way = null; // the metro entrance the way leads to
 
 /* is something in the way of a walker here? */
@@ -46,16 +47,16 @@ export function free(ax, az, bx, bz, room = EASY) {
 }
 
 /* the shortest way round between two clear points, on a grid of the squares about them; null if there is none */
-const grid = new Int8Array(90 * 90),
-  cost = new Float32Array(90 * 90),
-  prev = new Int32Array(90 * 90);
+const grid = new Int8Array(120 * 120),
+  cost = new Float32Array(120 * 120),
+  prev = new Int32Array(120 * 120);
 export function round(a, b) {
   const room = 13,
     x0 = Math.min(a[0], b[0]) - room,
     z0 = Math.min(a[1], b[1]) - room,
     nx = Math.ceil((Math.abs(a[0] - b[0]) + room * 2) / CELL),
     nz = Math.ceil((Math.abs(a[1] - b[1]) + room * 2) / CELL);
-  if (nx > 90 || nz > 90) return null;
+  if (nx > 120 || nz > 120) return null;
   grid.fill(0, 0, nx * nz);
   cost.fill(1e9, 0, nx * nz);
   const id = (p) => Math.floor((p[0] - x0) / CELL) * nz + Math.floor((p[1] - z0) / CELL),
@@ -79,7 +80,7 @@ export function round(a, b) {
   cost[s] = 0;
   prev[s] = -1;
   let guard = 0;
-  while (open.length && guard++ < 6000) {
+  while (open.length && guard++ < 9000) {
     let m = 0;
     for (let i = 1; i < open.length; i++) if (open[i][0] < open[m][0]) m = i;
     const [, u] = open[m];
@@ -211,7 +212,9 @@ function splice(a, b, mid) {
 
 /* lead from x, z to the goal { x, z, way?: metro entrance, then?: [x, z] a last step beyond it }; false if there is no way */
 export function lead(x, z, goal) {
+  if (goal.floor) return over(x, z, goal);
   f ||= field();
+  floor = 0;
   for (let k = 0; k < 5; k++) {
     const from = snap(x, z, 250, (u, v) => free(x, z, u, v, ROOM)),
       to = goal.at || (goal.at = snap(goal.x, goal.z, 250));
@@ -238,6 +241,21 @@ export function lead(x, z, goal) {
   }
   follow(x, z);
   return true;
+}
+/* on the hill there is no network: straight round what stands there. goal.floor: how high its paving lies */
+function over(x, z, goal) {
+  const l = free(x, z, goal.x, goal.z, ROOM) ? [[goal.x, goal.z]] : round([x, z], [goal.x, goal.z]);
+  if (!l) return false;
+  floor = goal.floor;
+  way = null;
+  P.length = 0;
+  for (const p of [[x, z], ...l]) P.push([p[0], p[1], null, 0]);
+  measure();
+  Object.assign(trail, { goal, at: 0, on: true });
+  tried = length();
+  lost = 0;
+  shown = -1;
+  return follow(x, z);
 }
 export function drop() {
   trail.on = false;
@@ -314,7 +332,7 @@ export function buildArrows(world) {
   mesh.frustumCulled = mesh.visible = mesh.matrixAutoUpdate = false;
   world.add(mesh);
 }
-const high = (x, z) => H(x, z) + Math.max(0.03, groundAt(x, z, 0)) + 0.045;
+const high = (x, z) => H(x, z) + Math.max(0.03, groundAt(x, z, floor)) + 0.045;
 function lay() {
   const k = Math.floor(trail.at / STEP) * 1e5 + tried;
   if (k === shown || !mesh) return;

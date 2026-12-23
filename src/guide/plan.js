@@ -96,7 +96,14 @@ export function plan(from, to, free) {
       if (q.stop?.path !== p) return;
       const here = q.stop === v.next && v.dwell > 2;
       cur[i] = here ? 0 : (((q.stop.T - now) % p.round) + p.round) % p.round;
-      seed[i] = { k: 'ride', on: v, b: q.stop, secs: cur[i], options: [{ path: p, b: q.stop }] };
+      seed[i] = {
+        k: 'ride',
+        on: v,
+        b: q.stop,
+        n: (p.row.indexOf(q.stop) - p.row.indexOf(v.next) + p.row.length) % p.row.length,
+        secs: cur[i],
+        options: [{ path: p, b: q.stop }],
+      };
     });
   } else if (from.metro !== undefined) {
     nodes.forEach((q, i) => {
