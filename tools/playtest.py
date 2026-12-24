@@ -1184,7 +1184,7 @@ def photo_picture(page):
     page = open_game(page.context.browser, page.url, width=390, height=844, mobile=True)
     page.wait_for_function('G.guide.ready', timeout=60000); page.evaluate(SCENES); page.evaluate(PHOTO)
     page.evaluate("async () => { await fresh(LM('opera')); G.guide.to(LM('kbtu'), true); adv(30); const T = KCX.world.getObjectByName('trail').instanceMatrix.array; G.p.yaw = Math.atan2(T[12 + 32] - G.p.x, T[14 + 32] - G.p.z); G.p.pitch = -.35; adv(1, .001); draw(); }")
-    lit = "(r, g, b) => r > 235 && g > 165 && g < 215 && b < 95"
+    lit = "(r, g, b) => r > 225 && g > 165 && g < 235 && b < 95"
     before = page.evaluate("f => { G.render(); const c = document.createElement('canvas'), e = G.renderer.domElement; c.width = e.width; c.height = e.height; const g = c.getContext('2d'); g.drawImage(e, 0, 0); const im = {w: c.width, d: g.getImageData(0, 0, c.width, c.height).data}; return share_(im, 0, 0, c.width, c.height, eval(f)); }", lit)
     r = page.evaluate("""async f => { const size = [G.renderer.domElement.width, G.renderer.domElement.height]; tap('cam'); const im = await shoot(); if (!im) return null; window.one = im; const H = Math.round(92 * im.w / 1080), t = im.h - H;
       return {w: im.w, h: im.h, name: im.name, type: im.type, kb: im.size / 1024 | 0, strip: share_(im, 0, t + 3, im.w, im.h, paper), above: share_(im, 0, t - 60, im.w, t - 4, paper), left: share_(im, 30, t + 10, im.w * .4, im.h - 10, ink), right: share_(im, im.w * .62, t + 10, im.w - 30, im.h - 10, ink), mid: share_(im, 0, t + 3, 24, im.h, paper),
