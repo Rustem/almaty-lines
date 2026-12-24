@@ -31,7 +31,7 @@ function sightIn(eye, sights) {
     const dx = l.x - eye.x,
       dz = l.z - eye.z,
       d = Math.hypot(dx, dz);
-    if (d > 130 || d < 1) continue;
+    if (d > 180 || d < 1) continue;
     const off = Math.abs(Math.acos(Math.min(1, (-Math.sin(eye.yaw) * dx - Math.cos(eye.yaw) * dz) / d)));
     if (off < m && !hidden(eye, dx / d, dz / d, d - 45)) {
       m = off;

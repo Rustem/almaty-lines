@@ -324,7 +324,7 @@ is right without knowing about years.
 - **Sharing** must begin in the tap itself, so the file is made before the buttons work. Only the file is passed, no words.
 - **The album** is IndexedDB `almaty-lines-photos`, as bytes, not Blobs, which some browsers refuse to keep.
 - `ADDRESS` in `frame.js` is the web address on every picture. `placeAndYear()` in `place.js` is the only source of names:
-  the sight in the middle of the picture (130 m at most, no building before it), else the sight one stands at, else the street.
+  the sight in the middle of the picture (180 m at most, no building before it), else the sight one stands at, else the street.
 - **For "Then and now":** `G.photo.take(look, short)` gives `{ canvas, small, place, year }` without a strip, in or out of the
   mode (the canvas is used again by the next call: copy it); `drawStrip(g, w, h, { place, year: '1992 / 2026', only })`, `framed()`,
   `jpeg()`, `preview()`, `fontsFor()` in `frame.js`; `develop(g, w, h, look)`, to which a postcard look can be added;

@@ -1207,7 +1207,7 @@ def photo_picture(page):
       let worst = 0; for (const y of [.02, .3, .6]) { const a = mean(live, y, y + .25), b = mean(im, y, y + .25); for (const i of [0, 1, 2]) worst = Math.max(worst, Math.abs(a[i] - b[i])); } tap('phback'); chip('natural'); return worst; }""", base64.b64encode(live).decode())
     check(r < 5, 'what one sees before the shot is what one gets', f'{r:.1f} of 255')
     page.set_viewport_size(dict(width=844, height=390)); page.wait_for_timeout(200)
-    r = page.evaluate("async () => { G.render(); const im = await shoot(); tap('phback'); return [im.w, im.h, share_(im, 0, im.h - 85, im.w, im.h, paper)]; }")
+    r = page.evaluate("async () => { G.render(); const im = await shoot(); tap('phback'); return [im.w, im.h, share_(im, 0, im.h - 74, im.w, im.h, paper)]; }")
     check(r[1] == 1080 and abs(r[0] / r[1] - 844 / 390) < .003 and r[2] > .8, 'sideways: the same the other way round', r)
     page.set_viewport_size(dict(width=390, height=844)); page.wait_for_timeout(200)
     r = page.evaluate("""async () => { const P = WebGL2RenderingContext.prototype, d = Object.getOwnPropertyDescriptor(P, 'drawingBufferWidth'), cap = (n) => Object.defineProperty(P, 'drawingBufferWidth', {configurable: true, get() { return Math.min(n, d.get.call(this)); }});

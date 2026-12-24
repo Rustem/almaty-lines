@@ -47,6 +47,7 @@ export function takePicture({ G, cam, renderer, lens, size }, short = SHORT) {
         g.globalAlpha = 1 / (i + 1);
         g.drawImage(renderer.domElement, 0, 0);
       }
+      g.globalAlpha = 1;
       return gl.getError() !== gl.OUT_OF_MEMORY;
     } catch (e) {
       return false; // some browsers throw when a canvas is too much for them

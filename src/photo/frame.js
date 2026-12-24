@@ -1,5 +1,6 @@
 /* Almaty Lines - the frame of a picture: the slim strip along its lower edge, and the picture as a file.
-   Everything is measured in `u`, a thousand-and-eightieth of the short side, so it looks the same at any size. */
+   Everything is measured in `u`, a thousand-and-eightieth of the short side, so it looks the same at any size;
+   a picture taken sideways is low, so its strip is a little slimmer. */
 import { T } from './words.js';
 
 export const ADDRESS = 'rkamun-almaty-lines.netlify.app'; // the web address on every picture: change it here and nowhere else
@@ -8,7 +9,7 @@ const PAPER = '#fffaf0',
   INK = '#1d262b',
   SANS = '"Golos Text", system-ui, sans-serif',
   HEAD = 'Unbounded, Arial, sans-serif',
-  unit = (w, h) => Math.min(w, h) / 1080;
+  unit = (w, h) => (Math.min(w, h) / 1080) * (w > h ? 0.85 : 1);
 export const stripHeight = (w, h) => Math.round(92 * unit(w, h));
 
 /* resolves when the letters of `text` can be drawn; a font that does not come within two seconds is done without */

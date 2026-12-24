@@ -10,14 +10,14 @@ export const LOOKS = {
       ['saturate', 0.8],
       ['sepia', 0.3],
     ],
-    corner: 0.42,
+    corner: 0.32,
   },
   mono: {
     css: [
       ['grayscale', 1],
       ['contrast', 1.12],
     ],
-    corner: 0.2,
+    corner: 0.18,
   },
 };
 export const cssOf = (id) => LOOKS[id].css.map(([f, v]) => `${f}(${v})`).join(' ') || 'none';
