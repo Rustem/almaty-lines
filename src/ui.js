@@ -1,5 +1,6 @@
 /* Almaty Lines - small helpers for everything written on the screen: the HUD, the guide and the city map. */
 import { KINDS, inkOf } from './kinds.js';
+import { lang, tr } from './lang.js';
 
 export const $ = (id) => document.getElementById(id);
 /* el('b', 'name', ...inside) makes an element with that id, or with a class if the name begins with a dot */
@@ -27,10 +28,13 @@ export function badge([kind, text]) {
   dye(e, kind);
   return e;
 }
-/* a distance as one says it */
+/* measures as one says them */
 export const metres = (d) =>
   d < 100
-    ? `${Math.max(5, Math.round(d / 5) * 5)} m`
+    ? tr('m', { n: Math.max(5, Math.round(d / 5) * 5) })
     : d < 950
-      ? `${Math.round(d / 10) * 10} m`
-      : `${(d / 1000).toFixed(1)} km`;
+      ? tr('m', { n: Math.round(d / 10) * 10 })
+      : tr('km', { n: (d / 1000).toFixed(1).replace('.', lang() === 'en' ? '.' : ',') });
+export const seconds = (t) => tr('s', { n: Math.max(5, Math.round(t / 5) * 5) });
+export const minutes = (t) => tr('min', { n: Math.max(1, Math.round(t / 60)) });
+export const speed = (v) => tr('kmh', { n: Math.round(Math.abs(v) * 3.6) });

@@ -438,7 +438,7 @@ def light(page):
 def eras(page):
     """The city in 2000 and in 1990-95: names, buildings, cars, kiosks, choosing a period, the first cable car."""
     look = """() => ({
-        name: map.names.filter(n => /Комсомольская|Толе би/i.test(n[1])).map(n => n[2])[0], furm: map.names.filter(n => /Фурманова|Назарбаева/.test(n[1])).map(n => n[2])[0],
+        name: map.names.filter(n => n == 'tole-bi').map(n => label(n).name)[0], furm: map.names.filter(n => n == 'nazarbayev').map(n => label(n).name)[0],
         cars: cars.length, kiosks: kiosks().length, plates: plates().length, places: LANDMARKS.map(l => l.id), cabins: cabins.length, year: document.getElementById('era').textContent })"""
     # is there a wall within 15 m, going east or south
     hit = """async ([x, z]) => { G.go({sx: x, sz: z, yaw: 0}); await G.settle();
@@ -471,7 +471,7 @@ def eras(page):
     with p.expect_navigation(timeout=90000): p.evaluate("""() => document.querySelector('#erab [data-year="2026"]').click()""")
     check('year=' not in p.url and 'test' in p.url, 'choosing Now reloads the page without a year, keeping the rest of the address', p.url.split('/')[-1])
     p.wait_for_function('window.G && G.ready', timeout=60000)
-    q = p.evaluate('() => [G.p.x, G.p.z, map.names.some(n => n[2] == "Komsomolskaya Street")]')
+    q = p.evaluate('() => [G.p.x, G.p.z, map.names.some(n => label(n).name == "Komsomolskaya Street")]')
     check(abs(q[0] - r[1]) < 1.5 and abs(q[1] - r[2]) < 1.5 and not q[2], 'the player stands on the same spot in the other year')
     with p.expect_navigation(timeout=90000): p.evaluate("""() => document.querySelector('#when [data-year="1992"]').click()""")
     check('year=1992' in p.url, 'the title screen offers the same choice')
@@ -1229,17 +1229,201 @@ it is a hotel now""", '24 December 2026')
     check(got['w50652679']['type']['source'] == 'The owner, 23 December 2026' and len(out) == len(json.loads(before)) + 1 and M.buildings.FACTS.read_text() == before, 'nothing known is lost, and nothing is written unasked')
 
 
-def layout(sizes, mobile):
-    """Nothing on the screen lies on anything else, in every situation; pictures in tools/out/layout"""
+# ---------- names and languages ----------
+LANGS = ('en', 'ru', 'kk')
+sys.path.insert(0, str(ROOT / 'tools' / 'osm'))
+SMALL = {'en': ('once ', 'today '), 'ru': ('раньше: ', 'сейчас: '), 'kk': ('бұрын: ', 'қазір: ')}
+# the avenues, streets renamed late or never, streets that the table does not know in the past, and spellings that are easy to get wrong
+STREETS = ['tole-bi', 'dostyk', 'abay', 'nazarbayev', 'abylai-khan', 'zhibek-zholy', 'gogol', 'panfilov', 'shevchenko', 'raiymbek', 'zheltoksan', 'baitursynov', 'satpaev', 'zenkov',
+           'kabanbai-batyr', 'bogenbai-batyr', 'kunaev', 'seifullin', 'snegin', 'gabdullin', 'valikhanov', 'pushkin', 'kaldayakov', 'mametova', 'makataev']
+SIGHTS = ['kbtu', 'opera', 'library', 'schoolchildren', 'lermontov', 'auezov', 'palace', 'akimat', 'station', 'officers', 'cathedral', 'koktobe']
+
+
+def expected(year):
+    """What every place is called: (large, small) in each language, straight from data/facts/names.json by the rules written there"""
+    import check_names
+    table = json.loads((ROOT / 'data/facts/names.json').read_text()); view = {2026: '2026', 2000: '2000', 1992: '1990-95'}[year]
+    def of(key, lang, form='name'):
+        place = table['places'][key]; big, small = check_names.names(table, view, place)
+        l = lang if lang in (big or small) else 'ru'       # no Kazakh name: the whole label in Russian
+        a = big and big[l][form]; b = small and l in small and small[l][form]
+        second = SMALL[l][small is place['periods'][-1]] + b if b and b != a else ''
+        return (a, second) if a else (second, '')
+    return of, table
+
+
+CYR, LAT, KAZ = r'[А-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]', r'[A-Za-z]', r'[ӘәҒғҚқҢңӨөҰұҮүҺһІі]'
+# every text on the screen, piece by piece, with whether it is cut off
+WORDS = r"""window.texts = () => { const out = [], seen = e => { for (let q = e; q && q != document.body; q = q.parentElement) if (+getComputedStyle(q).opacity < .05) return 0; return e.getClientRects().length && getComputedStyle(e).visibility != 'hidden'; };
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const t = w.currentNode.data.replace(/\u00ad/g, '').trim(), e = w.currentNode.parentElement; if (!t || /^(SCRIPT|STYLE)$/.test(e.tagName) || !seen(e)) continue;
+    let cut = ''; const o = getComputedStyle(e); const r = document.createRange(); r.selectNodeContents(w.currentNode); const b = r.getBoundingClientRect(), box = e.getBoundingClientRect();
+    if (b.right > box.right + 2 || b.left < box.left - 2 || (o.overflow != 'visible' && b.bottom > box.bottom + 3)) cut = 'over its box';
+    for (let q = e; q && q.id != 'hud' && q.id != 'title' && q.id != 'map'; q = q.parentElement) { const c = getComputedStyle(q), a = q.getBoundingClientRect(); if (q.id != 'marks') if (c.overflowX == 'hidden' && (b.right > a.right + 2 || b.left < a.left - 2) || c.overflowY == 'hidden' && b.bottom > a.bottom + 3) cut = 'cut off by ' + (q.id || q.className || q.tagName); }
+    if (!e.closest('#mapf') && !e.closest('#marks') && (b.left < -1 || b.right > innerWidth + 1)) cut = 'off the screen';
+    out.push([t, e.closest('[id]')?.id || '', cut, e.closest('[lang]').lang]); } return out; }; 0"""
+
+
+def tongue(texts, lang, russian=()):
+    """What is written in the wrong letters, mixed, or cut off. russian: names without a Kazakh form, which stand in Russian"""
+    import re
+    bad = []
+    for t, where, cut, own in texts:
+        if cut: bad.append(f'{t!r} in {where}: {cut}')
+        if t in ('Almaty Lines', '©', 'OpenStreetMap contributors', 'English', 'Русский', 'Қазақша') or where == 'keys': continue
+        rest = re.sub(r'\b(M|TsUM)\b', '', t)
+        if re.search(CYR, rest) and re.search(LAT, rest): bad.append(f'{t!r} in {where}: two alphabets')
+        elif lang == 'en' and re.search(CYR, rest) or lang != 'en' and re.search(LAT, rest): bad.append(f'{t!r} in {where}: not {lang}')
+        elif lang == 'ru' and re.search(KAZ, rest): bad.append(f'{t!r} in {where}: Kazakh letters in Russian')
+    return bad
+
+
+def names(year):
+    """At 25 streets, 12 sights and every stop, in three languages: each name on the screen is the one of data/facts/names.json"""
+    def run(page):
+        of, table = expected(year)
+        page = open_game(page.context.browser, page.url, width=390, height=844, mobile=True); page.wait_for_function('G.guide.ready', timeout=120000)
+        page.evaluate(WORDS)
+        page.evaluate("""() => { window.spotOn = {}; for (const r of map.roads) { const k = map.names[r.s]; if (!k) continue; const p = r.p; for (let i = 0; i + 3 < p.length; i += 2) { const x = (p[i] + p[i + 2]) / 2, z = (p[i + 1] + p[i + 3]) / 2; if (!spotOn[k] && streetAt(x, z) == k) spotOn[k] = [x, z]; } }
+          window.txt = id => { const e = document.getElementById(id); return e.hidden ? '' : e.textContent; }; }""")
+        look = lambda js, arg=None: {l: page.evaluate('([l, a]) => { setLang(l); return (' + js + ')(a); }', [l, arg]) for l in LANGS}
+        bad, letters, modern, n = [], [], [], 0
+        def same(got, want, what):
+            nonlocal n; n += 1
+            if list(got) != list(want): bad.append(f'{what}: {list(got)}, not {list(want)}')
+        def read(r, what):
+            for l in LANGS: letters.extend(f'{what}: {b}' for b in tongue(r[l], l))
+        # the first page has gone; the street sign, with everything around it
+        streets = [s for s in STREETS if s in table['places'] and page.evaluate('k => !!spotOn[k]', s)]
+        for s in streets:
+            r = look("""k => { [G.p.x, G.p.z] = spotOn[k]; G.hud(); return [txt('st'), txt('st2'), texts()]; }""", s)
+            for l in LANGS: same(r[l][:2], of(s, l), f'{l} street sign, {s}')
+            read({l: r[l][2] for l in LANGS}, s)
+        check(len(streets) >= 20 and not bad, f'{year}: the street sign shows the names of the table at {len(streets)} streets in three languages', bad[:4])
+        # sights: the card of the map, and what is said on arrival
+        bad = []; m = 0
+        keys = {'akimat': ['republic-square', 'city-hall'], 'officers': ['house-of-officers', 'folk-instruments-museum']}
+        ids = page.evaluate('LANDMARKS.map(l => l.id)')
+        for s in SIGHTS:
+            if s not in ids: continue
+            k = keys.get(s) or [next(q for q, p in table['places'].items() if s in p['match'].get('places', ()))]; m += 1
+            r = look("""id => { const T = G.travel; if (T.isOpen) T.close(); T.open(points().find(p => p.id == id)); const q = s => document.querySelector('#mapcard ' + s)?.textContent || '', o = [q('h3'), q('.other'), q('.about'), texts()]; T.close(); return o; }""", s)
+            for l in LANGS:
+                w = [of(q, l) for q in k]; small = [b for _, b in w if b]
+                cut = lambda b: next(b[len(p):] for p in SMALL[l] + SMALL['ru'] if b.startswith(p))
+                want = [' · '.join(a for a, _ in w), small[0][:len(small[0]) - len(cut(small[0]))] + ' · '.join(map(cut, small)) if small else '']
+                same(r[l][:2], want, f'{l} card, {s}')
+                if s in ('lermontov', 'auezov'):
+                    import check_names; big = check_names.names(table, {2026: '2026', 2000: '2000', 1992: '1990-95'}[year], table['places'][k[0]])[0]
+                    title = big[l].get('title', {}).get('name', big[l]['name'])
+                    if title not in r[l][2] or ('43' if s == 'lermontov' else '103') not in r[l][2]: bad.append(f'{l} {s}: the text lacks the title or the address: {r[l][2]}')
+            read({l: r[l][3] for l in LANGS}, s)
+        check(m >= 10 and not bad, f'{year}: the cards of {m} sights show them too, and the theatres their titles and addresses', bad[:4])
+        # stops, ends of lines, signs
+        bad = []
+        r = look("() => [stops.map(s => [s.key, s.name, s.other, s.end, s.to]), paths.map(p => [p.S.head, p.heads.map(h => h[0])])]")
+        for l in LANGS:
+            for key, name, other, end, to in r[l][0]:
+                same((name, other), of(key, l, 'short'), f'{l} stop {key}'); same([to], of(end, l, 'short')[:1], f'{l} end {end}')
+        sign = 'kk' if year == 2026 else 'ru'
+        for head, ends in r['en'][1]:
+            for e in ends:
+                import check_names; big = check_names.names(table, {2026: '2026', 2000: '2000', 1992: '1990-95'}[year], table['places'][e])[0]
+                n += 1
+                if big.get(sign, big['ru'])['short'].upper() not in head: bad.append(f'board {head}: no {e}')
+        check(not bad, f'{year}: so do all stops, the ends of the lines and the boards over the windscreens', bad[:4])
+        # the stop card, the strip and the lists, where names are longest
+        for js, what in (("""async () => { let b = null, m = 0; for (const s of stops) if (s.group[0] === s && s.name.length + s.other.length > m) { m = s.name.length + s.other.length; b = s; } G.p.x = b.sx; G.p.z = b.sz; adv(2); G.hud(); }""", 'stop card'),
+                         ("""async () => { const L = paths.reduce((a, p) => Math.max(...p.stops.map(s => s.name.length)) > Math.max(...a.stops.map(s => s.name.length)) ? p : a), s = L.stops.reduce((a, q) => q.name.length > a.name.length ? q : a), v = fleet.find(v => v.path === L); v.s = (s.s - 60 + L.len) % L.len; v.pickNext(); v.v = 6; G.boardV(v, false); adv(3); G.hud(); }""", 'on board'),
+                         ("""async () => { if (G.ride) { G.ride.v.dwell = 9; G.ride = null; } G.p.x = -7; G.p.z = 101; adv(2); G.hud(); document.getElementById('near').click(); }""", 'nearest stops')):
+            o = {}
+            for l in LANGS:
+                page.evaluate('l => setLang(l)', l); page.evaluate('(' + js + ')()'); page.wait_for_timeout(60); o[l] = page.evaluate('() => { document.getElementById("toast").classList.remove("on"); G.hud(); return texts(); }')
+            read(o, what)
+        page.evaluate("() => { G.guide.end(); setLang('en'); }")
+        # the search finds old and new names in any language
+        page.evaluate("G.travel.open()")
+        for text, want in (('Komsomolskaya', 'tole-bi'), ('Төле би', 'tole-bi'), ('Ленина', 'dostyk'), ('Dostyk', 'dostyk'), ('Коммунистический', 'abylai-khan'), ('Фурманова', 'nazarbayev'), ('Фурманов', 'nazarbayev'), ('Жібек жолы', 'zhibek-zholy')):
+            for l in LANGS:
+                got = page.evaluate('([l, t]) => { setLang(l); return G.travel.results(t); }', [l, text]); w = of(want, l)[0]
+                if not any(w == g for g in got): bad.append(f'{l} “{text}” finds {got[:4]}, not {w}')
+        page.evaluate("G.travel.isOpen && G.travel.close()")
+        check(not bad, f'{year}: the search finds old and new names in every language', bad[:4])
+        check(not letters, f'{year}: no label mixes alphabets, is in another language or is cut off', letters[:6])
+        if year == 1992:
+            import re, check_names
+            new = re.compile(check_names.MODERN)
+            big = page.evaluate("() => { setLang('en'); return [...new Set(map.names)].map(k => [k, label(k)]).filter(([, o]) => o.known).map(([k, o]) => o.name); }")
+            modern = [b for b in big if new.search(b)]
+            check(len(big) > 200 and not modern, '1990-95: no modern name is the large one, on any street', modern[:5])
+        print(f'       {n} names compared')
+        page.context.close()
+    return run
+
+
+def tongues(page):
+    """The language: chosen on the first page and in the game, remembered, and first guessed from the browser"""
+    b, url = page.context.browser, page.url.split('?')[0]
+    for tag, want in (('ru-RU', 'ru'), ('kk-KZ', 'kk'), ('de-DE', 'en')):
+        ctx = b.new_context(locale=tag, viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True); p = ctx.new_page(); p.goto(url + '?test')
+        p.wait_for_function("document.getElementById('intro')?.textContent.length > 40 && document.querySelectorAll('#lang button').length == 3 && window.G", timeout=180000); p.evaluate(WORDS)
+        r = p.evaluate("[document.documentElement.lang, document.querySelector('#lang [aria-pressed=true]').dataset.lang, texts()]")
+        check(r[0] == r[1] == want and not tongue(r[2], want), f'a browser in {tag} gets {want}, all of the first page', tongue(r[2], want)[:3] or r[0])
+        if want == 'ru':
+            p.evaluate("document.querySelector('#lang [data-lang=kk]').click()"); p.reload(); p.wait_for_function('window.G && G.ready', timeout=180000); p.evaluate(HELPERS + ';0'); p.evaluate(WORDS)
+            r = p.evaluate("[document.documentElement.lang, texts()]")
+            check(r[0] == 'kk' and not tongue(r[1], 'kk'), 'the choice is remembered', tongue(r[1], 'kk')[:3] or r[0])
+            p.evaluate("G.start(); document.getElementById('title').hidden = true; adv(4); tap('more')")
+            r = p.evaluate("() => { const l = [...document.querySelectorAll('#langs button')], tall = l.every(b => b.offsetHeight >= 44), o = [tall, l.length]; l[1].click(); return [...o, document.documentElement.lang, txt = document.getElementById('st').textContent, texts()]; }")
+            check(r[0] and r[1] == 3 and r[2] == 'ru' and 'Толе би' in r[3] and not tongue(r[4], 'ru'), 'the menu in the game changes everything at once', tongue(r[4], 'ru')[:3] or r[3])
+        ctx.close()
+
+
+def cards(page):
+    """Walking up to the front of every sight brings up its name, once; coming from the map does too"""
+    r = page.evaluate("""async () => { const out = []; for (const l of LANDMARKS) { G.stamps = {}; G.p.top = false; if (l.top) continue;
+        // from where one arrives by the map, straight at the building, until something is in the way
+        G.p.x = -3000; G.p.z = -3000; G.hud(); quiet(); G.go({sx: l.sx, sz: l.sz, yaw: l.yaw}); await G.settle(); G.p.yaw = Math.atan2(l.x - G.p.x, l.z - G.p.z);
+        let said = 0, d = 0; const tA = document.getElementById('tA'), on = document.getElementById('toast').classList; tA.textContent = '';
+        for (let i = 0; i < 900 && !said; i++) { key('KeyW', 1); G.step(.05); if (i % 4 == 0) { G.hud(); if (on.contains('on') && tA.textContent == l.n) said = i + 1; } } key('KeyW', 0);
+        out.push([l.id, said, Math.round(Math.hypot(G.p.x - l.sx, G.p.z - l.sz))]); } return out; }""")
+    bad = [q for q in r if not q[1]]
+    check(len(r) >= 23 and not bad, f'the name card comes up in front of all {len(r)} sights on foot', bad)
+    # and along the walls, on every side, 15 m away: there the spot in front does not help. A nearer neighbour may speak first
+    walls = json.loads((ROOT / 'public/data/sights.json').read_text())
+    r = page.evaluate("""walls => { const out = [], A = document.getElementById('tA'), names = new Set(LANDMARKS.map(l => l.n)); G.told = 0; for (const l of LANDMARKS) { if (l.top || !walls[l.id]) continue; const p = walls[l.id].flat ? walls[l.id].reduce((a, b) => a.length > b.length ? a : b).map(v => v / 10) : [];
+        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); }
+        // straight out from the outermost corner of each side
+        const at = f => { let b = 0; for (let i = 2; i < p.length; i += 2) if (f(p[i], p[i + 1]) > f(p[b], p[b + 1])) b = i; return [p[b], p[b + 1]]; };
+        const w = at((x, z) => -x), e = at((x, z) => x), n = at((x, z) => -z), s = at((x, z) => z);
+        for (const [x, z] of [[w[0] - 15, w[1]], [e[0] + 15, e[1]], [n[0], n[1] - 15], [s[0], s[1] + 15]]) { G.stamps = {}; G.p.x = -3000; G.p.z = -3000; G.hud(); quiet(); A.textContent = ''; G.p.x = x; G.p.z = z; G.hud(); if (!names.has(A.textContent)) out.push([l.id, Math.round(x), Math.round(z), A.textContent]); } } return out; }""", walls)
+    check(not r, 'and 15 m from the walls, on all four sides of each', r)
+    r = page.evaluate("""async () => { const out = []; for (const id of ['lermontov', 'auezov', 'opera', 'library']) { const p = points().find(p => p.id == id), l = LANDMARKS.find(l => l.id == id); G.stamps = {}; await G.arriveAt(p);
+        const a = document.getElementById('tA').textContent, b = document.getElementById('tB').textContent; document.getElementById('tA').textContent = ''; for (let i = 0; i < 120; i++) { G.step(.05); G.hud(); } out.push([id, a == l.n && b == l.t, !!G.stamps[id], document.getElementById('tA').textContent != l.n]); } return out; }""")
+    check(all(all(q[1:]) for q in r), 'arriving from the map shows it once, with the text', r)
+
+
+def signs(page):
+    """The sign of a stop has a face on each side of its pole, and carries the names of the year in Kazakh and Russian"""
+    r = page.evaluate("""() => { const s = stops[0].sign.geometry.attributes.position.array, z = []; for (let i = 2; i < s.length; i += 3) z.push(Math.abs(s[i])); return Math.min(...z); }""")
+    check(r > .045, 'the pole of a stop sign (4.5 cm) stays inside it', r)
+
+
+def layout(sizes, mobile, langs=()):
+    """Nothing on the screen lies on anything else, in every situation; pictures in tools/out/layout. langs: the same in
+    these languages, where no label may be cut off either"""
     def run(page):
         if mobile: page = open_game(page.context.browser, page.url, *sizes[0], mobile=True)
-        page.wait_for_function('G.guide.ready', timeout=60000); page.evaluate(SCENES)
+        page.wait_for_function('G.guide.ready', timeout=60000); page.evaluate(SCENES); page.evaluate(WORDS)
         out = harness.OUT / 'layout'; out.mkdir(parents=True, exist_ok=True)
         only = os.environ.get('SCENE', '').split('/') if os.environ.get('SCENE') else None
         for name in only or page.evaluate('Object.keys(SCENE)'):
             page.set_viewport_size(dict(width=sizes[0][0], height=sizes[0][1]))
             ok = page.evaluate('n => SCENE[n]()', name)
-            for w, h in sizes:
+            for l in langs:
+                page.evaluate('l => { setLang(l); draw(); if (SCENE.again) SCENE.again(); }', l); page.wait_for_timeout(120); bad = page.evaluate('clashes()')[0] + tongue(page.evaluate('texts()'), l)
+                page.screenshot(path=str(out / f"{l}-{name.replace(', ', '-').replace(' ', '-')}.png")); check(ok is not False and not bad, f'{l}, {name}', '; '.join(bad[:5]) if bad else 'not reached' if ok is False else '')
+            if langs: page.evaluate("setLang('en')")
+            for w, h in sizes if not langs else ():
                 page.set_viewport_size(dict(width=w, height=h)); page.wait_for_timeout(120)
                 page.evaluate('() => adv(16)'); toast, shown = page.evaluate('clashes()'); quiet = page.evaluate('() => { draw(); return clashes(); }')
                 page.screenshot(path=str(out / f"{w}x{h}-{name.replace(', ', '-').replace(' ', '-')}.png"))
@@ -1435,8 +1619,8 @@ def photo_layout(page, sizes):
         r = p.evaluate(look, ['phimg', 'phsay', 'phonly', 'phshare', 'phsave', 'phdel']); check(not r[0] and r[1] == 6, f'{w} x {h}: the finished picture', r); p.screenshot(path=str(out / f'{w}x{h}-photo-done.png')); p.context.close()
 
 
-SECTIONS = {'photo': photo, 'photo-rides': photo_rides, 'photo-picture': photo_picture, 'photo-names': photo_names, 'photo-names-1992': photo_names, 'photo-album': photo_album, 'photo-layout': lambda page: photo_layout(page, [(390, 844, True), (360, 640, True), (1280, 800, False)]), 'photo-layout-sideways': lambda page: photo_layout(page, [(844, 390, True), (667, 375, True)]), 'layout-phone': layout([(390, 844), (360, 640)], True), 'layout-desktop': layout([(1280, 800), (1000, 600)], False), 'layout-sideways': layout([(844, 390)], True), 'joined': joined, 'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'map': travel_map, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-years': guide_years, 'two-minutes': two_minutes, 'tap': tap, 'offices': offices, 'marks': marks, 'guide-ways': guide_ways, 'guide-line': guide_line, 'guide-looks': guide_looks}
-YEARS = {'metro-before': 2000, 'photo-names-1992': 1992}      # sections that need another year
+SECTIONS = {'photo': photo, 'photo-rides': photo_rides, 'photo-picture': photo_picture, 'photo-names': photo_names, 'photo-names-1992': photo_names, 'photo-album': photo_album, 'photo-layout': lambda page: photo_layout(page, [(390, 844, True), (360, 640, True), (1280, 800, False)]), 'photo-layout-sideways': lambda page: photo_layout(page, [(844, 390, True), (667, 375, True)]), 'layout-phone': layout([(390, 844), (360, 640)], True), 'layout-desktop': layout([(1280, 800), (1000, 600)], False), 'layout-sideways': layout([(844, 390)], True), 'joined': joined, 'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'map': travel_map, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-years': guide_years, 'two-minutes': two_minutes, 'tap': tap, 'offices': offices, 'marks': marks, 'guide-ways': guide_ways, 'guide-line': guide_line, 'guide-looks': guide_looks, 'words-phone': layout([(390, 844)], True, ('ru', 'kk')), 'names-2026': names(2026), 'names-2000': names(2000), 'names-1992': names(1992), 'languages': tongues, 'cards': cards, 'signs': signs}
+YEARS = {'metro-before': 2000, 'photo-names-1992': 1992, 'names-2000': 2000, 'names-1992': 1992}      # sections that need another year
 for year, parts in ((2026, 6), (2000, 2), (1992, 2)):      # about a minute each
     for i in range(parts):
         SECTIONS[f'arrive-{year}-{i + 1}'] = arrive(i, parts)

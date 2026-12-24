@@ -1,5 +1,7 @@
 /* Almaty Lines - signs that float over the stops, seen over the roofs and through the trees. They are page elements
    made once: a few times a second it is decided which places they stand for, every frame they are only moved. */
+import { onLang, tr } from '../lang.js';
+import { nameOf } from '../names.js';
 import * as THREE from 'three';
 import { H } from '../map.js';
 import { METRO } from '../metro/index.js';
@@ -43,7 +45,7 @@ export function placeMarkers() {
       badges: [...new Map(g.stops.map((s) => [s.path.S.no + s.path.line, [s.path.line, s.path.S.no]])).values()],
     });
   for (const w of METRO.WAYS) places.push({ x: w.x, z: w.z, far: FAR, badges: [['metro', 'M']], one: w.st });
-  places.push({ x: KT.A[0], z: KT.A[1], far: FAR, badges: [['gondola', 'Kök-Töbe']] });
+  places.push({ x: KT.A[0], z: KT.A[1], far: FAR, kind: 'gondola', word: () => nameOf('koktobe') });
   // bicycles stand at every other corner: only those close by, and only the nearest
   for (const o of cyclePoints())
     places.push({
@@ -51,10 +53,16 @@ export function placeMarkers() {
       z: o.z,
       far: 130,
       low: true,
-      badges: [[o.kind, o.kind === 'bike' ? 'Bike' : 'Scooter']],
+      kind: o.kind,
+      word: () => tr('marker.' + o.kind),
       one: 'cycle',
     });
   for (const p of places) p.y = H(p.x, p.z);
+  const words = () => {
+    for (const p of places) if (p.word) p.badges = [[p.kind, p.word()]];
+  };
+  words();
+  onLang(words);
 }
 function project(p, d, cam) {
   _v.set(p.x, p.y + 4.4 + d * 0.022, p.z).applyMatrix4(cam.matrixWorldInverse);

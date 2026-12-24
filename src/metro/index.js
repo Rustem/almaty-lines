@@ -8,32 +8,21 @@ import { clamp, lerp } from '../math.js';
 import { KERB } from '../map.js';
 import { YEAR } from '../era.js';
 import { KINDS } from '../kinds.js';
-import {
-  ALL,
-  HALF,
-  LINE,
-  OPEN,
-  TAIL,
-  arrivals,
-  buildLine,
-  half,
-  minutes,
-  real,
-  track,
-  trainAt,
-  trackX,
-} from './line.js';
+import { ALL, HALF, LINE, OPEN, TAIL, arrivals, buildLine, half, real, track, trainAt, trackX } from './line.js';
 import { LOOKS } from './looks.js';
 import { buildStation } from './station.js';
 import { mats, sweep } from './kit.js';
 import { Crowd } from './people.js';
 import { Batch } from '../city.js';
+import { tr } from '../lang.js';
+import { label, nameOf } from '../names.js';
+import { minutes, seconds } from '../ui.js';
 import { DOORS, HW, LEN, Train, WALLS, freeSeat, setLed } from './train.js';
 import { REPLACED, WAYS, before, buildWays, local, nearWay, plantWays, stairWalk } from './street.js';
 
 const EYE = 1.66,
   R = 0.28;
-let K, // what game.js lends: { G, cam, renderer, input, toast, settle, applyLight, streetName }
+let K, // what game.js lends: { G, cam, renderer, input, toast, settle, applyLight, streetAt }
   under,
   sky,
   clock,
@@ -50,7 +39,9 @@ const built = new Map(),
   q = { x: 0, y: 0, z: 0, mx: 0, mz: 0 };
 const o1 = {},
   o2 = {};
-const name = (st) => st.n.en;
+const name = (st) => st.f.name.en, // the key of its look
+  called = (st) => nameOf(st.key);
+const wait = (t) => (t < 1 ? tr('now') : t < 55 ? seconds(t) : minutes(t));
 const lookOf = (st) => (looks[name(st)] ||= LOOKS[name(st)]());
 
 function makeUnder() {
@@ -125,7 +116,7 @@ function makeUnder() {
   const g = new THREE.Group();
   B.build(mats(), g, { shadow: false });
   under.add(g);
-  drawn = [0, 1, 2].map(() => new Train(under, (d) => LINE.ends[d].name.kk));
+  drawn = [0, 1, 2].map(() => new Train(under, (d) => LINE.ends[d].n.kk));
   crowd = new Crowd(under);
 }
 /* the station the player is at or comes to; only the last two are kept */
@@ -231,7 +222,7 @@ function walkUnder(dt) {
     e2 = Math.sign(q.z - s),
     gate = Math.abs(b.exits['z' + e2] || 1e9) + 7.5;
   if (METRO.gate !== undefined && METRO.gate > gate && depth <= gate && YEAR >= 2026)
-    K.toast('Ticket gates', 'A ride costs 120 tenge, however far you go.');
+    K.toast(tr('metro.gates'), tr('metro.gates.text'));
   METRO.gate = depth;
   for (const w of b.exits)
     if (Math.abs(q.x - w.x) < 1.5 && Math.sign(w.e) === e2 && (q.z - s - w.out) * w.e > 0 && Math.abs(q.y - w.y) < 0.5)
@@ -259,11 +250,8 @@ function enterTrain(t, lx, lz) {
     k: t.k,
     stop: true,
   };
-  const to = LINE.ends[t.dir].name;
-  K.toast(
-    `Metro to ${to.en}`,
-    K.touch ? 'Walk through the train with the stick, or sit down.' : 'Walk through the train, C to sit.',
-  );
+  const to = LINE.ends[t.dir];
+  K.toast(tr('metro.to', { n: called(to) }), tr(K.touch ? 'metro.to.touch' : 'metro.to.keys'));
   K.G.rides.metro = 1;
 }
 function leaveTrain(t) {
@@ -280,7 +268,7 @@ function leaveTrain(t) {
   q.mz = 0;
   // no standing beyond the walkable strip
   q.z = clamp(q.z, st.s - HALF + 0.6, st.s + HALF - 0.6);
-  K.toast(st.n.en, `${st.n.kk} бекеті · станция ${st.n.ru}`);
+  K.toast(called(st), tr('metro.on'));
 }
 function walkTrain(t, dt) {
   const { G, input: I } = K,
@@ -383,12 +371,7 @@ function announce(t, r) {
       r.said = 'at' + t.k;
       if (r.k !== t.k || !r.stop) {
         const last = (t.dir > 0 && t.k === S.length - 1) || (t.dir < 0 && t.k === 0);
-        K.toast(
-          st.n.en,
-          last && t.k
-            ? `${st.n.kk} бекеті. The line goes on to ${LINE.ends[1].name.en}, beyond this map. Get off, or ride back.`
-            : `${st.n.kk} бекеті · ${st.n.ru}`,
-        );
+        K.toast(called(st), last && t.k ? tr('metro.last', { n: called(LINE.ends[1]) }) : tr('metro.on'));
         K.G.sound('ding');
       }
       r.k = t.k;
@@ -400,18 +383,15 @@ function announce(t, r) {
     }
   } else {
     r.shut = false;
-    if (t.out) setLed(t.dir > 0 ? LINE.ends[1].name.kk : 'Тұйық');
+    if (t.out) setLed(t.dir > 0 ? LINE.ends[1].n.kk : 'Тұйық');
     else setLed('Келесі бекет: ' + st.n.kk);
     const key = 'to' + t.k + t.dir + (t.out ? 'x' : '');
     if (r.said !== key) {
       r.said = key;
       r.stop = false;
       t.out
-        ? K.toast(
-            'This train turns back here',
-            t.dir > 0 ? 'Beyond this map the line goes on; here it returns.' : 'It comes back on the other track.',
-          )
-        : K.toast(`Next station: ${st.n.en}`, `Келесі бекет: ${st.n.kk} · Следующая станция: ${st.n.ru}`);
+        ? K.toast(tr('metro.back'), tr(t.dir > 0 ? 'metro.back.end' : 'metro.back.start'))
+        : K.toast(tr('metro.next', { n: called(st) }));
     }
   }
 }
@@ -453,7 +433,7 @@ function arriveDown(w) {
   G.p.mx = G.p.mz = 0;
   METRO.gate = undefined;
   sky.color.set([0xd8e6ee, 0xcfe2f0, 0xe8bd92, 0x1d2740][G.tod]);
-  K.toast(`${w.st.n.en} metro station`, `${w.st.n.kk} бекеті. The trains are down past the gates.`);
+  K.toast(tr('metro.down', { n: called(w.st) }), tr('metro.down.text'));
   G.sound('door');
   METRO.step(0.001);
 }
@@ -469,8 +449,8 @@ function goUp(x) {
     p.y = w.pav ? KERB + 1.05 : -5;
     K.ground(p);
     await K.settle();
-    const s = K.streetName(w.x, w.z);
-    K.toast(s?.en || 'Almaty', `You came up at ${w.st.n.en}, exit ${w.d.ref}.`);
+    const s = label(K.streetAt(w.x, w.z) || 'city');
+    K.toast(s.name, tr('metro.up', { n: called(w.st), r: w.d.ref }), undefined, s.other);
   });
 }
 function surface() {
@@ -497,7 +477,7 @@ function paintClock() {
     g.textBaseline = 'middle';
     g.textAlign = 'left';
     g.font = '700 40px "Golos Text",Arial';
-    g.fillText(LINE.ends[d].name.kk, 18, y + 66, 300);
+    g.fillText(LINE.ends[d].n.kk, 18, y + 66, 300);
     g.textAlign = 'right';
     g.font = '700 74px "Golos Text",Arial';
     g.fillText(a < 1 ? '•••' : `${Math.floor(a / 60)}:${String(Math.floor(a % 60)).padStart(2, '0')}`, 496, y + 68);
@@ -664,24 +644,22 @@ export const METRO = (window.METRO = {
       a3 = '',
       board = '';
     if (t) {
-      txt('st', t.stop ? st.n.en : K.streetName(K.G.p.x, K.G.p.z)?.en || 'Metro');
-      txt('st2', t.stop ? st.n.kk : 'above you');
-      if (t.stop && t.door > 0.6) a0 = 'Step off';
-      a3 = r.seat ? 'Stand up' : freeSeat(r.lx, r.lz) ? 'Sit' : '';
-      if (t.out || t.turn) board = 'Turning back'; // the rest is on the strip
+      const s = K.streetAt(K.G.p.x, K.G.p.z);
+      txt('st', t.stop ? called(st) : s ? nameOf(s, 'full') : tr('metro'));
+      txt('st2', tr(t.stop ? 'metro.on' : 'metro.above'));
+      if (t.stop && t.door > 0.6) a0 = tr('stepoff');
+      a3 = r.seat ? tr('standup') : freeSeat(r.lx, r.lz) ? tr('sit') : '';
+      if (t.out || t.turn) board = tr('metro.turning'); // the rest is on the strip
     } else {
-      txt('st', st.n.en);
-      txt('st2', `${st.n.kk} · metro`);
+      txt('st', called(st));
+      txt('st2', tr('metro.on'));
       const s = Math.sign(q.x),
         b = at(),
         T = b && Math.abs(q.x) > b.L.hw - 1.6 && q.y < 0.1 && standing(-s);
-      if (T && T.door > 0.6) a0 = 'Board the train';
+      if (T && T.door > 0.6) a0 = tr('metro.board');
       board = [1, -1]
         .filter((d) => d > 0 || METRO.k > 0)
-        .map(
-          (d) =>
-            `${d > 0 ? LINE.ends[1].name.en : LINE.ends[-1].name.en}: ${minutes(arrivals(METRO.k, d, K.G.time)[0])}`,
-        )
+        .map((d) => tr('metro.end', { n: called(LINE.ends[d]), t: wait(arrivals(METRO.k, d, K.G.time)[0]) }))
         .join(' · ');
     }
     METRO.a0 = a0;

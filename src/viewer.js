@@ -6,7 +6,7 @@ import { City } from './chunks.js';
 import { streetMaterials } from './streetscape.js';
 import { addFacades } from './facades.js';
 import { facades } from './landmarks/index.js';
-import { H, loadMap, map, streetName } from './map.js';
+import { H, loadMap, map, streetAt } from './map.js';
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }),
   scene = new THREE.Scene(),
@@ -43,7 +43,7 @@ window.view = async (x, z, eye = 1.7, yaw = 0, pitch = 0, near = 300, far = 1400
   sun.target.position.set(x, h, z);
   sun.position.set(x - 160, h + 260, z + 140);
   renderer.render(scene, cam);
-  return { ...renderer.info.render, ms: Math.round(performance.now() - t), street: streetName(x, z)?.en };
+  return { ...renderer.info.render, ms: Math.round(performance.now() - t), street: streetAt(x, z) };
 };
 loadMap().then(() => {
   city = new City({ mats, parent: scene, near: 300, far: 1400, replaced: new Set() });

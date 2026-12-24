@@ -4,7 +4,7 @@ import { $, el, say, seen } from '../ui.js';
 import { fileName, fontsFor, framed, jpeg, preview, sized } from './frame.js';
 import { canShare, save, share } from './share.js';
 import * as store from './store.js';
-import { T } from './words.js';
+import { T, written } from './words.js';
 
 const ui = {},
   out = document.createElement('canvas'); // the picture with its strip
@@ -16,13 +16,14 @@ let now = null, // the photo on the screen: { place, year, at, id, base (canvas,
 let keeping = Promise.resolve(); // the album takes one thing at a time
 
 const button = (id, text, act) => {
-  const b = el('button', id, text);
+  const b = el('button', id);
+  written(() => (b.textContent = text()));
   b.onclick = act;
   return b;
 };
 const cross = (id, label, act) => {
-  const b = button(id, '×', act);
-  b.setAttribute('aria-label', label);
+  const b = button(id, () => '×', act);
+  written(() => b.setAttribute('aria-label', label()));
   return b;
 };
 export function buildView(changed) {
@@ -32,37 +33,58 @@ export function buildView(changed) {
   ui.box = el('input');
   ui.box.type = 'checkbox';
   ui.box.onchange = () => make();
-  ui.only = el('label', 'phonly', ui.box, T.only);
+  const only = el('span');
+  ui.only = el('label', 'phonly', ui.box, only);
   ui.say = el('p', 'phsay');
   ui.say.setAttribute('role', 'status');
-  ui.share = button('phshare', T.share, () => {
-    const p = now; // nothing may come between the tap and share()
-    share(p.file).then((r) => p === now && r === 'failed' && tell(T.noShare));
-  });
-  ui.save = button('phsave', T.save, () => {
-    save(now.file, now.url);
-    tell(T.saved);
-  });
-  ui.del = button('phdel', T.delete, erase);
+  ui.share = button(
+    'phshare',
+    () => T.share,
+    () => {
+      const p = now; // nothing may come between the tap and share()
+      share(p.file).then((r) => p === now && r === 'failed' && tell(T.noShare));
+    },
+  );
+  ui.save = button(
+    'phsave',
+    () => T.save,
+    () => {
+      save(now.file, now.url);
+      tell(T.saved);
+    },
+  );
+  ui.del = button('phdel', () => T.delete, erase);
   ui.shot = el(
     'section',
     'phshot',
-    cross('phback', T.close, closeShot),
+    cross('phback', () => T.close, closeShot),
     el('div', 'phpic', ui.img),
     el('div', 'phfoot', ui.say, ui.only, el('div', 'phtwo', ui.del, ui.save, ui.share)),
   );
-  ui.shot.setAttribute('aria-label', T.picture);
   ui.grid = el('div', 'phgrid');
   ui.none = el('p', 'phnone');
+  const title = el('h2'),
+    note = el('p', 'phnote');
   ui.album = el(
     'section',
     'phalbum',
-    el('header', '', el('h2', '', T.album), cross('phshut', T.close, closeAlbum)),
+    el(
+      'header',
+      '',
+      title,
+      cross('phshut', () => T.close, closeAlbum),
+    ),
     ui.none,
     ui.grid,
-    el('p', 'phnote', T.note(store.MOST)),
+    note,
   );
-  ui.album.setAttribute('aria-label', T.album);
+  written(() => {
+    only.textContent = T.only;
+    title.textContent = T.album;
+    note.textContent = T.note(store.MOST);
+    ui.shot.setAttribute('aria-label', T.picture);
+    ui.album.setAttribute('aria-label', T.album);
+  });
   ui.shot.hidden = ui.album.hidden = true;
   return [ui.album, ui.shot];
 }

@@ -1,180 +1,77 @@
 /* Almaty Lines - places to find. x, z: the place; sx, sz: where you arrive, looking at it (or along yaw).
    The place to arrive is chosen by eye, off the road; arrive.js moves it only if something is in the way.
-   Positions are OpenStreetMap's. Texts are checked against docs/sights/ as those are finished.
-   aka: other and former names that the search of the city map understands, from docs/sights/. */
-const P = (id, n, x, z, sx, sz, t, more) => ({ id, n, x, z, sx, sz, yaw: Math.atan2(x - sx, z - sz), t, ...more });
+   Positions are OpenStreetMap's. Texts are in src/lang/ (sight.*), checked
+   against docs/sights/ as those are finished; names come from data/facts/names.json, by the id or by the keys in `is`. */
+import { placesThen } from './era.js';
+import { clamp } from './math.js';
+import { tr } from './lang.js';
+import { labels, sightKey } from './names.js';
+
+const P = (id, x, z, sx, sz, more) => ({ id, x, z, sx, sz, yaw: Math.atan2(x - sx, z - sz), ...more });
 export const PLACES = [
-  P(
-    'kbtu',
-    'KBTU, former Government House',
-    6,
-    60,
-    -7,
-    101,
-    "The grandest of the city's Stalin-era buildings, facing Old Square across Tole Bi.",
-    { aka: ['Old Square', 'Дом правительства', 'Старая площадь'] },
-  ),
-  P(
-    'opera',
-    'Abay Opera House',
-    214,
-    765,
-    231,
-    679,
-    'Opened in 1941. Look up past the roof: that is the Zailiysky Alatau.',
-    { yaw: -0.15 },
-  ),
-  P(
-    'cathedral',
-    'Ascension Cathedral',
-    820,
-    -338,
-    750,
-    -330,
-    'Built of timber in the early 1900s, it rode out the 1911 earthquake.',
-    { aka: ['Zenkov Cathedral', 'Зенковский собор'] },
-  ),
-  P('arasan', 'Arasan Baths', 450, -370, 462, -290, 'The great domed bath house beside Panfilov Park.'),
-  P(
-    'mosque',
-    'Central Mosque',
-    805,
-    -1396,
-    768,
-    -1352,
-    'The great white mosque of 1999, on the site of an older one.',
-    { yaw: 2.45 },
-  ),
-  P(
-    'academy',
-    'Academy of Sciences',
-    808,
-    1085,
-    798.9,
-    961,
-    'The great archway on Shevchenko, with fountains on either side.',
-  ),
-  P('lermontov', 'Lermontov Theatre', 82, 1375, 100, 1465, 'The Russian drama theatre on Abay Avenue.', { yaw: -2.5 }),
-  P('library', 'National Library', -9, 1603, -2, 1533, 'A long Soviet-era reading palace facing Abay Avenue.'),
-  P(
-    'hotel',
-    'Hotel Kazakhstan',
-    1184,
-    1204,
-    1130,
-    1330,
-    'The tower with the golden crown, for decades the tallest in the city.',
-  ),
-  P('palace', 'Palace of the Republic', 1290, 1330, 1154, 1413, 'The concert hall at the top of Abay Avenue.', {
-    yaw: 2,
-    aka: ['Lenin Palace of Culture', 'Дворец имени Ленина'],
-  }),
-  P('arman', 'Arman Cinema', 1170, 1525, 1163, 1475.5, 'The cinema with the stone reliefs, across from the Palace.', {
-    yaw: 0.15,
-  }),
-  P(
-    'schoolchildren',
-    'Palace of Schoolchildren',
-    1305,
-    1995,
-    1240,
-    2014,
-    "The golden dome and observatory tower of the old Pioneers' Palace, opened in 1983.",
-    { yaw: 1.92, aka: ["Pioneers' Palace", 'Дворец пионеров'] },
-  ),
-  P('museum', 'Central State Museum', 617, 2206, 520, 2215, 'Blue domes over the story of the whole country.'),
-  P(
-    'akimat',
-    'Republic Square and the City Hall',
-    210,
-    2150,
-    222,
-    2062,
-    'The great square of the 1980s, with the mountains behind it.',
-    {
-      yaw: -0.12,
-      aka: ['New Square', 'Brezhnev Square', 'Площадь Республики', 'Новая площадь', 'Площадь Брежнева', 'Акимат'],
-    },
-  ),
-  P(
-    'auezov',
-    'Auezov Theatre',
-    -2050,
-    1545,
-    -2050,
-    1650,
-    'The Kazakh drama theatre on Abay Avenue, white pylons and a wide flight of steps.',
-  ),
-  P(
-    'spire',
-    'The House with the Spire',
-    200,
-    50,
-    148.3,
-    86.9,
-    'A yellow eight-sided tower with a thin green spire, on the corner of Panfilov and Tole Bi.',
-    { yaw: 2.3 },
-  ),
-  P('tsum', 'TsUM', -120, -700, -84, -672, 'The department store of the 1960s, on the walking part of Zhibek Zholy.', {
-    yaw: -1.8,
-  }),
-  P('bazaar', 'Green Bazaar', 978, -812, 940.6, -775.4, 'The big market hall under nine pyramid roofs.', { yaw: 2.75 }),
-  P(
-    'glory',
-    'Memorial of Glory',
-    983,
-    -353,
-    1062,
-    -354,
-    'The bronze soldiers of 1975 and the Eternal Flame, in the park of the 28 Panfilov Guardsmen.',
-    { from: 1975 },
-  ),
-  P(
-    'officers',
-    'House of Officers and the Museum of Folk Instruments',
-    1140,
-    -390,
-    1092,
-    -372,
-    'The long stone front that closes the park, and beside it a small wooden house from 1908 with needle spires.',
-  ),
-  P(
-    'kasteev',
-    'Kasteev Museum of Arts',
-    -1920,
-    2230,
-    -1949,
-    2143,
-    'Pale stone walls folded into pleats, with a glass pyramid on the roof.',
-    { yaw: 0.1, from: 1976 },
-  ),
-  P(
-    'station',
-    'Almaty-2 Station',
-    -315,
-    -2002,
-    -322,
-    -1925,
-    'The end of Abylai Khan Avenue: the station with the great half-round window.',
-  ),
-  P(
-    'circus',
-    'Kazakh State Circus',
-    -2098,
-    1839,
-    -2070,
-    1740,
-    'A round hall like a tent, by the park at Abay Avenue.',
-    { from: 1972 },
-  ),
-  P(
-    'gondola',
-    'Kok-Tobe lower station',
-    1291,
-    1488,
-    1278,
-    1474,
-    'Walk into an open cabin and ride up over the rooftops.',
-  ),
-  P('koktobe', 'Kok-Tobe', 2678, 2425, 2646, 2440, 'The hill above the city.', { top: true }),
+  P('kbtu', 6, 60, -7, 101),
+  P('opera', 214, 765, 231, 679, { yaw: -0.15 }),
+  P('cathedral', 820, -338, 750, -330),
+  P('arasan', 450, -370, 462, -290),
+  P('mosque', 805, -1396, 768, -1352, { yaw: 2.45 }),
+  P('academy', 808, 1085, 798.9, 961),
+  P('lermontov', 82, 1375, 100, 1465, { yaw: -2.5 }),
+  P('library', -9, 1603, -2, 1533),
+  P('hotel', 1184, 1204, 1130, 1330),
+  P('palace', 1290, 1330, 1154, 1413, { yaw: 2 }),
+  P('arman', 1170, 1525, 1163, 1475.5, { yaw: 0.15 }),
+  P('schoolchildren', 1305, 1995, 1240, 2014, { yaw: 1.92 }),
+  P('museum', 617, 2206, 520, 2215),
+  P('akimat', 210, 2150, 222, 2062, { yaw: -0.12, is: ['republic-square', 'city-hall'] }),
+  P('auezov', -2050, 1545, -2050, 1650),
+  P('spire', 200, 50, 148.3, 86.9, { yaw: 2.3 }),
+  P('tsum', -120, -700, -84, -672, { yaw: -1.8 }),
+  P('bazaar', 978, -812, 940.6, -775.4, { yaw: 2.75 }),
+  P('glory', 983, -353, 1062, -354, { from: 1975 }),
+  P('officers', 1140, -390, 1092, -372, { is: ['house-of-officers', 'folk-instruments-museum'] }),
+  P('kasteev', -1920, 2230, -1949, 2143, { yaw: 0.1, from: 1976 }),
+  P('station', -315, -2002, -322, -1925),
+  P('circus', -2098, 1839, -2070, 1740, { from: 1972 }),
+  P('gondola', 1291, 1488, 1278, 1474),
+  P('koktobe', 2678, 2425, 2646, 2440, { top: true }),
 ];
+const walls = {}; // id: outlines, in metres
+export async function loadWalls() {
+  const r = await fetch('data/sights.json');
+  if (!r.ok) throw new Error(`The sights did not load (${r.status})`);
+  for (const [id, l] of Object.entries(await r.json())) walls[id] = l.map((p) => Float32Array.from(p, (v) => v / 10));
+}
+/* metres from x, z to a sight: to the spot in front of it, where one sees it whole (steps and hedges may keep one from
+   coming closer), or to its walls */
+export const nearSight = (l, x, z) => Math.min(Math.hypot(l.sx - x, l.sz - z), nearWalls(l, x, z));
+/* 0 inside; to a square of 20 m around its point if it is not a building */
+export function nearWalls(l, x, z) {
+  const far = Math.hypot(Math.max(0, Math.abs(l.x - x) - 10), Math.max(0, Math.abs(l.z - z) - 10));
+  if (!walls[l.id] || far > 300) return far;
+  let m = 1e9;
+  for (const p of walls[l.id]) {
+    let inside = false;
+    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+      const ex = p[i] - p[j],
+        ez = p[i + 1] - p[j + 1],
+        t = clamp(((x - p[j]) * ex + (z - p[j + 1]) * ez) / (ex * ex + ez * ez || 1), 0, 1);
+      m = Math.min(m, Math.hypot(x - p[j] - ex * t, z - p[j + 1] - ez * t));
+      if (p[i + 1] > z !== p[j + 1] > z && x < (-ex * (z - p[i + 1])) / -ez + p[i]) inside = !inside;
+    }
+    if (inside) return 0;
+  }
+  return m;
+}
+/* the sights of the year shown: n the name, o the second name in small letters, t the text, all as the language is */
+export const sightsNow = () =>
+  placesThen(PLACES).map((l) => {
+    const keys = l.is || [sightKey(l.id)];
+    return Object.defineProperties(
+      { ...l, keys },
+      {
+        n: { enumerable: true, get: () => labels(keys).name },
+        o: { enumerable: true, get: () => labels(keys).other },
+        t: { enumerable: true, get: () => tr(`sight.${l.id}${l.then ? '.then' : ''}`) },
+      },
+    );
+  });

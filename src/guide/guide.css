@@ -8,10 +8,10 @@
   --bar: 66px;
 }
 #hud.lined {
-  --bar: 104px;
+  --bar: 126px;
 }
 #hud.guiding.lined {
-  --bar: 170px;
+  --bar: 192px;
 }
 #tl,
 #tr {
@@ -169,7 +169,7 @@
 }
 #strip {
   padding: 8px 10px 7px;
-  height: 92px;
+  height: 114px; /* two rows for the next stop, three under the dots: names are long */
   overflow: hidden;
   border-radius: 14px;
   background: #fffaf0f2;
@@ -197,9 +197,20 @@
 }
 #snext {
   margin-left: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-align: right;
+  white-space: normal;
   flex: 0 1 auto;
+}
+#snext small {
+  display: none;
+  margin-left: 6px;
+  font-size: 12px;
+  color: #5b5f5e;
+}
+@media (min-width: 820px) and (min-height: 481px) {
+  #snext small {
+    display: inline;
+  }
 }
 #sdots {
   display: grid;
@@ -219,7 +230,7 @@
 #sdots span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 #sdots li::before {
@@ -406,6 +417,10 @@ button.row .rt b {
   #tl:not(.open) #opts {
     display: none;
   }
+  /* the open menu needs the width */
+  #hud:has(#tl.open) #near {
+    display: none;
+  }
 }
 #toast {
   top: calc(222px + var(--down) + env(safe-area-inset-top));
@@ -429,17 +444,27 @@ button.row .rt b {
     right: calc(120px + env(safe-area-inset-right));
     max-width: 400px;
   }
-  #strip {
+  #hud #strip {
     height: 38px;
+    font-size: 13px;
+  }
+  #hud #snext {
+    white-space: nowrap;
   }
   #sdots,
   #score {
     display: none;
   }
   /* and what is least needed makes room: who stands at a stop needs no way to one, and the map opens by itself too */
+  #hud:has(#tl.open) #stick,
   #hud:has(#tt:not([hidden])) #near,
   #hud:has(#cab:not([hidden])) #mapo {
     display: none;
+  }
+  /* a message beside the sheet, not under it */
+  #hud.sheeted #toast {
+    left: calc(12px + env(safe-area-inset-left));
+    width: calc(100% - 454px - env(safe-area-inset-left));
   }
   #guide {
     min-height: 50px;

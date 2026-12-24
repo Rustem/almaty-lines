@@ -16,7 +16,7 @@ import { forget, takePicture } from './picture.js';
 import { placeAndYear } from './place.js';
 import { back, buildView, closeAlbum, closeShot, covering, newest, showAlbum, showShot, state } from './view.js';
 import * as album from './store.js';
-import { T } from './words.js';
+import { T, written } from './words.js';
 import './photo.css';
 
 const ZOOM = [0.8, 5],
@@ -331,12 +331,14 @@ function key(e, down) {
 /* ---------- the screen ---------- */
 const CAMERA =
   '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9.2 4h5.6l1.6 2.6H20a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.6a2 2 0 0 1 2-2h3.6zM12 8.7a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.9a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2z"/></svg>';
-function chips(label, list, pick) {
+/* label() and text(value) are asked again when the language changes */
+function chips(label, list, text, pick) {
   const r = el('div', '.phrow');
   r.setAttribute('role', 'group');
-  r.setAttribute('aria-label', label);
-  for (const [v, text] of list) {
-    const b = el('button', '', text);
+  written(() => r.setAttribute('aria-label', label()));
+  for (const v of list) {
+    const b = el('button');
+    written(() => (b.textContent = text(v)));
     b.dataset.v = v;
     b.onclick = () => pick(v);
     r.append(b);
@@ -344,15 +346,13 @@ function chips(label, list, pick) {
   return r;
 }
 function build() {
-  const label = K.touch ? T.button : T.buttonKey,
-    opener = (id) => {
-      const b = el('button', id);
-      b.innerHTML = CAMERA;
-      b.title = label;
-      b.setAttribute('aria-label', label);
-      b.onclick = enter;
-      return b;
-    };
+  const opener = (id) => {
+    const b = el('button', id);
+    b.innerHTML = CAMERA;
+    written(() => b.setAttribute('aria-label', (b.title = K.touch ? T.button : T.buttonKey)));
+    b.onclick = enter;
+    return b;
+  };
   // beside the right thumb; and, because a sheet covers that corner, a second one under the street sign while one is up
   const foot = el('div', 'foot', opener('cam'));
   $('jump').before(foot);
@@ -362,24 +362,36 @@ function build() {
   ui.view = el('div', 'phview');
   ui.corners = el('div', 'phcorners');
   ui.flash = el('div', 'phflash');
-  ui.times = chips(T.time, T.times.map((t, i) => [i, t]), (tod) => relight({ tod: +tod })); // prettier-ignore
-  ui.weathers = chips(T.weather, Object.entries(T.weathers), (w) =>
-    relight({ winter: w === 'snow', rain: w === 'rain' }),
+  ui.times = chips(() => T.time, [0, 1, 2, 3], (i) => T.times[i], (tod) => relight({ tod: +tod })); // prettier-ignore
+  ui.weathers = chips(
+    () => T.weather,
+    Object.keys(T.weathers),
+    (k) => T.weathers[k],
+    (w) => relight({ winter: w === 'snow', rain: w === 'rain' }),
   );
-  ui.looks = chips(T.look, Object.keys(LOOKS).map((k) => [k, T.looks[k]]), dress); // prettier-ignore
+  ui.looks = chips(() => T.look, Object.keys(LOOKS), (k) => T.looks[k], dress); // prettier-ignore
   ui.knob = el('i');
   ui.stick = el('div', 'phstick', ui.knob);
-  ui.stick.setAttribute('aria-label', T.step);
+  written(() => ui.stick.setAttribute('aria-label', T.step));
   const b = (id, text, label, act) => {
     const e = el('button', id, text);
-    if (label) e.setAttribute('aria-label', label);
+    if (label) written(() => e.setAttribute('aria-label', label()));
     e.onclick = act;
     return e;
   };
-  ui.shutter = b('phshutter', '', T.shutter, shutter);
-  ui.album = b('phopen', '', T.openAlbum, () => showAlbum());
-  ui.level = b('phlevel', T.level, '', straighten);
-  ui.hint = el('p', 'phhint', K.touch ? T.hintTouch : T.hintKeys);
+  ui.shutter = b('phshutter', '', () => T.shutter, shutter);
+  ui.album = b(
+    'phopen',
+    '',
+    () => T.openAlbum,
+    () => showAlbum(),
+  );
+  ui.level = b('phlevel', '', null, straighten);
+  ui.hint = el('p', 'phhint');
+  written(() => {
+    ui.level.textContent = T.level;
+    ui.hint.textContent = K.touch ? T.hintTouch : T.hintKeys;
+  });
   ui.worry = el('p', 'phworry');
   ui.worry.setAttribute('role', 'alert');
   ui.worry.hidden = true;
@@ -388,7 +400,13 @@ function build() {
     'photo',
     ui.corners,
     ui.view,
-    el('div', 'phtop', b('phx', '×', T.leave, leave), ui.hint, ui.level),
+    el(
+      'div',
+      'phtop',
+      b('phx', '×', () => T.leave, leave),
+      ui.hint,
+      ui.level,
+    ),
     ui.worry,
     el('div', 'phopts', ui.times, ui.weathers, ui.looks),
     el('div', 'phbar', ui.stick, ui.shutter, ui.album),
@@ -403,7 +421,7 @@ function build() {
       }
     }),
   );
-  ui.root.setAttribute('aria-label', T.mode);
+  written(() => ui.root.setAttribute('aria-label', T.mode));
   ui.root.hidden = true;
   document.body.append(ui.root);
   listen(ui.view);

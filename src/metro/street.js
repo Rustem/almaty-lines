@@ -859,5 +859,5 @@ export const nearWay = (x, z, r) => {
 /* where you stand when you arrive by the map: in front of the mouth, looking at it */
 export function before(w) {
   const [sx, sz] = w.out(0, w.pav ? -9 : -6);
-  return { sx, sz, yaw: w.yaw, x: w.x, z: w.z, n: w.st.n.en };
+  return { sx, sz, yaw: w.yaw, x: w.x, z: w.z, key: w.st.key };
 }

@@ -25,6 +25,7 @@
       "match": "Every spelling under which the map (city.json names), the stops and ends of lines (net.json), the metro, places.js and the sights know the place.",
       "periods": "Oldest first. from / to are the real years of renaming, null = not known or open. since says how the year in `from` is known.",
       "name": "Name in full, as on a sign or label. short = without the word for street, for stops and lists. title = the official title, where the everyday name differs.",
+      "also": "Other names and spellings that only the search understands; never shown.",
       "remembered": "The older name people remember; only this one is shown as the small name.",
       "status": "verified = the source gives this name; estimated = our spelling, translation or guess; owner = decided by the owner. In English it speaks of the spelling only."
     }
@@ -1786,7 +1787,7 @@
             "source": "osm:way/1356310036"
           },
           "ru": {
-            "name": "Молдагуловой улица",
+            "name": "улица Молдагуловой",
             "short": "Молдагуловой",
             "status": "verified",
             "source": "osm:way/1356310036"
@@ -1839,7 +1840,7 @@
             "source": "osm:way/1585565087"
           },
           "ru": {
-            "name": "Абая проспект",
+            "name": "проспект Абая",
             "short": "Абая",
             "status": "verified",
             "source": "osm:way/1585565087"
@@ -3177,7 +3178,7 @@
             "source": "derived"
           },
           "ru": {
-            "name": "Маметовой улица",
+            "name": "улица Маметовой",
             "short": "Маметовой",
             "status": "verified",
             "source": "osm:way/1573406776"
@@ -3692,7 +3693,7 @@
             "source": "derived"
           },
           "ru": {
-            "name": "Маметовой улица",
+            "name": "улица Маметовой",
             "short": "Маметовой",
             "status": "verified",
             "source": "osm:way/26989098"
@@ -3771,7 +3772,7 @@
             "source": "osm:way/1535878521"
           },
           "ru": {
-            "name": "Арыковой улица",
+            "name": "улица Арыковой",
             "short": "Арыковой",
             "status": "verified",
             "source": "osm:way/1535878521"
@@ -5431,7 +5432,7 @@
             "source": "osm:way/1584952639"
           },
           "ru": {
-            "name": "Байсеитовой улица",
+            "name": "улица Байсеитовой",
             "short": "Байсеитовой",
             "status": "verified",
             "source": "osm:way/1584952639"
@@ -6298,7 +6299,7 @@
             "source": "derived"
           },
           "ru": {
-            "name": "Суюнбая улица",
+            "name": "улица Суюнбая",
             "short": "Суюнбая",
             "status": "verified",
             "source": "osm:way/289879942"
@@ -7028,7 +7029,7 @@
             "source": "derived"
           },
           "ru": {
-            "name": "Космодемьянской улица",
+            "name": "улица Космодемьянской",
             "short": "Космодемьянской",
             "status": "verified",
             "source": "zakon-2017"
@@ -7909,7 +7910,7 @@
             "source": "osm:way/208303796"
           },
           "ru": {
-            "name": "Космодемьянской улица",
+            "name": "улица Космодемьянской",
             "short": "Космодемьянской",
             "status": "verified",
             "source": "osm:way/208303796"
@@ -7970,7 +7971,7 @@
             "source": "derived"
           },
           "ru": {
-            "name": "Суюнбая проспект",
+            "name": "проспект Суюнбая",
             "short": "Суюнбая",
             "status": "verified",
             "source": "osm:way/1451574490"
@@ -8005,7 +8006,7 @@
             "source": "derived"
           },
           "ru": {
-            "name": "Суюнбая улица",
+            "name": "улица Суюнбая",
             "short": "Суюнбая",
             "status": "verified",
             "source": "osm:way/258838447"
@@ -8181,7 +8182,7 @@
             "source": "osm:way/208488832"
           },
           "ru": {
-            "name": "Жиенкуловой улица",
+            "name": "улица Жиенкуловой",
             "short": "Жиенкуловой",
             "status": "verified",
             "source": "osm:way/208488832"
@@ -9482,7 +9483,7 @@
             "source": "derived"
           },
           "ru": {
-            "name": "Расковой улица",
+            "name": "улица Расковой",
             "short": "Расковой",
             "status": "verified",
             "source": "osm:way/218944514"
@@ -10955,7 +10956,7 @@
             "source": "derived"
           },
           "ru": {
-            "name": "Шевцовой улица",
+            "name": "улица Шевцовой",
             "short": "Шевцовой",
             "status": "verified",
             "source": "osm:way/1388590227"
@@ -13080,6 +13081,7 @@
     },
     "palace-republic": {
       "type": "landmark",
+      "also": ["Lenin Palace of Culture", "Дворец имени Ленина"],
       "match": {
         "stops": ["Palace of the Republic", "Дворец Республики", "Тәуелсіздік Сарайы"],
         "places": ["palace"],
@@ -13254,6 +13256,7 @@
     },
     "palace-schoolchildren": {
       "type": "landmark",
+      "also": ["Pioneers' Palace", "Дворец пионеров"],
       "match": {
         "stops": ["Palace of Schoolchildren", "Дворец школьников", "Мектеп оқушылары сарайы"],
         "places": ["schoolchildren"]
@@ -13332,6 +13335,7 @@
     },
     "kbtu": {
       "type": "landmark",
+      "also": ["Old Square", "Старая площадь", "Ескі алаң", "Парламент"],
       "match": {
         "places": ["kbtu"],
         "sights": ["kbtu"]
@@ -13485,6 +13489,7 @@
     },
     "republic-square": {
       "type": "square",
+      "also": ["Brezhnev Square", "Площадь Брежнева", "Площадь Республики"],
       "match": {
         "sights": ["republic-square"]
       },
@@ -13549,6 +13554,7 @@
     },
     "city-hall": {
       "type": "landmark",
+      "also": ["Akimat", "Акимат", "Әкімдік"],
       "match": {
         "places": ["akimat"]
       },
@@ -14089,6 +14095,7 @@
     },
     "cathedral": {
       "type": "landmark",
+      "also": ["Zenkov Cathedral", "Зенковский собор", "Кафедральный собор"],
       "match": {
         "places": ["cathedral"],
         "sights": ["ascension-cathedral"]
@@ -15367,19 +15374,19 @@
           "to": null,
           "en": {
             "name": "Microdistrict 10A",
-            "short": "10A",
+            "short": "Microdistrict 10A",
             "status": "estimated",
             "source": "derived"
           },
           "ru": {
             "name": "10А микрорайон",
-            "short": "10А",
+            "short": "10А микрорайон",
             "status": "verified",
             "source": "ruwiki-list"
           },
           "kk": {
             "name": "10А ықшамауданы",
-            "short": "10А ы/а",
+            "short": "10А ықшамауданы",
             "status": "estimated",
             "source": "derived"
           },

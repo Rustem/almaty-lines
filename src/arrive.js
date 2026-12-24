@@ -4,6 +4,7 @@
    The rule: the right side of the street, pavement before driveways and lawns, close to the point; never on a road, in
    water or an aryk, on the stairs of the metro, on rails, against a wall, a post or a tree, or in front of somebody, and
    never in a yard without a way out. Points are described in points.js. */
+import { tr } from './lang.js';
 import { map } from './map.js';
 import { W, groundAt, on, onPad, pushOut } from './world.js';
 import { pavedOver } from './landmarks/index.js';
@@ -239,7 +240,7 @@ export async function arriveAt(point) {
     veil = document.getElementById('veil');
   if (G.arriving) return false;
   G.arriving = true; // the world stands still, see frame() in game.js
-  veil.textContent = point.name ? `To ${point.name}…` : '';
+  veil.textContent = point.name ? tr('veil', { n: point.name }) : '';
   veil.classList.add('on');
   try {
     if (!G.stop && point.name) await wait(180);
@@ -249,14 +250,14 @@ export async function arriveAt(point) {
     while (!ready && performance.now() < late)
       ready = await Promise.race([K.settle(undefined, at), wait(late - performance.now()).then(() => false)]);
     if (!ready) {
-      K.toast('The streets there did not load', 'You are still where you were. Check the connection and try again.');
+      K.toast(tr('arrive.fail'), tr('arrive.fail.text'));
       return false;
     }
     const list = targets(point, G),
       s = survey(at.x, at.z, K.sticks);
     let spot = choose(list, s);
     if (!spot) {
-      K.toast('Nowhere to stand there', 'Choose another point close by.');
+      K.toast(tr('arrive.none'), tr('arrive.none.text'));
       return false;
     }
     if (point.name) G.guide?.end(); // whoever jumps is no longer led
@@ -270,7 +271,8 @@ export async function arriveAt(point) {
       K.go({ ...spot, top });
     }
     if (point.name) {
-      K.toast(point.name, point.text || what(point, G));
+      K.toast(point.name, point.text || what(point, G), undefined, point.other);
+      G.nameShown?.(point.id);
       G.told = G.time + 4; // no other message on top of this one
     }
     return true;

@@ -1,16 +1,13 @@
 /* Almaty Lines - the year the city is shown in. Chosen on the title screen or with ?year=1992, fixed until reload.
    What belongs to a year comes from data/facts/eras.json through tools/osm/eras.py (public/data/eras.json). */
-import { bare, map, net } from './map.js';
+import { onLang, tr } from './lang.js';
 
-export const ERAS = [
-  { year: 2026, label: 'Now', t: 'The city of today.' },
-  { year: 2000, label: '2000', t: 'Old and foreign cars share the streets. Most glass towers are not built yet.' },
-  {
-    year: 1992,
-    label: '1990–95',
-    t: 'Boxy cars and kiosks, dim lamps, Lenin on the old square and many old street names.',
-  },
-];
+export const ERAS = [{ year: 2026 }, { year: 2000 }, { year: 1992 }];
+for (const e of ERAS)
+  Object.defineProperties(e, {
+    label: { get: () => tr('year.' + e.year) },
+    t: { get: () => tr(`year.${e.year}.text`) },
+  });
 const asked = typeof location === 'undefined' ? 0 : +new URLSearchParams(location.search).get('year');
 export const YEAR = asked >= 1900 && asked <= 2100 ? asked : 2026;
 /* does something with optional from / to years exist now? `to` is the first year it is gone */
@@ -27,25 +24,13 @@ export const THEN = {
   1992: { cars: 0.35, parked: 0.35, poles: 0.75, lit: 0.6, light: 0.5, windows: 0.65, kiosks: 0.14 },
 }[ERA.year];
 
-const era = { b: {}, s: {}, p: [] };
+const era = { b: {}, p: [] };
 /* before the game is built, after the map is there; today's city needs nothing */
 export async function loadEra() {
   if (YEAR >= ERAS[0].year) return;
   const r = await fetch('data/eras.json');
   if (!r.ok) throw new Error(`The old city did not load (${r.status})`);
   Object.assign(era, await r.json());
-  // every sign, plate and map label reads map.names: [kk, ru, en, old names, what it is called today]
-  map.names = map.names.map((n) => {
-    const s = era.s[n[1].toLowerCase()];
-    return s && s[0] > YEAR ? [s[1], s[1], s[2], '', n[2]] : n;
-  });
-  // stops are named after the street they stand at, mostly without the word for street
-  const then = new Map(
-    Object.entries(era.s)
-      .filter(([, s]) => s[0] > YEAR)
-      .map(([k, s]) => [bare(k), [bare(s[1]), bare(s[1]), bare(s[2])]]),
-  );
-  for (const l of net.lines) for (const s of l.stops) s[0] = then.get(bare(s[0][1]).toLowerCase()) || s[0];
 }
 /* is this footprint (OpenStreetMap id) not built yet? */
 export const unbuilt = (id) => era.b[id]?.[0] > YEAR;
@@ -88,11 +73,11 @@ function inside(p, x, z) {
     if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) c = !c;
   return c;
 }
-/* the sights of the time: those not built yet are left out, some had another name */
+/* the sights of the time: those not built yet are left out; `then`: another text belongs to them in that year */
 export const placesThen = (list) =>
   list.flatMap((l) => {
     const w = era.p.find((p) => p.id === l.id && p.until > YEAR);
-    return !stands(l) || w?.gone ? [] : [w ? { ...l, ...w, n: w.name, t: w.text } : l];
+    return !stands(l) || w?.gone ? [] : [w ? { ...l, ...w, then: true } : l];
   });
 
 /* ---------- choosing ---------- */
@@ -117,14 +102,15 @@ export function arrive() {
 }
 /* fill `box` with one button per period; `spot()` gives the place to come back to */
 export function eraButtons(box, spot) {
-  box.replaceChildren(
-    ...ERAS.map((e) => {
-      const b = document.createElement('button');
-      b.textContent = e.label;
-      b.dataset.year = e.year;
-      b.setAttribute('aria-pressed', e === ERA);
-      b.onclick = () => e !== ERA && travel(e.year, spot?.());
-      return b;
-    }),
-  );
+  const all = ERAS.map((e) => {
+    const b = document.createElement('button');
+    b.dataset.year = e.year;
+    b.setAttribute('aria-pressed', e === ERA);
+    b.onclick = () => e !== ERA && travel(e.year, spot?.());
+    return b;
+  });
+  const write = () => all.forEach((b, i) => (b.textContent = ERAS[i].label));
+  write();
+  onLang(write);
+  box.replaceChildren(...all);
 }

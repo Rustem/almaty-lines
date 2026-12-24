@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "format": "prettier --write src index.html",
-    "test": "npm run build && .venv/bin/python tools/playtest.py",
+    "test": "npm run build && node tools/check_words.mjs && .venv/bin/python tools/osm/check_names.py && .venv/bin/python tools/playtest.py",
     "shots": "npm run build && .venv/bin/python tools/shots.py"
   },
   "dependencies": {

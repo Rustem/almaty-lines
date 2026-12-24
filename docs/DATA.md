@@ -50,10 +50,12 @@ it last, after `net.py` and `walk.py`, and after every bake.
 - **From the map:** footpaths, crossings, streets, metro entrances, stops of the lines with an OpenStreetMap relation.
 - **Estimated:** pavements where none is mapped, that a street can be crossed at every corner (6 s each), 48 s from the
   street to a metro platform, the wait for a gondola cabin.
-- **Ends of the lines** ("to Almaty-2 station") are `heads` in `data/facts/lines.json`, today's names in every year.
+- **Ends of the lines** ("to Almaty-2 station") are `heads` in `data/facts/lines.json`, by their keys in the table of names.
+- **Names** are all in `data/facts/names.json`. `names.py` makes the copy for the game; `city.json` and `net.json` hold only keys, and
+  `data/names-on-map.json` what the map itself calls the streets. `sights.json` holds the walls of the sights (`sights.py`).
 - **How often vehicles come** (about every two and a half minutes, bus 12 every four and a half) is made up for the sake of
   play: the sources contradict each other. The arrival times on the boards were fitted to the game, not to the city.
-- **The city map** needs no file of its own: `city.json`, `net.json`, `bikes.json` and, for former names in the search, `eras.json`.
+- **The city map** needs no file of its own: `city.json`, `net.json`, `bikes.json` and `names.json`.
   Holes in parks are kept as rings (`green`, filled even-odd).
 
 ## What a building is used for

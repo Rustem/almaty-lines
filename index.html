@@ -14,34 +14,25 @@
     />
   </head>
   <body>
-    <canvas id="c" aria-label="Street view of Almaty"></canvas>
+    <canvas id="c" data-t-label="scene"></canvas>
 
     <section id="title">
       <div>
         <div class="in">
           <div>
             <h1>Almaty Lines</h1>
-            <p>
-              Walk the Golden Square, find KBTU, the Opera and Abay Avenue, and ride the old tram, trolleybus and bus.
-              Go down to the metro and come up on another street. Then take the gondola up Kok-Tobe and see it all from
-              above.
-            </p>
-            <p class="help" id="touchhelp">
-              Left thumb walks, right thumb looks. When a tram opens its doors, walk in, move about, sit by a window,
-              and step off anywhere. Bicycles and scooters are yours to take: walk up to one.
-            </p>
-            <p class="help" id="keys">
-              WASD to walk or drive, mouse to look, Shift to run. Walk in through open doors. E waves down or stops a
-              tram and takes a bicycle or scooter, C sits, F drives, G doors, V outside view, M map.
-            </p>
+            <p id="intro"></p>
+            <p class="help" id="touchhelp" data-t="help.touch"></p>
+            <p class="help" id="keys" data-t="help.keys"></p>
           </div>
           <div>
-            <div id="when" class="when" role="group" aria-label="Which year?"></div>
+            <div id="lang" class="when" role="group" data-t-label="which.lang"></div>
+            <div id="when" class="when" role="group" data-t-label="which.year"></div>
             <p id="whent"></p>
-            <button id="go" disabled>Laying the tracks…</button>
+            <button id="go" disabled data-t="laying"></button>
             <div id="load"><div id="bar"></div></div>
             <p class="credit">
-              Map data ©
+              ©
               <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
                 >OpenStreetMap contributors</a
               >
@@ -55,39 +46,43 @@
       <div id="stick"><div id="knob"></div></div>
       <div id="tl">
         <div id="plate">
-          <div id="st">Tole Bi St</div>
-          <div id="st2">once Komsomolskaya</div>
+          <div id="st"></div>
+          <div id="st2"></div>
         </div>
-        <button id="more" aria-expanded="false" aria-label="Time, snow, rain, sound and year">•••</button>
+        <button id="more" aria-expanded="false" data-t-label="more">•••</button>
         <div id="opts">
-          <button id="tod">Afternoon</button><button id="snow" aria-pressed="false">Snow</button
-          ><button id="rain" aria-pressed="false">Rain</button><button id="snd">Sound on</button
-          ><button id="era" aria-expanded="false" aria-label="Change the year">Now</button>
+          <button id="tod"></button><button id="snow" aria-pressed="false" data-t="snow"></button
+          ><button id="rain" aria-pressed="false" data-t="rain"></button><button id="snd" data-t="sound.on"></button
+          ><button id="era" aria-expanded="false" data-t-label="year.change"></button>
+          <div id="langs" class="when" role="group" data-t-label="which.lang"></div>
           <div id="eras" hidden>
-            <p>See this spot in another year</p>
-            <div id="erab" class="when" role="group" aria-label="Which year?"></div>
+            <p data-t="year.spot"></p>
+            <div id="erab" class="when" role="group" data-t-label="which.year"></div>
           </div>
         </div>
       </div>
       <div id="tr">
-        <canvas id="mini" width="224" height="224" role="button" aria-label="Open the city map"></canvas>
-        <button id="mapo" aria-label="Open the city map">Map</button>
+        <canvas id="mini" width="224" height="224" role="button" data-t-label="map.open"></canvas>
+        <button id="mapo" data-t="map" data-t-label="map.open"></button>
         <div id="score"><span id="cnt"></span><span id="fare"></span></div>
       </div>
       <div id="toast" role="status">
         <div id="tA"></div>
+        <div id="tO" hidden></div>
         <div id="tB"></div>
       </div>
       <div id="br">
         <div id="board" hidden></div>
-        <div id="tt" hidden aria-label="Next departures">
+        <div id="tt" hidden data-t-label="departures">
           <div id="tts"></div>
+          <div id="tto" hidden></div>
           <div id="ttl"></div>
         </div>
         <div id="cab" hidden>
-          <div id="spd">0 km/h</div>
-          <button id="dr">Doors</button><button id="bl">Bell</button><button id="brake">Brake</button
-          ><button id="gas">Go</button><button id="rev" hidden>Reverse</button>
+          <div id="spd"></div>
+          <button id="dr" data-t="doors"></button><button id="bl" data-t="bell"></button
+          ><button id="brake" data-t="brake"></button><button id="gas" data-t="gas"></button
+          ><button id="rev" hidden data-t="reverse"></button>
         </div>
         <div id="tip" role="status" hidden>
           <i id="tipi" aria-hidden="true" hidden></i>
@@ -97,18 +92,18 @@
           </div>
         </div>
         <div id="row">
-          <button id="a3" hidden></button><button id="a2" hidden>View</button><button id="a1" hidden></button
+          <button id="a3" hidden></button><button id="a2" hidden data-t="view"></button><button id="a1" hidden></button
           ><button id="a0" hidden></button>
         </div>
-        <button id="jump" hidden>Jump</button>
+        <button id="jump" hidden data-t="jump"></button>
       </div>
     </div>
 
-    <section id="map" hidden aria-label="City map">
-      <canvas id="mapc" aria-label="Map of the centre of Almaty"></canvas>
+    <section id="map" hidden data-t-label="map.name">
+      <canvas id="mapc" data-t-label="map.canvas"></canvas>
       <div id="mapp">
         <div id="maph">
-          <button id="mapx" aria-label="Close the map">
+          <button id="mapx" data-t-label="map.close">
             <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
               <path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
             </svg>
@@ -116,22 +111,22 @@
           <input
             id="mapq"
             type="search"
-            placeholder="Find a place or stop"
-            aria-label="Find a place, street or stop, by today's name or an old one"
+            data-t-hint="map.find"
+            data-t-label="map.find.long"
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
             enterkeyhint="search"
           />
         </div>
-        <div id="mapf" role="group" aria-label="What to show"></div>
+        <div id="mapf" role="group" data-t-label="map.show"></div>
         <div id="mapr"></div>
       </div>
       <div id="mapb">
-        <button id="mapin" aria-label="Closer">+</button><button id="mapout" aria-label="Farther">−</button
-        ><button id="mapme">Me</button>
+        <button id="mapin" data-t-label="map.in">+</button><button id="mapout" data-t-label="map.out">−</button
+        ><button id="mapme" data-t="map.me"></button>
       </div>
-      <div id="mapcard" role="group" aria-label="The chosen place" hidden></div>
+      <div id="mapcard" role="group" data-t-label="map.card" hidden></div>
       <p id="mapn">
         <span
           >©
@@ -139,7 +134,7 @@
             >OpenStreetMap contributors</a
           ></span
         >
-        <span>Mountains: south, below</span>
+        <span data-t="map.south"></span>
       </p>
     </section>
     <div id="veil" role="status"></div>

@@ -1,24 +1,42 @@
-/* Almaty Lines - what a picture is called: the one place that knows where names and the year come from.
-   When the table of names (data/facts/names.json) is read by the game, only this function changes. */
+/* Almaty Lines - what a picture is called. Names come from data/facts/names.json, in the year and language of the game. */
 import { YEAR } from '../era.js';
-import { streetName } from '../map.js';
+import { tr } from '../lang.js';
+import { streetAt } from '../map.js';
 import { METRO } from '../metro/index.js';
+import { nameOf } from '../names.js';
+import { nearWalls } from '../places.js';
 import { W, onPad } from '../world.js';
-import { T } from './words.js';
+import { KT } from '../koktobe.js';
 
-/* { place, year } for where the player is now, in the year and the language of the game.
-   sights: the places of the year, see places.js; eye: the camera { x, z, yaw } */
+/* { place, year } for where the player is now. sights: the places of the year, see places.js; eye: the camera { x, z, yaw } */
 export function placeAndYear(G, sights, eye) {
   const p = G.p,
     year = String(YEAR);
   if (METRO.inside) {
     const t = METRO.ride && METRO.states[METRO.ride.i],
       s = METRO.LINE.stations[METRO.k];
-    return { place: t && !t.stop ? T.metro : T.station(s.n.en), year };
+    return { place: t && !t.stop ? tr('metro') : `${nameOf(s.key)} · ${tr('metro')}`, year };
   }
-  if (p.top || G.gon || onPad(p.x, p.z)) return { place: T.hill, year };
-  const seen = !G.ride && sightIn(eye, sights);
-  return { place: seen?.n || streetName(p.x, p.z)?.en || T.city, year };
+  if (G.gon) return { place: tr(KT.old ? 'gondola.old' : 'gondola'), year };
+  if (p.top || onPad(p.x, p.z)) return { place: nameOf('koktobe'), year };
+  const seen = !G.ride && (faced(eye, sights) || sightIn(eye, sights));
+  return { place: seen?.n || nameOf(streetAt(p.x, p.z) || 'city', 'full'), year };
+}
+/* the sight whose walls fill the middle of the picture, also where only a corner of it is seen */
+function faced(eye, sights) {
+  for (const a of [0, 0.12, -0.12, 0.24, -0.24]) {
+    const dx = -Math.sin(eye.yaw + a),
+      dz = -Math.cos(eye.yaw + a);
+    for (let d = 3; d < 180; d += 1.5) {
+      q.x = eye.x + dx * d;
+      q.z = eye.z + dz * d;
+      if (!W.city?.pushOut(q, 0.1)) continue;
+      const l = sights.find((l) => Math.hypot(l.x - q.x, l.z - q.z) < 150 && nearWalls(l, q.x, q.z) < 3);
+      if (l) return l;
+      break;
+    }
+  }
+  return null;
 }
 const box = (l, x, z) => Math.hypot(Math.max(0, Math.abs(x - l.x) - 10), Math.max(0, Math.abs(z - l.z) - 6)),
   q = { x: 0, z: 0 };

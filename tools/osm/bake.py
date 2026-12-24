@@ -5,7 +5,7 @@
 
 Same input, same output. Never edit public/data/ by hand: correct the rule here, or add a fact in data/facts/.
 
-city.json       terrain grid, street names, routes, stops, stations, sizes; loaded once
+city.json       terrain grid, streets and the keys of their names in names.json, routes, stops, stations, sizes; loaded once
 c/<i>_<j>.json  one 256 m chunk. Coordinates are whole decimetres from the chunk's north-west corner.
                 ground: {road, service, path, plaza, walk, worn, grass, water, aryk, river, yard}: flat [x,z, x,z, x,z ...]
                 triangles. Every triangle lies inside one terrain triangle, so real heights leave no cracks. walk and worn are
@@ -31,7 +31,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, polygonize, unary_union
 from geo import CHUNK, EXTENT, I0, I1, J0, J1, RAW, ROOT, Ground, xz
-from names import english, former
+from names import english, former, key_of
 import streetscape as st
 import buildings, styles
 from buildings import area, load, number, pts
@@ -450,14 +450,10 @@ built_ = {q['id']: q for f in OUT.glob('c/*.json') for q in json.loads(f.read_te
 assert all(built_[r['id']]['s'] == styles.CANOPY for r in rows if r['open'] and r['id'] in built_), 'an open roof was given walls'
 if lost: say('mapped roof shapes drawn flat:', {k: (len(v), sorted(v)[:4]) for k, v in lost.items()})
 
-sights = []
-for f in sorted((ROOT / 'data' / 'facts' / 'sights').glob('*.json')):
-    try: q = json.loads(f.read_text())
-    except ValueError: say('unreadable', f.name); continue
-    if q.get('x') is None: continue
-    sights.append(dict(id=q['slug'], n=q['name'], x=round(q['x'], 1), z=round(q['z'], 1), f=q.get('facing'), t=q.get('blurb', ''), osm=q.get('osm', [])))
-city = dict(sights=sights, credit='© OpenStreetMap contributors', chunk=CHUNK, cell=CELL, i0=I0, j0=J0, i1=I1, j1=J1, sea=round(SEA0),
-            nx=NX, nz=NZ, heights=[round(float(v) * 10) for v in H.ravel()], names=names,
+# the map's own spellings stay with the tools (net.py, check_names.py); the game gets keys of data/facts/names.json
+(ROOT / 'data/names-on-map.json').write_text('[\n' + ',\n'.join(json.dumps(n, ensure_ascii=False) for n in names) + '\n]\n')
+city = dict(credit='© OpenStreetMap contributors', chunk=CHUNK, cell=CELL, i0=I0, j0=J0, i1=I1, j1=J1, sea=round(SEA0),
+            nx=NX, nz=NZ, heights=[round(float(v) * 10) for v in H.ravel()], names=[key_of('map', n[:3]) for n in names],
             roads=[dict(p=[round(v * 10) for q in r['p'] for v in q], w=round(r['w'], 1), k=r['k'], s=r['s'], one=int(r['one']), l=r['lanes']) for r in roads])
 def outline(n, least, strip=0):        # simplified shapes for the maps in the game, drawn even-odd: holes are rings of their own
     g = layers[n].intersection(EXTENT).buffer(-strip).buffer(strip).simplify(4)        # strip: verges narrower than twice this are left out

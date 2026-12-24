@@ -1,6 +1,9 @@
-/* Almaty Lines - every word of photo mode that the player reads, in one place, ready to move into the language files.
-   Names of places and streets are not here: they come from place.js. */
-export const T = {
+/* Almaty Lines - every word of photo mode that the player reads, in the three languages of the game.
+   Names of places and streets are not here: they come from place.js. The Russian and Kazakh are still to be read by
+   somebody who speaks them, as the rest: docs/feedback/translations.md. */
+import { lang, onLang } from '../lang.js';
+
+const en = {
   game: 'Almaty Lines',
   button: 'Take a photo',
   buttonKey: 'Take a photo (P)',
@@ -39,9 +42,95 @@ export const T = {
   noAlbum: 'This browser does not let the game keep photos (perhaps a private window).',
   note: (n) => `Your last ${n} photos. They are kept on this device only: clearing the browser removes them.`,
   photoOf: (place, year) => `Photo: ${place}, ${year}`,
-  // where no street or sight gives the name
-  metro: 'Almaty metro',
-  station: (name) => `${name} metro station`,
-  hill: 'Kok-Tobe',
-  city: 'Almaty',
+};
+const ru = {
+  game: 'Almaty Lines',
+  button: 'Сделать фото',
+  buttonKey: 'Сделать фото (P)',
+  mode: 'Режим фото',
+  close: 'Закрыть',
+  leave: 'Вернуться в игру',
+  shutter: 'Снять',
+  step: 'Шагнуть немного в сторону',
+  level: 'Выровнять',
+  hintTouch: 'Ведите пальцем, чтобы осмотреться. Двумя пальцами: ближе и наклон.',
+  hintKeys: 'Мышь: осмотреться, W A S D: шагнуть, колесо: ближе, Q и E: наклон, пробел: снять.',
+  time: 'Время суток',
+  times: ['Утро', 'День', 'Вечер', 'Ночь'],
+  weather: 'Погода',
+  weathers: { clear: 'Ясно', rain: 'Дождь', snow: 'Снег' },
+  look: 'Вид снимка',
+  looks: { natural: 'Обычный', film: 'Старая плёнка', mono: 'Ч/Б' },
+  picture: 'Ваш снимок',
+  only: 'Только название игры',
+  share: 'Поделиться',
+  save: 'Сохранить',
+  delete: 'Удалить',
+  sure: 'Нажмите ещё раз, чтобы удалить',
+  wait: 'Минутку…',
+  saved: 'Сохранено. Ищите в загрузках.',
+  noShare: 'Поделиться не получилось. Сохраните снимок.',
+  small: 'На устройстве мало свободной памяти, поэтому снимок меньше обычного.',
+  failed: 'Снимок не получился: мало свободной памяти. Закройте другие приложения или вкладки и попробуйте снова.',
+  full: 'На устройстве нет места, поэтому снимка нет в альбоме. Отправьте или сохраните его сейчас.',
+  refused:
+    'Браузер не разрешает игре хранить снимки (возможно, это приватное окно). Отправьте или сохраните снимок сейчас.',
+  gone: 'Не удалось открыть снимок.',
+  notDeleted: 'Не удалось удалить снимок.',
+  album: 'Мои снимки',
+  openAlbum: 'Открыть мои снимки',
+  empty: 'Пока нет снимков. Сделайте первый.',
+  noAlbum: 'Браузер не разрешает игре хранить снимки (возможно, это приватное окно).',
+  note: (n) =>
+    `Последние снимки, не больше ${n}. Они хранятся только на этом устройстве: если очистить браузер, они пропадут.`,
+  photoOf: (place, year) => `Снимок: ${place}, ${year}`,
+};
+const kk = {
+  game: 'Almaty Lines',
+  button: 'Суретке түсіру',
+  buttonKey: 'Суретке түсіру (P)',
+  mode: 'Фото режимі',
+  close: 'Жабу',
+  leave: 'Ойынға оралу',
+  shutter: 'Түсіру',
+  step: 'Сәл шетке жылжу',
+  level: 'Түзулеу',
+  hintTouch: 'Айналаны көру үшін саусағыңызды жылжытыңыз. Екі саусақпен жақындатып, еңкейтіңіз.',
+  hintKeys: 'Тінтуір: қарау, W A S D: жылжу, дөңгелек: жақындату, Q және E: еңкейту, бос орын: түсіру.',
+  time: 'Тәулік уақыты',
+  times: ['Таң', 'Күндіз', 'Кеш', 'Түн'],
+  weather: 'Ауа райы',
+  weathers: { clear: 'Ашық', rain: 'Жаңбыр', snow: 'Қар' },
+  look: 'Сурет түрі',
+  looks: { natural: 'Қалыпты', film: 'Ескі таспа', mono: 'Ақ-қара' },
+  picture: 'Сіздің суретіңіз',
+  only: 'Тек ойын атауы',
+  share: 'Бөлісу',
+  save: 'Сақтау',
+  delete: 'Жою',
+  sure: 'Жою үшін қайта басыңыз',
+  wait: 'Бір сәт…',
+  saved: 'Сақталды. Жүктеулерден қараңыз.',
+  noShare: 'Бөлісу мүмкін болмады. Суретті сақтаңыз.',
+  small: 'Құрылғыда бос жад аз, сондықтан сурет әдеттегіден кішірек.',
+  failed: 'Сурет шықпады: бос жад аз. Басқа қолданбаларды жауып, қайталап көріңіз.',
+  full: 'Құрылғыда орын жоқ, сурет альбомға түспеді. Оны қазір бөлісіңіз немесе сақтаңыз.',
+  refused:
+    'Браузер ойынға суреттерді сақтауға рұқсат бермейді (мүмкін, бұл жеке терезе). Суретті қазір бөлісіңіз немесе сақтаңыз.',
+  gone: 'Сурет ашылмады.',
+  notDeleted: 'Сурет жойылмады.',
+  album: 'Менің суреттерім',
+  openAlbum: 'Суреттерімді ашу',
+  empty: 'Әзірге сурет жоқ. Біріншісін түсіріңіз.',
+  noAlbum: 'Браузер ойынға суреттерді сақтауға рұқсат бермейді (мүмкін, бұл жеке терезе).',
+  note: (n) => `Соңғы суреттер, ең көбі ${n}. Олар тек осы құрылғыда сақталады: браузерді тазаласаңыз, жойылады.`,
+  photoOf: (place, year) => `Сурет: ${place}, ${year}`,
+};
+const WORDS = { en, ru, kk };
+/* T.share is the word in the language chosen now */
+export const T = new Proxy(en, { get: (_, k) => WORDS[lang()][k] });
+/* writes texts that stay on the screen, now and after every change of the language */
+export const written = (f) => {
+  f();
+  onLang(f);
 };

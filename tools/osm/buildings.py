@@ -14,7 +14,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import linemerge, polygonize, unary_union
 from geo import EXTENT, RAW, ROOT, xz
-from names import english
+from names import TABLE, english
 
 FACTS = ROOT / 'data' / 'facts' / 'buildings.json'
 load = lambda n: json.loads((RAW / f'{n}.json').read_text())['elements']
@@ -59,9 +59,10 @@ class Addresses:
             ru, kk = t.get('name:ru', t['name']), t.get('name:kk', t['name'])
             for n in (ru, kk, t['name'], t.get('name:en'), english(t['name'], kk, ru)):
                 if n: self.street.setdefault(plain(n), plain(ru))
-        for s in json.loads((ROOT / 'data/facts/eras.json').read_text())['streets']:
-            now = self.street.get(plain(s['now']))
-            for n in (s['ru'], s['en']):
+        for p in TABLE['places'].values():       # every name a street ever had
+            forms = [q[k]['name'] for q in p['periods'] for k in ('ru', 'kk', 'en') if k in q] if p['type'] == 'street' else []
+            now = next((self.street[plain(n)] for n in [*p['match'].get('map', ()), *reversed(forms)] if plain(n) in self.street), None)
+            for n in forms:
                 if now: self.street.setdefault(plain(n), now)
         # other spellings, and the first or last word alone, where only one street can be meant
         self.loose = collections.defaultdict(set)
