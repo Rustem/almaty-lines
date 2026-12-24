@@ -35,6 +35,16 @@
     }
   },
   {
+    "address": "Abylai Khan 55",
+    "osm": "w50652679",
+    "note": "The owner said \"is hotel now\". What it was in 1992 and 2000 is not known; the game shows the same building in every year.",
+    "type": {
+      "value": "hotel",
+      "status": "owner",
+      "source": "The owner, 23 December 2026"
+    }
+  },
+  {
     "address": "Tulebaev 25",
     "osm": "w27482800",
     "note": "Radchenko merchant house",
