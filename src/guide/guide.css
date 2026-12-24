@@ -463,8 +463,8 @@ button.row .rt b {
   }
   /* a message beside the sheet, not under it */
   #hud.sheeted #toast {
-    left: calc((100% - 430px) / 2);
-    width: calc(100% - 454px);
+    left: calc(12px + env(safe-area-inset-left));
+    width: calc(100% - 454px - env(safe-area-inset-left));
   }
   #guide {
     min-height: 50px;
