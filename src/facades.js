@@ -279,7 +279,8 @@ export function entrance(q, r, trade, unit) {
   if (q.b || ![RIBBON, GLASS, PUBLIC, RETAIL].includes(q.s)) return null;
   const long = (i) => Math.hypot(r[(i + 1) % r.length][0] - r[i][0], r[(i + 1) % r.length][1] - r[i][1]);
   let wall = -1;
-  for (const i of q.j !== undefined ? [q.j] : q.f?.length ? q.f : r.keys()) if (wall < 0 || long(i) > long(wall)) wall = i;
+  for (const i of q.j !== undefined ? [q.j] : q.f?.length ? q.f : r.keys())
+    if (wall < 0 || long(i) > long(wall)) wall = i;
   const l = long(wall),
     bays = Math.max(1, Math.round(l / unit)),
     shops = trade.get(wall) || [],
