@@ -25,6 +25,21 @@ frame and sharing. **Not to be built before the owner has seen the sketches.**
   still, it locks: a chime, and a slow wipe between the years that a finger can drag; the postcard is stamped with the date;
   a before-and-after picture to share, both years side by side in the photo frame.
 
+- Hints: after a minute offer the street name, after three a marker on the map. Hints still complete the card.
+- **Spots.** Twelve to start, where the years look clearly different and which locals love. The owner chooses and orders them
+  from candidate pairs (then and now, same viewpoint). A pair that looks almost the same is not worth a card. **First say
+  honestly how different the years are; if they barely differ at most spots, the era work comes before this feature.**
+- One data file for the cards: spot, direction, years, caption, hint. Behind the debug link the owner can stand anywhere and
+  press "make a postcard here", which writes the entry.
+- **Words.** Short, warm captions in Russian, Kazakh and English. Every historical fact is checked against a source and listed
+  in `docs/REFERENCES.md`; no invented history. Room for a personal memory line by the owner or friends.
+- **Album.** A page per district, empty outlines for cards not found, a count such as "5 of 12", a stamp for a finished
+  district; progress in the save game.
+- **Speed.** Load the other year only for the blocks in view and only when the player is close; smooth on a phone; measure it.
+- **Tests** in `tools/playtest.py`: photo mode opens and closes from every kind of place and leaves the player unmoved; a saved
+  image has the right size and the right name for each year; for every postcard, a player on the spot and facing right
+  completes it, one 20 m away or facing wrong does not. The owner gets a link for the phone before a feature counts as done.
+
 ## Found while planning
 
 - Only places that changed make a good postcard. TSUM, the Independence Monument and the mosque differ strongly between the
