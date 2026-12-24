@@ -24,16 +24,17 @@ export function placeAndYear(G, sights, eye) {
 }
 /* the sight whose walls fill the middle of the picture, also where only a corner of it is seen */
 function faced(eye, sights) {
+  const near = sights.filter((l) => !l.top && Math.hypot(l.x - eye.x, l.z - eye.z) < 420);
   for (const a of [0, 0.12, -0.12, 0.24, -0.24]) {
     const dx = -Math.sin(eye.yaw + a),
       dz = -Math.cos(eye.yaw + a);
-    for (let d = 3; d < 320; d += 1.5) {
-      q.x = eye.x + dx * d;
-      q.z = eye.z + dz * d;
-      if (!W.city?.pushOut(q, 0.1)) continue;
-      const l = sights.find((l) => Math.hypot(l.x - q.x, l.z - q.z) < 150 && nearWalls(l, q.x, q.z) < 3);
+    // a tree or a lamp in front does not count, a wall three metres thick ends the look
+    for (let d = 3, wall = 0; d < 320 && wall < 3; d += 1.5) {
+      const x = (q.x = eye.x + dx * d),
+        z = (q.z = eye.z + dz * d);
+      const l = near.find((l) => Math.hypot(l.x - x, l.z - z) < 150 && nearWalls(l, x, z) < 1);
       if (l) return l;
-      break;
+      wall = W.city?.pushOut(q, 0.1) ? wall + 1.5 : 0;
     }
   }
   return null;
