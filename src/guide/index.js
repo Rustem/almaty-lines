@@ -32,13 +32,13 @@ let G,
   listed = { x: 1e9, z: 0, t: -99 },
   pick = null, // the stop the player is led to
   trip = null, // { to, legs, i, ... }
+  draft = null, // a way that is only looked at: it becomes the trip with Start
   aim = null, // what the banner's arrow points at, [x, z] on the map or, underground, in the station
   tick = 0,
   ready = false,
   f; // a search of our own
 const cap = (s) => s[0].toUpperCase() + s.slice(1),
-  mins = (s) => (s < 50 ? `${Math.max(5, Math.round(s / 5) * 5)} s` : `${Math.max(1, Math.round(s / 60))} min`),
-  clear = (x, z) => (u, v) => T.free(x, z, u, v, 0.45);
+  mins = (s) => (s < 50 ? `${Math.max(5, Math.round(s / 5) * 5)} s` : `${Math.max(1, Math.round(s / 60))} min`);
 
 export function buildGuide(o) {
   ({ G, cam, toast } = o);
@@ -80,11 +80,11 @@ export function buildGuide(o) {
 /* ---------- the nearest stops ---------- */
 /* the best three places to get on, by the time until one sits in something: the way there and the wait together */
 function best() {
-  const p = G.p,
+  const src = T.starts(G.p.x, G.p.z),
     by = new Map();
   for (const far of [900, 2600, 1e9]) {
     by.clear();
-    for (const n of around(p.x, p.z, far, clear(p.x, p.z))) {
+    for (const n of around(src, far)) {
       if (!n) continue;
       const k = n.st || groupOf(n.stop),
         o = by.get(k) || by.set(k, { place: k, d: n.d, to: n.to, on: [] }).get(k);
@@ -138,6 +138,7 @@ function nearest() {
   if (!ready) return toast('One moment', 'The map of the pavements is still loading.');
   if (G.p.top) return to({ name: 'the city', x: KT.A[0], z: KT.A[1] });
   document.exitPointerLock?.();
+  draft = null;
   list = best();
   listed = { x: G.p.x, z: G.p.z, t: G.time };
   open = 'near';
@@ -166,7 +167,8 @@ function go(o) {
 function goalOf(q) {
   if (q.path) return { x: q.sx, z: q.sz, group: groupOf(q) };
   if (q.n) {
-    spread(f, [snap(G.p.x, G.p.z, 250, clear(G.p.x, G.p.z)) || snap(G.p.x, G.p.z, 1e4)]);
+    const src = T.starts(G.p.x, G.p.z);
+    spread(f, src.length ? src : [snap(G.p.x, G.p.z, 1e4)]);
     let w = null,
       m = 1e9;
     for (const o of METRO.WAYS) {
@@ -206,16 +208,17 @@ function from() {
   if (v && !v.free) return { ride: v };
   return { x: p.x, z: p.z, top: !!p.top };
 }
+const planned = (q) => plan(from(), q, METRO.inside || G.ride || G.p.top ? null : T.starts(G.p.x, G.p.z));
 function to(place, now) {
   if (!ready) return toast('One moment', 'The map of the pavements is still loading.');
   const q = whole(place),
-    r = plan(from(), q, clear(G.p.x, G.p.z));
+    r = planned(q);
   if (!r) return toast(`No way to ${q.name} was found`, 'Go there from the map instead.');
-  trip = { to: q, ...r, i: 0, state: 'plan' };
+  draft = { to: q, ...r };
   if (now) return start(false);
   document.exitPointerLock?.();
   open = 'trip';
-  rows(steps(r.legs));
+  rows(steps(draft));
   const ride = r.legs.some((l) => l.k !== 'walk');
   sheet(
     true,
@@ -250,7 +253,7 @@ const spot = (q) => (q.stop ? { x: q.stop.sx, z: q.stop.sz } : q.st ? { x: q.st.
   lines = (l) => [...new Set((l.options || []).map((o) => lineName(o.path)))].join(' or '),
   count = (n) => (n === 1 ? '1 stop' : `${n} stops`);
 /* the steps in words, as somebody from here would say them */
-function steps(legs) {
+function steps({ legs, to }) {
   let at = G.p;
   return legs.flatMap((l) => {
     const S = stations();
@@ -261,7 +264,7 @@ function steps(legs) {
       const s = l.top ? '' : street(a, at),
         name =
           l.what === 'goal'
-            ? `Walk to ${trip.to.name}`
+            ? `Walk to ${to.name}`
             : l.what === 'gondola'
               ? 'Walk to the lower gondola station'
               : l.to.st
@@ -270,7 +273,7 @@ function steps(legs) {
       return { badges: [['walk', '•']], title: name, sub: s ? `along ${s}` : '', right: mins(l.secs) };
     }
     if (l.k === 'gondola') {
-      at = l.up ? trip.to : { x: KT.A[0], z: KT.A[1] };
+      at = l.up ? to : { x: KT.A[0], z: KT.A[1] };
       return {
         badges: [['gondola', l.up ? '↑' : '↓']],
         title: l.up ? `Take the ${KT.name} up Kok-Tobe` : `Take the ${KT.name} down to the city`,
@@ -299,8 +302,9 @@ function steps(legs) {
   });
 }
 function start(walk) {
-  if (!trip) return;
-  close(true);
+  if (!draft) return;
+  trip = draft;
+  close();
   if (walk) trip.legs = [{ k: 'walk', to: trip.to, secs: trip.walk, what: 'goal' }];
   trip.foot = walk;
   pick = null;
@@ -353,13 +357,12 @@ function lose() {
 function again(why) {
   if (G.time - (trip.asked ?? -9) < 2.5) return;
   trip.asked = G.time;
-  const r = trip.foot
-    ? { legs: [{ k: 'walk', to: trip.to, secs: 0, what: 'goal' }] }
-    : plan(from(), trip.to, clear(G.p.x, G.p.z));
+  const r = trip.foot ? { legs: [{ k: 'walk', to: trip.to, secs: 0, what: 'goal' }] } : planned(trip.to);
   if (!r) return lose();
   Object.assign(trip, r);
   trip.count = (trip.count || 0) + 1; // for the tests
-  if (why) toast(why, steps(r.legs)[0]?.title || '');
+  const l = r.legs[0];
+  if (why) toast(why, l.on && l.n === 0 ? 'Get off again here.' : steps(trip)[0]?.title || '');
   enter(0);
 }
 function arrived() {
@@ -378,18 +381,31 @@ function end() {
   stopTrip();
   close();
 }
-function close(keep) {
-  if (open === 'trip' && keep !== true && mode !== 'trip') trip = null;
+function close() {
+  draft = null;
   open = '';
   sheet(false);
 }
 
 /* ---------- a few times a second ---------- */
-/* what stands at a stop with open doors, of these lines */
+/* Both ways of a line are one loop, and the stop across the street belongs to the same line. Is somebody who gets on at metre
+   s of it carried where option o goes, and not round the far end first? o: { path, a, b }, from stop a to stop b; without b
+   any way on from a will do. more: metres that a and s may be apart */
+function goes(o, s, more = 40) {
+  const p = o.path;
+  if (!o.b) return Math.min(p.ahead(s, o.a.s), p.ahead(o.a.s, s)) < more;
+  return p.ahead(s, o.b.s) <= (o.a ? p.ahead(o.a.s, o.b.s) + more : p.len / 2);
+}
+/* for one who gets on before reaching the stop: as far as it is from here */
+const early = (o) => 60 + (o.a ? Math.hypot(o.a.sx - G.p.x, o.a.sz - G.p.z) * 1.6 : 0);
+/* what stands at a stop with open doors, of these lines and going the right way */
 const standing = (opts) =>
   fleet.find(
     (v) =>
-      v.door > 0.5 && !v.driver && opts.some((o) => v.path === o.path && Math.hypot(v.x - G.p.x, v.z - G.p.z) < 26),
+      v.door > 0.5 &&
+      !v.driver &&
+      Math.hypot(v.x - G.p.x, v.z - G.p.z) < 26 &&
+      opts.some((o) => v.path === o.path && goes(o, v.s)),
   );
 /* the first of several lines to come: [seconds, option] */
 function soonest(opts, ready) {
@@ -404,6 +420,7 @@ const pace = () => (haste > 0.6 ? RUN : WALK);
 
 const ahead = [0, 0];
 let held = null; // a vehicle that stands across the way
+const blind = { x: 0, z: 0 }; // where the arrow last had a wall in front of it
 /* does the straight line from here to a, b lead through a tram or bus? To step off one side and be sent in at the other
    door again would be a poor joke: the player waits until it has gone. */
 function through(a, b) {
@@ -437,11 +454,17 @@ function walking(goal) {
   }
   if (T.trail.on) {
     // the arrow points along the trail, as far as one can walk straight on
-    for (let m = 7; m > 1; m -= 1.5) {
+    let see = false;
+    for (let m = 7; m > 0.4 && !see; m -= m > 1.5 ? 1.5 : 0.5) {
       const q = T.point(Math.min(T.trail.at + m, T.trail.at + T.trail.left));
       ahead[0] = q[0];
       ahead[1] = q[1];
-      if (T.free(p.x, p.z, q[0], q[1], 0.42)) break;
+      see = T.free(p.x, p.z, q[0], q[1], 0.38);
+    }
+    // the player has come behind something, near the trail but not on it: led anew from there
+    if (!see && G.time - (blind.t ?? -9) > (Math.hypot(p.x - blind.x, p.z - blind.z) > 1 ? 1 : 5)) {
+      Object.assign(blind, { x: p.x, z: p.z, t: G.time });
+      T.lead(p.x, p.z, goal);
     }
     held = through(ahead[0], ahead[1]);
     aim = held ? null : ahead;
@@ -637,6 +660,7 @@ function toPlace() {
   }
   const o = l.options.find((o) => o.path === v.path);
   if (!o || v.free) return v.free ? banner(true, `To ${trip.to.name}`, 'You are driving.') : again('A different ride');
+  if (!trip.on && l.a && !goes(o, v.s, early(o))) return again('This one goes the other way');
   trip.on = o;
   const row = v.path.row,
     n = (row.indexOf(o.b) - row.indexOf(v.next) + row.length) % row.length;
@@ -808,11 +832,11 @@ export const guide = {
   get leads() {
     return !!mode;
   },
-  /* may this vehicle be waved down? On a trip only one that goes where the player is going */
-  wants(v) {
+  /* may this vehicle be waved down at metre s of its line? On a trip only one that goes where the player is going */
+  wants(v, s) {
     if (mode !== 'trip') return true;
     const l = trip.legs.slice(trip.i).find((l) => l.k !== 'walk');
-    return !!l?.options?.some((o) => o.path === v.path);
+    return !!l?.options?.some((o) => o.path === v.path && goes(o, s, early(o)));
   },
   to,
   nearest,
@@ -823,9 +847,9 @@ export const guide = {
   draw,
   groups: () => groups,
   // for tools/: what is going on
-  state: () => ({ mode, open, haste, list, pick, trip, aim, trail: T.trail }),
+  state: () => ({ mode, open, haste, list, pick, trip, draft, aim, trail: T.trail }),
   plan: (a, b) => plan(a, whole(b)),
-  steps: () => trip && steps(trip.legs),
+  steps: () => (draft || trip) && steps(draft || trip),
   T,
   under: below,
 };

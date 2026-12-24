@@ -781,13 +781,13 @@ window.words = (id) => { const e = document.getElementById(id); return e.hidden 
 window.at = async (id) => { const l = typeof id == 'string' ? LANDMARKS.find(l => l.id == id) : id; G.guide.end(); G.go(l); await G.settle(); adv(6); return l; };
 /* somebody who looks only at the banner and the arrows: turns to where they point, walks, and presses what is offered */
 window.plain = (id) => { const e = document.getElementById(id); return e.hidden || e.closest('[hidden]') ? '' : e.textContent; };      // no layout: quick enough to ask at every step
-window.byRide = () => { for (const l of LANDMARKS) { G.guide.to({x: l.sx, z: l.sz, name: l.n}); const g = G.guide.state().trip?.legs; if (g && g.length == 3 && g[1].k == 'ride' && g[1].secs < 420) { tap('shgo'); return l; } } };      // a trip with one ride on the street
+window.byRide = () => { for (const l of LANDMARKS) { G.guide.to({x: l.sx, z: l.sz, name: l.n}); const g = G.guide.state().draft?.legs; if (g && g.length == 3 && g[1].k == 'ride' && g[1].secs < 420) { tap('shgo'); return l; } } };      // a trip with one ride on the street
 window.follow = async (until, max = 1500, run = true) => { const t0 = G.time, S = G.guide.state, seen = [], o = {seen, stuck: 0, queue: 0,      /* a car stood on the crossing: that is traffic, not a fault of the way */
       wet: 0, wall: 0, far: 0, wait: 0, rode: []}; let still = 0, n = 0, last = '';
   if (run) key('ShiftLeft', 1);
   while (!until() && G.time - t0 < max) { const s = S(), title = plain('gt'), a0 = plain('a0'), under = METRO.inside, u = under ? METRO.q : G.p, on = G.ride || METRO.ride || G.gon;
     const k = title.replace(/\\d+ (s|min)/, ''); if (k != last) { seen.push(last = k); }
-    const offered = /^Board/.test(a0) && (title.toLowerCase().includes(a0.slice(6).toLowerCase()) || /^Take the next/.test(title) || under && /rain/.test(title));
+    const offered = /^Board/.test(a0) && (/ is here/.test(title) && title.toLowerCase().includes(a0.slice(6).toLowerCase()) || /^Take the next/.test(title) || under && /rain/.test(title));
     if (!on && offered) { tap('a0'); G.step(.05); const r = G.ride ? G.ride.v.path.name : METRO.ride ? 'metro' : G.gon ? 'gondola' : ''; if (r && o.rode[o.rode.length - 1] != r) o.rode.push(r); continue; }
     if (on) { key('KeyW', 0); if (!until.stay && (/^Get off here/.test(title) && a0 == 'Step off' || a0 == 'Step out' && G.gon.c.o.end != G.gon.from)) tap('a0'); G.step(.05); if (!until.stay) for (let i = 0; i < 3; i++) G.step(.05); }
     else { const a = s.aim, d = a ? Math.hypot(a[0] - u.x, a[1] - u.z) : 0; if (d > .4) { G.p.yaw = Math.atan2(a[0] - u.x, a[1] - u.z); key('KeyW', 1); } else { key('KeyW', 0); o.wait += .05; }
@@ -863,11 +863,57 @@ def guide_trip(page):
     check(r and r[0] and r[2], 'who lets a vehicle go is told of the next one', r)
 
 
+def guide_ways(page):
+    """Out of courtyards and up from the metro the arrow never points at a wall."""
+    guided(page)
+    # yards from which one can walk out, but whose nearest pavement lies behind a house
+    r = page.evaluate("""async () => { const out = []; for (const [x, z] of [[-620, 420], [1128, 864], [-34, -383], [417, 361], [-57, -380], [-575, 399]]) { G.guide.end(); G.ride = null; G.go({sx: x, sz: z, yaw: 0}); await G.settle(); adv(4); tap('near'); document.querySelector('#shr button').click(); adv(2);
+        const g = G.guide.state().pick.at, o = await follow(() => Math.hypot(G.p.x - g.x, G.p.z - g.z) < 4 || METRO.inside || G.ride, 240); if (METRO.inside) METRO.quit(); G.ride = null; out.push([x, z, o.done, o.secs, o.stuck]); } return out; }""")
+    check(all(q[2] and q[4] < 4 for q in r), 'from a courtyard the arrows lead out through the gate, not at the wall', r)
+    r = page.evaluate("""async () => { const out = []; for (const w of METRO.WAYS) { G.guide.end(); METRO.visit(w.st.k, 0, 0, 0); adv(6); const [x, z] = w.out(90, -60); G.guide.to({x, z, name: 'X'}, true); adv(4);
+        await follow(() => !METRO.inside, 200); if (METRO.inside) { out.push([w.st.n.en, w.d.ref, 'not up']); continue; } await G.settle(); adv(12);
+        const p = G.p, up = METRO.WAYS.map(q => [Math.hypot(q.x - p.x, q.z - p.z), q]).sort((a, b) => a[0] - b[0])[0][1], a = G.guide.state().aim, [ox, oz] = up.out(0, -5), t = G.time;
+        const off = a ? Math.abs(((Math.atan2(a[0] - p.x, a[1] - p.z) - Math.atan2(ox - p.x, oz - p.z)) * 57.3 + 540) % 360 - 180) : 999;
+        await follow(() => METRO.inside || Math.hypot(p.x - up.x, p.z - up.z) > up.L / 2 + 4 || !G.guide.state().mode, 40); out.push([up.st.n.en, up.d.ref, Math.round(off), METRO.inside ? 'down again' : 'out', Math.round(G.time - t)]); if (METRO.inside) METRO.quit(); } return out; }""")
+    bad = [q for q in r if q[2] == 'not up' or q[2] > 20 or q[3] != 'out' or q[4] > 15]
+    check(len(r) > 10 and not bad, 'who comes up from the metro is led up the stairs and out', bad or f'{len(r)} exits')
+
+
+def guide_line(page):
+    """The other direction of a line stops across the street and belongs to the same loop: the player is sent to the right one."""
+    guided(page)
+    for kind in ('tram', 'trolley', 'bus'):
+        r = page.evaluate("""async kind => { const T = G.guide.state, S = stops.filter(s => s.path.line == kind); let a, o, b;
+          for (const s of S) { const L = s.path, row = L.row, q = row.find(q => q !== s && Math.hypot(q.sx - s.sx, q.sz - s.sz) < 40 && L.ahead(q.s, s.s) > 1500 && L.ahead(s.s, q.s) > 3000); if (!q) continue;
+            for (const h of [5, 4, 6]) { const e = row[(row.indexOf(s) + h) % row.length]; G.guide.end(); G.ride = null; G.go({sx: s.sx, sz: s.sz, yaw: 0}); G.guide.to({x: e.sx, z: e.sz, name: 'a friend'}, true); const l = T().trip?.legs.find(l => l.k == 'ride'); if (l && l.options.some(o => o.a === s)) { [a, o, b] = [s, q, l.b]; break; } } if (a) break; }
+          if (!a) return null; await G.settle(); adv(6); const L = a.path; let wrong = 0, v = null;
+          for (let i = 0; i < 20000 && !v; i++) { Object.assign(G.p, {x: a.sx, z: a.sz, mx: 0, mz: 0}); G.step(.05); v = fleet.find(v => v.path === L && v.next === o && v.door > .9 && v.dwell > 6 && !fleet.some(w => w !== v && w.door > .5 && Math.hypot(w.x - a.sx, w.z - a.sz) < 40)); }
+          if (!v) return null; adv(3); wrong = / is here/.test(plain('gt')); const said = plain('gt'), wave = [G.guide.wants(v, o.s), G.guide.wants(v, a.s)]; const on = G.time; G.boardV(v); adv(8); const t = document.getElementById('toast').innerText, l = T().trip?.legs.map(l => l.k == 'ride' ? `${l.k} ${l.n ?? ''}` : l.k); G.ride = null; G.guide.end();
+          return {line: L.name, at: a.name, far: Math.round(Math.hypot(o.sx - a.sx, o.sz - a.sz)), wrong, said, wave, t, l}; }""", kind)
+        check(r and not r['wrong'] and r['wave'] == [False, True], f'{kind}: the vehicle that goes the other way is not offered', r)
+        check(r and 'goes the other way' in r['t'] and r['l'], f'{kind}: who boards it all the same is told at once and gets a new way', r and [r['t'], r['l']])
+    r = page.evaluate("""async () => { await at('bazaar'); const l = points().find(p => /Almaty-2/.test(p.name)); G.guide.to(l, true); const said = Math.round(G.guide.state().trip.secs), t = G.time; const o = await follow(() => G.guide.state().mode != 'trip', 2400); return {name: l.name, said, secs: o.secs, rode: o.rode, done: o.done, stuck: o.stuck, seen: o.seen.slice(-6)}; }""")
+    check(r['done'] and r['secs'] < r['said'] * 1.6 + 120, 'Green Bazaar to Almaty-2 takes about as long as promised', r)
+
+
+def guide_looks(page):
+    """To look at the way to a second place, and to close it again, changes nothing about the trip that is running."""
+    guided(page)
+    r = page.evaluate("""async () => { await at('opera'); const place = (id) => LANDMARKS.find(l => l.id == id), T = G.guide.state, out = []; G.guide.to(place('tsum')); tap('shgo'); adv(8); out.push(plain('gt')); const legs = T().trip.legs.length;
+      G.guide.to(place('spire')); adv(8); out.push(words('sheet').slice(0, 40), T().trip?.to.name); document.querySelector('#sheet header button').click(); adv(8); out.push(plain('gt'), T().trip?.to.name, words('sheet'), T().trip?.legs.length == legs);
+      G.guide.to(place('spire')); adv(4); tap('shgo'); adv(8); out.push(T().trip?.to.name); G.guide.end(); G.guide.to(place('tsum')); document.querySelector('#sheet header button').click(); adv(4); out.push(T().mode, words('guide')); return out; }""")
+    check(r[0] and r[3] == r[0] and 'Spire' in r[1] and r[2] == 'TsUM' and r[4] == 'TsUM' and r[5] == '' and r[6], 'a look at a second way, closed with the cross, leaves the trip as it was', r)
+    check('Spire' in r[7] and r[8] == '' and r[9] == '', 'Start takes the second way; without a trip the cross leaves nothing behind', r[7:])
+    r = page.evaluate("""async () => { await at('kbtu'); const first = byRide(); if (!first) return null; await follow(() => !!G.ride, 900); if (!G.ride) return null; adv(8); const was = plain('gt'), to = G.guide.state().trip.to.name; G.guide.to(LANDMARKS.find(l => l.id == 'spire')); adv(4); const during = plain('gt');
+      document.querySelector('#sheet header button').click(); adv(4); return [was, during, plain('gt'), to, G.guide.state().trip.to.name]; }""")
+    check(r and 'Get off' in r[0] and 'Get off' in r[1] and 'Get off' in r[2] and r[3] == r[4], 'the same on board', r)
+
+
 def guide_metro(page):
     """Led down to the train, through the gates to the right side, and up at the right exit; the strip in every vehicle."""
     guided(page)
     for a, b in (('opera', 'circus'),):
-        r = page.evaluate("""async ([a, b]) => { await at(a); const l = LANDMARKS.find(l => l.id == b), T = G.guide; T.to({x: l.sx, z: l.sz, name: l.n}); const legs = T.state().trip.legs.map(l => l.k); tap('shgo');
+        r = page.evaluate("""async ([a, b]) => { await at(a); const l = LANDMARKS.find(l => l.id == b), T = G.guide; T.to({x: l.sx, z: l.sz, name: l.n}); const legs = T.state().draft.legs.map(l => l.k); tap('shgo');
           let strip = ''; const o = await follow(() => { if (METRO.ride) strip ||= words('strip'); return T.state().mode != 'trip'; }, 2000); return {...o, legs, strip, off: Math.hypot(G.p.x - l.sx, G.p.z - l.sz)}; }""", [a, b])
         check(r['done'] and r['off'] < 12 and r['stuck'] < 8, f'{a} to {b}: the banner alone leads there', f"{r['legs']} {r['rode']}, {r['secs']} s, stuck {r['stuck']} times")
         check('metro' in r['legs'] and r['strip'].startswith('M |'), 'the strip shows the metro line', r['strip'])
@@ -885,7 +931,7 @@ def guide_years(page):
         page.goto(page.url.split('?')[0] + f'?test&year={year}'); page.wait_for_function('window.G && G.ready', timeout=180000)
         page.evaluate(harness.HELPERS + ';0'); page.evaluate("G.start(); document.getElementById('title').hidden = true; adv(4)"); guided(page)
         r = page.evaluate("""async () => { await at('kbtu'); tap('near'); const rows = words('shr'); document.querySelector('#shr button').click(); const o = await follow(() => !!G.ride, 400); const strip = (adv(8), words('strip'));
-          G.ride = null; await at('opera'); G.guide.to(LANDMARKS.find(l => l.id == 'koktobe')); const legs = G.guide.state().trip.legs.map(l => l.k); return {rows, secs: o.secs, ok: o.done, strip, legs, ends: paths.map(p => p.heads.map(e => e[0]).join(' - '))}; }""")
+          G.ride = null; await at('opera'); G.guide.to(LANDMARKS.find(l => l.id == 'koktobe')); const legs = G.guide.state().draft.legs.map(l => l.k); return {rows, secs: o.secs, ok: o.done, strip, legs, ends: paths.map(p => p.heads.map(e => e[0]).join(' - '))}; }""")
         check(r['ok'] and 'Metro' not in r['rows'] and '→' in r['strip'], f'{year}: Nearest stop leads on board', f"{r['secs']} s; {r['strip']}")
         check('gondola' in r['legs'] and 'metro' not in r['legs'] and all(' - ' in e for e in r['ends']), f'{year}: a way up Kok-Tobe, and every line knows its ends', r['legs'])
 
@@ -905,6 +951,11 @@ def two_minutes(page):
             check(r['by'] and r['stuck'] < 3 and r['wet'] < .5, f'{id}: the arrows lead on board, dry and without a wall in the way')
     late = [q for q in took if q[0] > 120]
     check(len(late) <= len(took) * .2, 'on board within two minutes at least 8 times out of 10', f'{len(took) - len(late)} of {len(took)}, the others {late}, the slowest {max(took)}')
+
+
+# how much of the city is on the screen (1: all that fits), and how far its middle is from the middle of the screen, in screens
+CITY = """(() => { const c = document.getElementById('mapc').getBoundingClientRect(), v = G.travel.view, m = G.map ?? map, f = (x, a, b, size) => { const h = size / 2 / v.k; return [Math.max(0, Math.min(b, x + h) - Math.max(a, x - h)) / Math.min(b - a, 2 * h), Math.abs(x - (a + b) / 2) * v.k / size]; };
+  const [p, q] = [f(v.x, m.x0, m.x1, c.width), f(v.z, m.z0, m.z1, c.height)]; return [p[0] * q[0], Math.max(p[1], q[1]), v.x, v.z, v.k]; })()"""
 
 
 def travel_map(page):
@@ -930,6 +981,9 @@ def travel_map(page):
     x = page.evaluate("[G.travel.view.k, G.travel.view.x]"); page.mouse.down(); page.mouse.move(600, 300, steps=4); page.mouse.up(); page.wait_for_timeout(200)
     y = page.evaluate("G.travel.view.x"); check(x[0] > k * 1.2 and abs((y - x[1]) * x[0] - 100) < 12, 'the wheel zooms, dragging moves the map with the hand', [k, *x, y])
     check(page.evaluate("document.querySelectorAll('#mapr .pt').length") > 3, 'on a wide screen the panel lists what is in view')
+    page.mouse.move(980, 40); [page.mouse.wheel(0, 400) for _ in range(30)]; page.wait_for_timeout(300); r = page.evaluate(CITY)
+    check(r[0] > .8 and r[1] < .3, 'however far one zooms out with the wheel, the city stays in view', r)
+    page.evaluate("G.travel.look(0, 60, .5)"); page.wait_for_timeout(200); y = page.evaluate("G.travel.view.x"); x = [page.evaluate("G.travel.view.k")]
     page.keyboard.press('ArrowRight'); page.keyboard.press('+'); check(page.evaluate("G.travel.view.x") > y and page.evaluate("G.travel.view.k") > x[0], 'arrows and + move and zoom it')
     for text, want in (('Комсомольская', 'Tole Bi Street'), ('komsomolsk', 'Tole Bi Street'), ('furmanov', 'Nazarbayev Avenue'), ('Lenin Avenue', 'Dostyk Avenue'), ('проспект ленина', 'Dostyk Avenue'), ('абылай хан', 'Abyl'), ('Дворец пионеров', 'Palace of Schoolchildren'), ('opera', 'Abay Opera House'), ('цум', 'TsUM'), ('Brezhnev', 'Republic Square'), ('көк базар', 'Green Bazaar')):
         page.fill('#mapq', text); page.wait_for_timeout(60); r = page.evaluate("t => G.travel.results(t)", text)
@@ -956,7 +1010,14 @@ def travel_map(page):
     ph.evaluate("G.travel.look(0, 60, .5)"); touch('Start', (150, 400), (250, 400))
     for i in range(1, 6): touch('Move', (150 - i * 10, 400), (250 + i * 10, 400))
     touch('End'); r = ph.evaluate("[G.travel.view.k, G.travel.view.x]"); check(.85 < r[0] < 1.15 and abs(r[1]) < 15, 'two fingers zoom it about the place between them', r)
-    ph.wait_for_timeout(250)
+    for name, w, h in (('phone', 390, 844), ('phone held sideways', 844, 390)):
+        ph.set_viewport_size({'width': w, 'height': h}); ph.wait_for_timeout(200); ph.evaluate("G.travel.look(0, 60, .36)"); a, b = w * .45, h * .6
+        for _ in range(5):
+            touch('Start', (a, b - 90), (a, b + 90))
+            for i in range(1, 7): touch('Move', (a, b - 90 + i * 12), (a, b + 90 - i * 12))
+            touch('End')
+        ph.wait_for_timeout(250); r = ph.evaluate(CITY); check(r[0] > .8 and r[1] < .3, f'{name}: and with two fingers', r)
+    ph.set_viewport_size({'width': 390, 'height': 844}); ph.wait_for_timeout(250)
     r = ph.evaluate("""() => { const T = G.travel, o = LANDMARKS.find(l => l.id == 'opera'); T.look(o.x, o.z, 1.5); const q = T.groups().find(g => g.id == 'opera'); return [q.x, q.z, q.n]; }""")
     ph.touchscreen.tap(r[0] + 15, r[1] - 12); ph.wait_for_timeout(150)
     r = ph.evaluate("[document.querySelector('#mapcard h3')?.textContent, document.querySelector('#mapcard p')?.textContent, document.getElementById('mapway')?.hidden]")
@@ -1092,7 +1153,7 @@ def layout(sizes, mobile):
     return run
 
 
-SECTIONS = {'layout-phone': layout([(390, 844), (360, 640)], True), 'layout-desktop': layout([(1280, 800), (1000, 600)], False), 'layout-sideways': layout([(844, 390)], True), 'joined': joined, 'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'map': travel_map, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-years': guide_years, 'two-minutes': two_minutes}
+SECTIONS = {'layout-phone': layout([(390, 844), (360, 640)], True), 'layout-desktop': layout([(1280, 800), (1000, 600)], False), 'layout-sideways': layout([(844, 390)], True), 'joined': joined, 'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'map': travel_map, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-ways': guide_ways, 'guide-line': guide_line, 'guide-looks': guide_looks, 'guide-years': guide_years, 'two-minutes': two_minutes}
 YEARS = {'metro-before': 2000}      # sections that need another year
 for year, parts in ((2026, 6), (2000, 2), (1992, 2)):      # about a minute each
     for i in range(parts):

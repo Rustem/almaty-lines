@@ -183,6 +183,11 @@ export function below(what, door) {
   j = Math.max(j, Math.min(way.length - 1, i + 1));
   at[0] = way[j][0];
   at[1] = s + way[j][1];
+  // at the foot of the stairs the arrow points on up them, not at the player's own feet
+  if (exit && j === way.length - 1 && Math.hypot(at[0] - q.x, at[1] - q.z) < 0.7) {
+    at[0] = what.x;
+    at[1] = s + what.out + what.e * 2;
+  }
   return at;
 }
 /* the nearest door of a train that stands at the platform, for one who waits on the right side */

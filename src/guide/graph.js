@@ -74,7 +74,7 @@ export async function loadGraph() {
 const cellOf = (a, b, hi) => Math.floor((hi ? Math.max(a, b) : Math.min(a, b)) / CELL);
 
 /* the nearest place on the network: { x, z, d: metres to it, e: piece, s: metres along it }; one that `free(x, z)` can be
-   walked to in a straight line goes before nearer ones behind a wall */
+   walked to in a straight line goes before nearer ones behind a wall (trail.js finds the way when there is none) */
 export function snap(x, z, max = 160, free = null) {
   const seen = new Map();
   let m = max;
@@ -100,10 +100,34 @@ export function snap(x, z, max = 160, free = null) {
       }
   const l = [...seen.values()].sort((a, b) => a.d - b.d),
     q = (free && l.slice(0, 8).find((o) => free(o.x, o.z))) || l[0];
-  if (!q) return null;
+  return q ? along(q) : null;
+}
+/* how many metres along its piece a place is */
+function along(q) {
   q.s = Math.hypot(q.x - q.e.p[q.k], q.z - q.e.p[q.k + 1]);
   for (let i = 0; i < q.k; i += 2) q.s += Math.hypot(q.e.p[i + 2] - q.e.p[i], q.e.p[i + 3] - q.e.p[i + 1]);
   return q;
+}
+/* the network in a square of r metres each way around x, z, every half metre: fn(x, z, place), place(d) as from snap() */
+export function pieces(x, z, r, fn) {
+  const c = (v) => Math.floor(v / CELL);
+  for (let i = c(x - r); i <= c(x + r); i++)
+    for (let j = c(z - r); j <= c(z + r); j++) {
+      const l = cells.get(key(i, j));
+      for (let n = 0; l && n < l.length; n += 2) {
+        const e = E[l[n]],
+          k = l[n + 1];
+        if (!isFinite(e.cost)) continue;
+        const [ax, az, bx, bz] = [e.p[k], e.p[k + 1], e.p[k + 2], e.p[k + 3]],
+          m = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) * 2));
+        for (let h = 0; h <= m; h++) {
+          const u = ax + ((bx - ax) * h) / m,
+            v = az + ((bz - az) * h) / m;
+          // each square of the map tells its own part of a long piece
+          if (c(u) === i && c(v) === j) fn(u, v, e, (d) => along({ x: u, z: v, d, e, k }));
+        }
+      }
+    }
 }
 
 /* ---------- searching ---------- */
@@ -187,7 +211,7 @@ export function wayTo(f, q) {
     a = f.dist[q.e.a] + q.s,
     b = f.dist[q.e.b] + q.e.len - q.s,
     near = f.src.find((s) => s.e === q.e && s.d + (s.more || 0) + Math.abs(s.s - q.s) <= Math.min(a, b));
-  const along = (e, s0, s1) => {
+  const part = (e, s0, s1) => {
     // points of piece e from s0 to s1 metres, without the first
     const out = [];
     let s = 0;
@@ -198,21 +222,21 @@ export function wayTo(f, q) {
     return s0 < s1 ? out : out.reverse();
   };
   if (near) {
-    l.push(...along(q.e, q.s, near.s), [near.x, near.z, near.e]);
+    l.push(...part(q.e, q.s, near.s), [near.x, near.z, near.e]);
     return l.reverse();
   }
   let v = a < b ? q.e.a : q.e.b;
-  l.push(...along(q.e, q.s, a < b ? 0 : q.e.len), [X[v], Z[v], q.e]);
+  l.push(...part(q.e, q.s, a < b ? 0 : q.e.len), [X[v], Z[v], q.e]);
   while (f.from[v] >= 0) {
     const e = E[by[f.from[v]]],
       u = e.a === v ? e.b : e.a;
-    l.push(...along(e, e.a === v ? 0 : e.len, e.a === v ? e.len : 0), [X[u], Z[u], e]);
+    l.push(...part(e, e.a === v ? 0 : e.len, e.a === v ? e.len : 0), [X[u], Z[u], e]);
     v = u;
   }
   const s = f.src.find((s) => {
     const l = s.e.a === v ? s.s : s.e.b === v ? s.e.len - s.s : Infinity;
     return Math.abs(s.d + (s.more || 0) + l - f.dist[v]) < 0.01;
   });
-  if (s) l.push(...along(s.e, s.e.a === v ? 0 : s.e.len, s.s), [s.x, s.z, s.e]);
+  if (s) l.push(...part(s.e, s.e.a === v ? 0 : s.e.len, s.s), [s.x, s.z, s.e]);
   return l.reverse();
 }

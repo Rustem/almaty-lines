@@ -534,12 +534,19 @@ function me(g) {
   g.stroke();
   g.restore();
 }
+/* the smallest scale: the whole city on the screen */
+const least = () => Math.min(W / (map.x1 - map.x0), H / (map.z1 - map.z0)) * 0.95 || 0.05;
+/* the middle of the view stays in the city: anywhere in it from close by, and ever nearer to its middle as the scale gets
+   smaller, until the whole city stands in the middle of the screen. size: of the screen, in pixels */
+function within(c, lo, hi, size) {
+  const edge = Math.min((hi - lo) / 2, (size / 2 / v.k) * (least() / v.k) ** 2);
+  return clamp(c, lo + edge, hi - edge);
+}
 /* the view has changed: draw at the next frame, and paint the city sharp once it comes to rest */
 function changed(now) {
-  const kmin = Math.min(W / (map.x1 - map.x0), H / (map.z1 - map.z0)) * 0.95 || 0.05;
-  v.k = clamp(v.k, kmin, KMAX);
-  v.x = clamp(v.x, map.x0, map.x1);
-  v.z = clamp(v.z, map.z0, map.z1);
+  v.k = clamp(v.k, least(), KMAX);
+  v.x = within(v.x, map.x0, map.x1, W);
+  v.z = within(v.z, map.z0, map.z1, H);
   clearTimeout(rest);
   rest = setTimeout(settled, 140);
   if (now) draw();
@@ -562,7 +569,7 @@ function repaint() {
 }
 /* v moves so that the point under x, z of the screen stays there */
 function zoom(f, x = W / 2, z = H / 2) {
-  const k = clamp(v.k * f, 0.03, KMAX),
+  const k = clamp(v.k * f, least(), KMAX), // here already, or the view would move for a scale it does not get
     a = (x - W / 2) / v.k - (x - W / 2) / k,
     b = (z - H / 2) / v.k - (z - H / 2) / k;
   v.x += a;
@@ -656,7 +663,7 @@ function look(x, z, k) {
   cancelAnimationFrame(glide);
   const from = { ...v },
     t0 = performance.now(),
-    to = { x, z, k: clamp(k, 0.03, KMAX) };
+    to = { x, z, k: clamp(k, least(), KMAX) };
   if (K.G.stop || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     Object.assign(v, to);
     return changed(true);

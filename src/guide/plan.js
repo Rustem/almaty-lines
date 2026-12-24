@@ -50,11 +50,10 @@ export function warm(n = 2) {
   return changes.length === nodes.length;
 }
 
-/* The nearest places to get on: metres on foot to every stop and metro entrance around x, z */
-export function around(x, z, far, free) {
-  const s = snap(x, z, 200, free);
-  if (!s) return [];
-  spread(a, [s], far);
+/* The nearest places to get on: metres on foot to every stop and metro entrance from `src`, see starts() of trail.js */
+export function around(src, far) {
+  if (!src.length) return [];
+  spread(a, src, far);
   return nodes.map((n) => {
     let best = null;
     for (const [q, t] of n.q) {
@@ -65,8 +64,9 @@ export function around(x, z, far, free) {
   });
 }
 /* From { x, z } on foot, { x, z, top } on Kok-Tobe, { ride: vehicle } on board, or { metro: station, dir, left } underground
-   (dir 0: not in a train) to { x, z }. Returns { secs, legs, walk: seconds on foot all the way } or null. */
-export function plan(from, to, free) {
+   (dir 0: not in a train) to { x, z }. src: where one gets onto the network from there, see starts() of
+   trail.js, if that is known. Returns { secs, legs, walk: seconds on foot all the way } or null. */
+export function plan(from, to, src) {
   warm(1e9);
   const up = onPad(to.x, to.z) || to.top,
     top = from.top,
@@ -117,14 +117,14 @@ export function plan(from, to, free) {
         seed[i] = { k: 'metro', on: true, a: from.metro, b: q.st.k, dir: from.dir, secs: cur[i] };
     });
   } else {
-    const s = snap(start.x, start.z, 250, top ? null : free);
-    if (!s) return null;
-    spread(a, [s], 2600);
+    const s = (!top && src) || [snap(start.x, start.z, 250)].filter(Boolean);
+    if (!s.length) return null;
+    spread(a, s, 2600);
     nodes.forEach((q, i) => {
       cur[i] = Math.min(...q.q.map(([r, t]) => reach(a, r) / WALK + t));
     });
-    direct = reach(b, s);
-    if (!isFinite(direct)) direct = reach(spread(a, [s]), e);
+    direct = Math.min(...s.map((q) => reach(b, q)));
+    if (!isFinite(direct)) direct = reach(spread(a, s), e);
     direct /= WALK;
     best = { t: direct, end: -1, round: 0 };
   }

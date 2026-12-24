@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { H } from '../map.js';
 import { W, groundAt, on, pushOut } from '../world.js';
 import { METRO } from '../metro/index.js';
-import { field, graph, reach, snap, spread, wayTo } from './graph.js';
+import { local } from '../metro/street.js';
+import { field, graph, pieces, reach, snap, spread, wayTo } from './graph.js';
 
 const ROOM = 0.45, // metres beside a wall at the least
   EASY = 0.9, // and where there is space
@@ -29,7 +30,8 @@ let tried = 0, // metres of the way that are known to be clear
   shown = -1,
   lost = 0,
   floor = 0, // metres above the street
-  way = null; // the metro entrance the way leads to
+  way = null, // the metro entrance the way leads to
+  up = null; // and the one the player is coming up from
 
 /* is something in the way of a walker here? */
 function bad(x, z, room = EASY) {
@@ -37,9 +39,18 @@ function bad(x, z, room = EASY) {
   q.z = z;
   if (pushOut(q, room) && Math.hypot(q.x - x, q.z - z) > 0.02) return true;
   if (W.city && (W.city.on('water', x, z) || W.city.on('river', x, z))) return true;
-  return METRO.clear(x, z) && !(way && Math.hypot(x - way.x, z - way.z) < 7) && inWell(x, z);
+  const w = METRO.clear(x, z) && stairs(x, z);
+  return !!w && w !== way && w !== up;
 }
-const inWell = (x, z) => W.wellAt(x, z) !== null;
+/* the metro entrance on whose stairs x, z lies */
+function stairs(x, z) {
+  if (W.wellAt(x, z) === null) return null;
+  return METRO.WAYS.find((w) => {
+    const [a, b] = local(w, x, z);
+    return w.pav ? Math.abs(a) < 4.6 && b > -3.9 && b < 1.4 : Math.abs(a) < w.hw + 0.1 && b > 0 && b < w.back + 0.6;
+  });
+}
+const mouth = (w) => w.out(0, w.pav ? -4.5 : -1.5); // in front of it, on the pavement
 export function free(ax, az, bx, bz, room = EASY) {
   const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5));
   for (let i = 1; i <= n; i++) if (bad(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, room)) return false;
@@ -91,17 +102,7 @@ export function round(a, b) {
       for (let k = prev[t]; k >= 0 && k !== s; k = prev[k]) l.push([px(k), pz(k)]);
       l.reverse();
       l.push(b);
-      // pull the string tight
-      const out = [];
-      let from = a,
-        i = 0;
-      while (i < l.length) {
-        let j = Math.min(l.length - 1, i + 24);
-        while (j > i && !free(from[0], from[1], l[j][0], l[j][1])) j--;
-        out.push((from = l[j]));
-        i = j + 1;
-      }
-      return out;
+      return tight(a, l);
     }
     if (grid[u] === 4) continue;
     grid[u] = 4;
@@ -122,6 +123,99 @@ export function round(a, b) {
       }
   }
   return null;
+}
+
+/* pull the string tight that begins at a */
+function tight(a, l) {
+  const out = [];
+  let from = a,
+    i = 0;
+  while (i < l.length) {
+    let j = Math.min(l.length - 1, i + 24);
+    while (j > i && !free(from[0], from[1], l[j][0], l[j][1])) j--;
+    out.push((from = l[j]));
+    i = j + 1;
+  }
+  return out;
+}
+
+/* ---------- from a courtyard to the network ---------- */
+const FAR = 110, // metres from a yard to a pavement at the most
+  SIDE = Math.ceil((FAR * 2) / CELL),
+  MORE = 40; // the first pavement one comes to need not be the best: look on for so many metres
+let yard, back;
+/* Every way out of here on foot, by walking in all directions at once until pieces of the network are met: places as from
+   snap(), each with `via`, the points one walks to get there. Empty where there is no way. */
+function flood(x, z) {
+  yard ||= new Float32Array(SIDE * SIDE);
+  back ||= new Int32Array(SIDE * SIDE);
+  yard.fill(1e9);
+  const x0 = x - FAR,
+    z0 = z - FAR,
+    px = (k) => x0 + (((k / SIDE) | 0) + 0.5) * CELL,
+    pz = (k) => z0 + ((k % SIDE) + 0.5) * CELL,
+    cell = (u, v) => Math.floor((u - x0) / CELL) * SIDE + Math.floor((v - z0) / CELL),
+    net = new Map(),
+    met = new Set(),
+    out = [],
+    turn = [[cell(x, z)]]; // squares by their distance in tenths of a metre
+  pieces(x, z, FAR - 1, (u, v, e, place) => net.set(cell(u, v), [e, place]));
+  yard[turn[0][0]] = 0;
+  back[turn[0][0]] = -1;
+  let end = 1e9;
+  for (let c = 0; c < turn.length && c < end && out.length < 8; c++)
+    for (const k of turn[c] || []) {
+      if (yard[k] < c) continue;
+      const n = net.get(k);
+      if (n && !met.has(n[0])) {
+        met.add(n[0]);
+        end = Math.min(end, c + MORE * 10);
+        const l = [];
+        for (let u = k; u >= 0 && back[u] >= 0; u = back[u]) l.push([px(u), pz(u)]);
+        out.push(Object.assign(n[1](c / 10), { via: tight([x, z], l.reverse()) }));
+      }
+      const i = (k / SIDE) | 0,
+        j = k % SIDE;
+      for (let di = -1; di < 2; di++)
+        for (let dj = -1; dj < 2; dj++) {
+          if ((!di && !dj) || i + di < 0 || j + dj < 0 || i + di >= SIDE || j + dj >= SIDE) continue;
+          const v = k + di * SIDE + dj;
+          if (yard[v] < 0) continue; // blocked
+          let w = c + (di && dj ? 10 : 7);
+          if (w >= yard[v]) continue;
+          if (yard[v] === 1e9 && bad(px(v), pz(v), ROOM)) {
+            yard[v] = -1;
+            continue;
+          }
+          if (di && dj && (yard[k + dj] < 0 || yard[k + di * SIDE] < 0)) continue; // not round a corner
+          yard[v] = w;
+          back[v] = k;
+          (turn[w] ||= []).push(v);
+        }
+    }
+  return out;
+}
+/* Where somebody at x, z gets onto the network: places as from snap(), d the metres they walk to it and `via` the points
+   on that way. Up the stairs first, straight to it if nothing stands between, else out of the yard. */
+export function starts(x, z) {
+  const s = stairs(x, z),
+    was = up;
+  up = s;
+  const [u, v] = s ? mouth(s) : [x, z],
+    q = snap(u, v, 250, (a, b) => free(u, v, a, b, ROOM));
+  let l = q ? [q] : [];
+  if (q && !free(u, v, q.x, q.z, ROOM)) {
+    const o = flood(u, v);
+    if (o.length) l = o;
+  }
+  up = was;
+  for (const o of l) {
+    o.via ||= [];
+    if (!s) continue;
+    o.via.unshift([u, v]);
+    o.d += Math.hypot(u - x, v - z);
+  }
+  return l;
 }
 
 function measure() {
@@ -216,18 +310,35 @@ export function lead(x, z, goal) {
   if (goal.floor) return over(x, z, goal);
   f ||= field();
   floor = 0;
-  for (let k = 0; k < 5; k++) {
-    const from = snap(x, z, 250, (u, v) => free(x, z, u, v, ROOM)),
-      to = goal.at || (goal.at = snap(goal.x, goal.z, 250));
-    if (!from || !to) return false;
-    spread(f, [from]);
-    if (!isFinite(reach(f, to))) return false;
-    way = goal.way || null;
-    P.length = 0;
+  way = goal.way || null;
+  up = stairs(x, z);
+  if (up === way) up = null; // on the way down already
+  const [u, v] = up ? mouth(up) : [x, z],
+    direct = Math.hypot(goal.x - u, goal.z - v),
+    straight = free(u, v, goal.x, goal.z, ROOM),
     // no way back to the network when the goal is nearer than that
-    const direct = Math.hypot(goal.x - x, goal.z - z);
-    if (direct > 25 && (direct > from.d + 2 || !free(x, z, goal.x, goal.z, ROOM)))
-      for (const p of wayTo(f, to)) P.push([p[0], p[1], p[2], 0]);
+    beside = direct < 25 && (straight || !!round([u, v], [goal.x, goal.z]));
+  let from = [];
+  for (let k = 0; k < 8; k++) {
+    P.length = 0;
+    // looked for again only where a piece it leads to turned out to be closed
+    if (!beside && (!k || from.some((s) => !isFinite(s.e.cost)))) from = starts(x, z);
+    if (beside) up && P.push([u, v, null, 0]);
+    else {
+      const ends = goalAt(goal, direct);
+      if (!from.length || !ends.length) return false;
+      spread(f, from);
+      const to = ends.reduce((a, b) => (reach(f, b) < reach(f, a) ? b : a));
+      if (!isFinite(reach(f, to))) return false;
+      if (straight && direct < from[0].d + 2) up && P.push([u, v, null, 0]);
+      else {
+        const l = wayTo(f, to),
+          s = from.find((s) => s.x === l[0][0] && s.z === l[0][1]) || from[0];
+        for (const p of s.via) P.push([p[0], p[1], null, 0]);
+        for (const p of l) P.push([p[0], p[1], p[2], 0]);
+        for (const p of to.via.slice().reverse()) P.push([p[0], p[1], null, 0]);
+      }
+    }
     P.unshift([x, z, null, 0]);
     P.push([goal.x, goal.z, null, 0]);
     if (goal.then) P.push([goal.then[0], goal.then[1], null, 0]);
@@ -238,17 +349,24 @@ export function lead(x, z, goal) {
     trail.on = true;
     lost = 0;
     shown = -1;
-    if (ahead(0, Math.min(LOOK, length())) || k === 4) break;
+    if (ahead(0, Math.min(LOOK, length())) || k === 7) break;
   }
   follow(x, z);
   return true;
+}
+/* where the network is left for the goal. The town far away is not there yet: only near it can walls be asked about */
+function goalAt(goal, far) {
+  if (goal.at) return goal.at;
+  if (far < FAR) return (goal.at = starts(goal.x, goal.z));
+  const s = snap(goal.x, goal.z, 250);
+  return s ? [Object.assign(s, { via: [] })] : [];
 }
 /* on the hill there is no network: straight round what stands there. goal.floor: how high its paving lies */
 function over(x, z, goal) {
   const l = free(x, z, goal.x, goal.z, ROOM) ? [[goal.x, goal.z]] : round([x, z], [goal.x, goal.z]);
   if (!l) return false;
   floor = goal.floor;
-  way = null;
+  way = up = null;
   P.length = 0;
   for (const p of [[x, z], ...l]) P.push([p[0], p[1], null, 0]);
   measure();
@@ -262,7 +380,7 @@ export function drop() {
   trail.on = false;
   trail.line.length = trail.arrows.length = 0;
   trail.goal = null;
-  way = null;
+  way = up = null;
   for (const e of shut) e.cost = e.len; // the next walk may find it open: a parked car does not stay
   shut.length = 0;
   if (mesh) mesh.visible = false;
@@ -333,7 +451,8 @@ export function buildArrows(world) {
   mesh.frustumCulled = mesh.visible = mesh.matrixAutoUpdate = false;
   world.add(mesh);
 }
-const high = (x, z) => H(x, z) + Math.max(0.03, groundAt(x, z, floor)) + 0.045;
+// over a ditch it lies as on a bridge, on the stairs of the metro on the steps
+const high = (x, z) => H(x, z) + (W.wellAt(x, z) ?? Math.max(0.03, groundAt(x, z, floor))) + 0.045;
 function lay() {
   const k = Math.floor(trail.at / STEP) * 1e5 + tried;
   if (k === shown || !mesh) return;
@@ -348,11 +467,12 @@ function lay() {
       z = p[1],
       fx = Math.sin(p[2]),
       fz = Math.cos(p[2]),
-      y = high(x, z),
+      steps = W.wellAt(x, z) !== null,
+      y = high(x, z) + (steps ? 0.1 : 0), // over the edges of the steps
       up = (high(x + fx * 0.4, z + fz * 0.4) - high(x - fx * 0.4, z - fz * 0.4)) / 0.8,
       tilt = (high(x + fz * 0.5, z - fx * 0.5) - high(x - fz * 0.5, z + fx * 0.5)) / 1,
-      // over a kerb the arrow lies flat instead of standing on its edge
-      e = Math.abs(up) < 0.14 ? up : 0,
+      // over a kerb the arrow lies flat instead of standing on its edge; on stairs it leans with them
+      e = steps ? Math.max(-0.7, Math.min(0.7, up)) : Math.abs(up) < 0.14 ? up : 0,
       r = Math.abs(tilt) < 0.1 ? tilt : 0;
     a.set([fz, r, -fx, 0, 0, 1, 0, 0, fx, e, fz, 0, x, y, z, 1], n * 16);
     trail.arrows.push([x, z]);

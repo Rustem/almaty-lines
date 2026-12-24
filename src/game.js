@@ -1702,7 +1702,7 @@ const LANDMARKS = placesThen(PLACES);
       for (const { s, reach } of by) {
         let d = L.ahead(v.s, s);
         if (d > L.len - 3) d = 0; // just here
-        if (d > 260 || (v.dwell > 0 && d < BESIDE)) continue;
+        if (d > 260 || (v.dwell > 0 && d < BESIDE) || !guide.wants(v, s)) continue;
         const t = d && comingIn(v, s, G.time);
         if (t > (v === waveV ? 60 : SOON)) continue; // once offered it stays, also when a signal turns red
         const e = v.dwell > 0 ? 1e9 : L.ahead(v.s, v.next.s),
@@ -2142,7 +2142,7 @@ const LANDMARKS = placesThen(PLACES);
     nearB = r || G.gon || G.bike || nearC ? null : reachBike(G);
     const walks = !r && !G.gon && !G.bike && !p.top && !nearC,
       next = walks && !nearV && !fleet.some((v) => v.req === 'wave' || (v.waved && v.door > 0.6)) ? nextBy() : null;
-    waveV = next?.how === 'wave' && guide.wants(next.v) ? next.v : null;
+    waveV = next?.how === 'wave' ? next.v : null;
     waveS = next?.s;
     if (walks) tip(next);
     else {
