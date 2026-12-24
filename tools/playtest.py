@@ -1123,7 +1123,7 @@ def offices(page):
               let boards = 0; for (const m of fine) { const p = m.geometry.attributes.position, n = m.geometry.attributes.normal, k = m.geometry.attributes.color;
                 if (m.material === KCX.M.signs) { for (let i = 0; i < p.count; i += 4) if (on((p.getX(i) + p.getX(i + 1)) / 2, (p.getZ(i) + p.getZ(i + 1)) / 2, .2)) boards++; }
                 else if (m.material === KCX.M.walls) { for (let i = 0; i < p.count; i += 4) for (const d of [.5, .75, .85, .95]) if (on((p.getX(i) + p.getX(i + 1)) / 2, (p.getZ(i) + p.getZ(i + 1)) / 2, d)) { out.hung.push(q.id + ' balcony'); break; } }
-                else for (let i = 0; i < p.count; i += 4) if ([i, i + 1].every(j => on(p.getX(j), p.getZ(j), .37))) out.hung.push(q.id + ' air conditioner'); }
+                else for (let i = 0; i < p.count; i += 4) if (Math.abs(Math.hypot(p.getX(i) - p.getX(i + 1), p.getZ(i) - p.getZ(i + 1)) - .42) < .005 && Math.abs(p.getY(i + 2) - p.getY(i) - .42) < .005 && [i, i + 1].every(j => on(p.getX(j), p.getZ(j), .37))) out.hung.push(q.id + ' air conditioner'); }
               if (boards > (q.w || []).length) out.signs.push(q.id + ' ' + boards); } }
           return out; }""", [x, z])
         check(r['n'] > 0 and not r['lived'], f'{name}: none of the offices, hotels and public buildings looks lived in', f"{r['n']} seen {r['lived'][:4]}")

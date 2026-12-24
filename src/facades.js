@@ -367,7 +367,7 @@ export function house(q, ox, oz, near, out, solids, fine, hash) {
           l < 1.7 ||
           (slab && !street && l < 17 && l < longest * 0.5) ||
           (slab && l < longest * 0.32 && l < 14 && (id * 53) % 1 < 0.6),
-        shop = street && !q.b && l > 5 && (shopping || trade.has(i)) && q.s !== RETAIL && q.s !== SHED && q.s !== HOUSE,
+        shop = street && !q.b && l > 5 && (shopping || trade.has(i)) && ![RETAIL, SHED, HOUSE, MERCHANT].includes(q.s), // an old merchant's house keeps its own windows
         beats = bays > 2 && beat ? beat : q.s === PANEL || q.s === LOGGIA ? 7 : 0,
         way = lobby?.wall === i && !ri ? lobby : null,
         phase = beats ? (beat && bays > 2 ? 1 + (seed % beats) : 3) % beats : 0,
@@ -479,7 +479,7 @@ export function house(q, ox, oz, near, out, solids, fine, hash) {
       if (YEAR >= 2000 && homely && HOMES.has(q.s) && q.s !== HOUSE && q.s !== MERCHANT)
         coolers(fine, w, beats, phase, shop);
       if ((doors === 1 || doors === 3) && n > 1) canopies(fine, w, doors);
-      if (shop || ((trade.has(i) || street) && q.s === RETAIL && !q.b))
+      if (shop || (q.s === MERCHANT && trade.has(i)) || ((trade.has(i) || street) && q.s === RETAIL && !q.b))
         signs(fine, w, trade.get(i) || [], shop && !work);
     }
   });
