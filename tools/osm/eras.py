@@ -3,19 +3,21 @@
     .venv/bin/python tools/osm/eras.py        # after bake.py, or after editing the facts
 
 Out: b {osm id: [first year, what stood there before or 0]}, s {today's Russian street name: [last year + 1, ru, en]}, p places.
+It also writes cards.json, what is known about each building (cards.py).
 The game loads it only when an earlier year is shown (src/era.js). The rules are written down in data/facts/eras.json.
 """
 import collections, json, math, re
 from shapely import STRtree
 from shapely.geometry import Point, Polygon
-import buildings
+import buildings, cards
 from buildings import year
 from geo import RAW, ROOT, xz
 
 facts = json.loads((ROOT / 'data/facts/eras.json').read_text())
 RULE = facts['rule_year']
 estates, tags, fact, parts = [], {}, {}, collections.defaultdict(list)
-for r in buildings.read():      # the map with data/facts/buildings.json; a part has the labels and corrections of its outline
+rows = buildings.read()
+for r in rows:      # the map with data/facts/buildings.json; a part has the labels and corrections of its outline
     tags[r['id']], fact[r['id']] = r['t'], r['fact']
     if r['id'] not in parts[r['whole']]: parts[r['whole']].append(r['id'])
 for e in json.loads((RAW / 'places.json').read_text())['elements']:
@@ -33,7 +35,7 @@ for f in sorted((ROOT / 'public/data/c').glob('*.json')):
         houses[q['id']] = (i * 256 + sum(p[::2]) / n / 10, j * 256 + sum(p[1::2]) / n / 10, q)
 
 out, why = {}, collections.Counter()
-settled = set()
+settled, dated = set(), {}
 for b in facts['buildings']:
     ids = [i for w in b.get('osm', []) for i in parts.get(w, [w]) if i in houses]
     if 'within' in b:
@@ -46,6 +48,7 @@ for b in facts['buildings']:
         f = fact.get(i, {}); y = f.get('year', {}).get('value'); lo, hi = buildings.ERA[f['era']['value']][1:] if 'era' in f else (0, 9999)
         if 'from' in b and (y and y != b['from'] or not lo <= b['from'] <= hi):
             buildings.stop(f'{i}: corrected to {y or f["era"]["value"]}, but "{b["name"]}" in data/facts/eras.json says {b["from"]}. Make them agree.')
+        if 'from' in b: dated[i] = (b['from'], b['status'])
         if b.get('from', 0) <= 1990: continue
         was = b.get('was')
         out[i] = [b['from'], {k: v for k, v in was.items() if k != 'note'} if was else 0]; why['fact'] += 1
@@ -69,7 +72,7 @@ for i, (x, z, q) in houses.items():
         if y > 1990: out[i] = [y, 0]; why['correction' if 'year' in f or 'era' in f else 'start_date'] += 1
         continue
     r = rule(i, x, z, q)
-    if r: out[i] = [RULE, 0]; why[r] += 1
+    if r: out[i] = [RULE, 0]; dated[i] = ('after 1990', 'estimated'); why[r] += 1
 
 known = {n[1].lower() for n in json.loads((ROOT / 'public/data/city.json').read_text())['names']}
 for s in facts['streets']:
@@ -79,3 +82,4 @@ res = dict(b=out, s={s['now'].lower(): [s['until'], s['ru'], s['en']] for s in f
 f = ROOT / 'public/data/eras.json'
 f.write_text(json.dumps(res, ensure_ascii=False, separators=(',', ':')))
 print(len(out), 'of', len(houses), 'buildings are newer than 1990:', dict(why), f'{f.stat().st_size / 1000:.0f} kB')
+cards.write(rows, houses, dated)

@@ -58,7 +58,8 @@ export function buildingsThen(d) {
       continue;
     }
     const was = era.b[q.id][1];
-    if (was && !(was.until <= YEAR)) keep.push({ ...q, b: undefined, r: undefined, n: undefined, ...was, was: 1 });
+    if (was && !(was.until <= YEAR))
+      keep.push({ ...q, u: undefined, w: undefined, b: undefined, r: undefined, n: undefined, ...was, was: 1 });
     else plot(q, d.trees);
   }
   d.buildings = keep;

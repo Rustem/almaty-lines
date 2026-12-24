@@ -58,5 +58,30 @@
       "status": "estimated",
       "source": "The map says #864646. The photo shows only the weathered grey-brown edge, so the map's red is dulled towards it."
     }
+  },
+  {
+    "address": "Tulebaev 185",
+    "osm": "w248868009",
+    "note": "The writer's house museum. Without its year it counted as a merchant's house.",
+    "year": {
+      "value": 1951,
+      "status": "verified",
+      "source": "https://en.wikipedia.org/wiki/Auezov_Home_Museum (built 1949 to 1951)"
+    }
+  },
+  {
+    "address": "Nazarbayev 99",
+    "osm": "w50568008",
+    "note": "House of the merchant Shakhvorostov. The map has no floors, and the rule made it four.",
+    "floors": {
+      "value": 1,
+      "status": "verified",
+      "source": "https://www.weproject.media/articles/detail/kyzyl-tan-voznesenskiy-sobor-i-eshche-9-starinnykh-zdaniy-goroda-almaty/ calls it a one-storey log house"
+    },
+    "year": {
+      "value": 1890,
+      "status": "verified",
+      "source": "State list of monuments, https://www.gov.kz/uploads/2020/8/7/8360bdc08ec259bac86170fb598b8560_original.18749.docx"
+    }
   }
 ]

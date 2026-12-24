@@ -1133,6 +1133,102 @@ window.clashes = () => { G.hud(); G.step(.001);
   return [bad, out.map(a => a[0])]; }; 0"""
 
 
+KNOWN = [      # map id, address, use and floors as the map or the owner has them (None: guessed); where one stands and looks at its front
+    ('w50876813', 'Abylai Khan 91', 'office (known)', '11 floors (known)', -159, -90, -1.46), ('w1481096255', 'Abylai Khan 135', 'office (known)', '1 to 5 floors (known)', -67, 1161, -1.5),
+    ('w50652679', 'Abylai Khan 55', 'hotel (your word)', '5 floors (known)', -247, -822, -1.48), ('w50652252', 'Abylai Khan 60', 'office (guessed)', '7 floors (known)', -214, -826, 1.67),
+    ('w50459837', 'Kazybek Bi 54', 'office (known)', '5 floors (known)', -158, 5, -1.48), ('w51008144', 'Abylai Khan 113', 'flats (known)', '4 floors (known)', -119, 440, -1.49),
+    ('w51267913', 'Abylai Khan 147', 'flats (known)', '5 floors (known)', -25, 1392, -1.47), ('w51214861', 'Dostyk 97', 'flats (guessed)', '14 to 17 floors (known)', 1361, 2848, -1.13),
+    ('w244071237', 'Panfilov 85', 'flats (guessed)', '8 floors (known)', 64, -757, -1.49), ('w258847861', 'Zhibek Zholy 99', 'office (known)', '2 floors (known)', 80, -653, -1.49)]
+def tap(page):
+    """?tap: a click or tap on a building says which it is, truly; without it nothing of this is there."""
+    r = page.evaluate("() => ({fn: typeof G.tapAt, card: !!document.getElementById('tapcard'), files: performance.getEntriesByType('resource').filter(e => /cards|tap/.test(e.name)).length})")
+    check(r == dict(fn='undefined', card=False, files=0), 'without ?tap there is no card and nothing is loaded for it', r)
+    for mobile, (w, h) in ((False, (1280, 800)), (True, (390, 844))):
+        p = open_game(page.context.browser, page.url + '&tap', w, h, mobile=mobile); p.wait_for_function('!!G.tapAt')
+        press = lambda x, y: p.touchscreen.tap(x, y) if mobile else p.mouse.click(x, y)
+        shown = lambda: p.evaluate("() => { const c = document.getElementById('tapcard'); return c.hidden ? null : c.innerText; }")
+        for i, address, use, floors, x, z, yaw in KNOWN if not mobile else KNOWN[:2]:
+            p.evaluate("async ([x, z, yaw]) => { G.go({sx: x, sz: z, yaw}); G.p.pitch = .12; await G.settle(); adv(2); draw(); document.querySelector('#tapcard .shut').click(); }", [x, z, yaw])
+            press(w / 2, h * .42); p.wait_for_timeout(150); card = shown() or ''
+            says = p.evaluate("([x, y]) => G.tapAt(x, y).then(a => a?.text)", [w / 2, h * .42]) or ''
+            check(address in card and i in card and says.split(' | ')[:4] == [address, i, use, floors], f'{"phone" if mobile else "desktop"}: {address} is named', says or 'nothing')
+        r = p.evaluate("() => { const b = document.querySelector('#tapcard .copy').getBoundingClientRect(); return [b.width, b.height, b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight]; }")
+        check(r[0] >= 280 and r[1] >= 50 and r[2], 'the Copy button is large and on the screen', r)
+        p.evaluate("() => { window.sent = []; navigator.clipboard ? navigator.clipboard.writeText = async t => { sent.push(t); } : 0; }"); p.click('#tapcard .copy'); p.wait_for_timeout(100)
+        r = p.evaluate('() => [sent, document.querySelector("#tapcard .copy").textContent]'); check(len(r[0]) == 1 and '\n' not in r[0][0] and r[0][0].count(' | ') == 5 and r[1] == 'Copied', 'Copy copies one line', r)
+        p.click('#tapcard .shut'); check(shown() is None, 'the card can be closed')
+        if not mobile:
+            yaw = p.evaluate('G.p.yaw'); p.mouse.move(700, 300); p.mouse.down(); p.mouse.move(800, 310, steps=4); p.mouse.up(); p.wait_for_timeout(100)
+            check(shown() is None and p.evaluate('G.p.yaw') != yaw, 'dragging looks round and asks nothing')
+            p.evaluate('G.p.pitch = 1.3; adv(2); draw()'); press(w / 2, 60); p.wait_for_timeout(100); check(shown() is None, 'the sky is no building')
+        p.context.close()
+    d = json.loads((harness.GAME / 'data' / 'cards.json').read_text()); names = json.loads((ROOT / 'data/facts/names.json').read_text())
+    check(set(d) == {'s', 'c'} and all(len(c) in (7, 8) and (not c[1] or c[1][0].isdigit()) for c in d['c'].values()), 'the file behind it has addresses only, no names of businesses', len(d['c']))
+
+
+def offices(page):
+    """Offices, hotels and public buildings have a lobby, no balconies or air conditioners, and no shops but the mapped ones."""
+    for name, x, z in (('Abylai Khan 60 and 55', -230, -826), ('Abylai Khan 91', -159, -90), ('Abylai Khan 135', -67, 1161), ('Dostyk', 1361, 2848)):
+        r = page.evaluate("""async ([x, z]) => { G.go({sx: x, sz: z, yaw: 0}); await G.settle(); const LIVED = [0, 1, 2, 4, 5, 6, 7, 9, 11], out = {n: 0, lobby: 0, lived: [], shut: [], shops: [], signs: [], hung: []};
+          for (const c of city().c.values()) { if (!c.nearG) continue; const mine = m => m.geometry?.attributes.position && !m.isInstancedMesh, fine = c.nearG.userData.cull.map(q => q.m).filter(mine);
+            const walls = c.nearG.children.filter(m => mine(m) && m.geometry.attributes.sty && !fine.includes(m));
+            for (const q of c.d.buildings) { const u = (q.u || 0) % 10; if (![3, 5, 6].includes(u) || q.b || KCX.skins?.has(q.id)) continue;
+              const r = []; for (let i = 0; i < q.p.length; i += 2) r.push([c.x + q.p[i] / 10, c.z + q.p[i + 1] / 10]);
+              const long = r.map((a, i) => Math.hypot(a[0] - r[(i + 1) % r.length][0], a[1] - r[(i + 1) % r.length][1])); if (Math.max(...long) < 8) continue;
+              const on = (x, z, d) => r.some((a, i) => { const b = r[(i + 1) % r.length], l = long[i]; if (l < .05) return false; const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, s = (x - a[0]) * ux + (z - a[1]) * uz, t = (x - a[0]) * uz - (z - a[1]) * ux; return s > .3 && s < l - .3 && Math.abs(t - d) < .02; });
+              let lobby = 0, seen = 0, shop = 0;
+              for (const m of walls) { const p = m.geometry.attributes.position, s = m.geometry.attributes.sty, uv = m.geometry.attributes.uv;
+                for (let i = 0; i < s.count; i += 4) { const mx = (p.getX(i) + p.getX(i + 1)) / 2, mz = (p.getZ(i) + p.getZ(i + 1)) / 2; if (s.getX(i) !== q.s || !on(mx, mz, 0)) continue; seen++; const f = s.getW(i); if ((f >> 12) & 63 && uv.getY(i) <= 0) lobby++; if (f & 128 && uv.getY(i) <= .01) shop += uv.getX(i + 1) - uv.getX(i); } }
+              if (!seen) continue; out.n++; if (LIVED.includes(q.s)) out.lived.push(q.id); if (q.s !== 3 && q.s !== 13) lobby ? out.lobby++ : out.shut.push(q.id);
+              if (shop > (q.w || []).length * 3 + .1) out.shops.push(q.id + ' ' + shop.toFixed(0));
+              let boards = 0; for (const m of fine) { const p = m.geometry.attributes.position, n = m.geometry.attributes.normal, k = m.geometry.attributes.color;
+                if (m.material === KCX.M.signs) { for (let i = 0; i < p.count; i += 4) if (on((p.getX(i) + p.getX(i + 1)) / 2, (p.getZ(i) + p.getZ(i + 1)) / 2, .2)) boards++; }
+                else if (m.material === KCX.M.walls) { for (let i = 0; i < p.count; i += 4) for (const d of [.5, .75, .85, .95]) if (on((p.getX(i) + p.getX(i + 1)) / 2, (p.getZ(i) + p.getZ(i + 1)) / 2, d)) { out.hung.push(q.id + ' balcony'); break; } }
+                else for (let i = 0; i < p.count; i += 4) if (Math.abs(Math.hypot(p.getX(i) - p.getX(i + 1), p.getZ(i) - p.getZ(i + 1)) - .42) < .005 && Math.abs(p.getY(i + 2) - p.getY(i) - .42) < .005 && [i, i + 1].every(j => on(p.getX(j), p.getZ(j), .37))) out.hung.push(q.id + ' air conditioner'); }
+              if (boards > (q.w || []).length) out.signs.push(q.id + ' ' + boards); } }
+          return out; }""", [x, z])
+        check(r['n'] > 0 and not r['lived'], f'{name}: none of the offices, hotels and public buildings looks lived in', f"{r['n']} seen {r['lived'][:4]}")
+        check(r['lobby'] > 0 and not r['shut'], 'each has its lobby', f"{r['lobby']}, without: {r['shut'][:6]}")
+        check(not r['shops'] and not r['signs'], 'no shops or signs but those on the map', (r['shops'] + r['signs'])[:6])
+        check(not r['hung'], 'no balconies, no air conditioners', sorted(set(r['hung']))[:6])
+
+
+def marks(page):
+    """The owner's page of the streets: a mark is kept, copied as text, and tools/osm/marks.py takes what is clear and refuses the rest."""
+    sys.path.insert(0, str(ROOT / 'tools' / 'osm')); import marks as M
+    url = (ROOT / 'docs' / 'streets' / 'index.html').as_uri(); ctx = page.context.browser.new_context(viewport=dict(width=390, height=844), has_touch=True, is_mobile=True); p = ctx.new_page()
+    errors = []; p.on('pageerror', lambda e: errors.append(str(e))); p.on('requestfailed', lambda r: errors.append(r.url)); p.goto(url)
+    r = p.evaluate("() => STREETS.map(s => [s.name, ...Object.values(s.sides).map(d => d.places.length)])")
+    check([s[0] for s in r] == ['Abylai Khan', 'Dostyk', 'Abay', 'Tole Bi', 'Nazarbayev', 'Gogol', 'Panfilov'] and all(min(s[1:]) > 5 and len(s) == 3 for s in r), 'seven streets, both sides, Abylai Khan first', r)
+    p.wait_for_function("document.querySelector('#strip img').naturalWidth > 1000"); size = sum(f.stat().st_size for f in (ROOT / 'docs/streets').glob('*.jpg')) / 1e6
+    check(size < 40, 'the pictures together are under 40 MB', f'{size:.1f}'); check(p.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'only the strip scrolls sideways')
+    def judge(i, *steps):
+        p.evaluate("i => document.querySelector(`#strip button[data-id=\"${i}\"]`).click()", i)
+        for s in steps: p.fill(*s) if isinstance(s, tuple) else p.click(s)
+        p.click('#one .main')
+    judge('w50652679', '#right'); judge('w50655510', '#wrong [data-use=flats]', ('#floors', '3')); judge('w50654559', '#wrong [data-use=office]', ('#note', 'maybe | a bank'))
+    p.reload(); p.click('#done'); text = p.input_value('#all textarea')
+    check(not errors, 'the page opens from disk without a fault', errors[:3])
+    check(text.splitlines()[1:] == ['w50652679 | Abylai Khan 55 | right: hotel | floors: 5', 'w50655510 | Abylai Khan 75 | wrong: flats | floors: 3', 'w50654559 | Abylai Khan 65 | wrong: office | note: maybe / a bank'], 'marks are kept between visits and copied one line each', text)
+    ctx.close()
+    before = M.buildings.FACTS.read_text()
+    out, done, bad = M.add(text + """
+w50876813 | Abylai Khan 91 | wrong: flats
+w50655497 | Abylai Khan 99 | wrong: office
+w50654582 | Abylai Khan 37 | wrong: something
+w1 | Abylai Khan 1 | wrong: office
+w50878611 | Abylai Khan 105 | wrong: office | floors: 4 or 5
+w50876802 | Abylai Khan 83 | right: office
+w50655493 | Abylai Khan 71 | note: green roof
+w50652682 | Abylai Khan 59 | wrong: shop
+w50652682 | Abylai Khan 59 | wrong: office
+it is a hotel now""", '24 December 2026')
+    got = {q['osm']: q for q in out}; new = got['w50655510']
+    check([q['osm'] for _, q in done] == ['w50652679', 'w50655510'] and len(bad) == 11, 'two clear marks are taken, eleven unclear lines refused', [b[2] for b in bad])
+    check(new['type'] == dict(value='flats', status='owner', source='The owner, 24 December 2026, marked on docs/streets') and new['floors']['value'] == 3 and new['floors']['status'] == 'owner', "they become the owner's word", new)
+    check(got['w50652679']['type']['source'] == 'The owner, 23 December 2026' and len(out) == len(json.loads(before)) + 1 and M.buildings.FACTS.read_text() == before, 'nothing known is lost, and nothing is written unasked')
+
+
 def layout(sizes, mobile):
     """Nothing on the screen lies on anything else, in every situation; pictures in tools/out/layout"""
     def run(page):
@@ -1153,7 +1249,7 @@ def layout(sizes, mobile):
     return run
 
 
-SECTIONS = {'layout-phone': layout([(390, 844), (360, 640)], True), 'layout-desktop': layout([(1280, 800), (1000, 600)], False), 'layout-sideways': layout([(844, 390)], True), 'joined': joined, 'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'map': travel_map, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-ways': guide_ways, 'guide-line': guide_line, 'guide-looks': guide_looks, 'guide-years': guide_years, 'two-minutes': two_minutes}
+SECTIONS = {'tap': tap, 'offices': offices, 'marks': marks, 'layout-phone': layout([(390, 844), (360, 640)], True), 'layout-desktop': layout([(1280, 800), (1000, 600)], False), 'layout-sideways': layout([(844, 390)], True), 'joined': joined, 'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'map': travel_map, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-years': guide_years, 'two-minutes': two_minutes, 'guide-ways': guide_ways, 'guide-line': guide_line, 'guide-looks': guide_looks}
 YEARS = {'metro-before': 2000}      # sections that need another year
 for year, parts in ((2026, 6), (2000, 2), (1992, 2)):      # about a minute each
     for i in range(parts):

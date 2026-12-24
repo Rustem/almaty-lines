@@ -62,7 +62,7 @@ def style(r, main):
 def lived_in(r): return r['use'] in (None, 'flats', 'house')
 def kind(r, main):
     """The use comes first and the year picks the design of its time within it: offices, shops, hotels and public buildings
-    never get one from HOMES, flats never get office windows. Only where the use is unknown is it guessed from size and place."""
+    never get one from HOMES, unless they are an `old_house`; flats never get office windows. Only where the use is unknown is it guessed from size and place."""
     t, l, g = r['t'], r['l'], r['g']
     k, a, c = t.get('building', 'yes'), g.area, g.centroid
     y = year(t.get('start_date'))
@@ -76,10 +76,10 @@ def kind(r, main):
     block = seeded(round(c.x / 260), round(c.y / 260), 'block')    # neighbours were built together
     if k == 'roof': return CANOPY                                # open: a roof on posts, never walls
     if k in SMALL and r['use'] == 'other': return SHED
+    if old_house(r): return MERCHANT
     if t.get('building:material') == 'glass' and l >= 2: return GLASS
     if not lived_in(r): return works(r['use'], k, y, l, golden and (wide >= 13.6 or odd), q, r['sure'])
     flats = r['use'] == 'flats'
-    if t.get('historic') in ('manor', 'building', 'house') and l <= 2 and not y: return MERCHANT
     if r['use'] == 'house' and not y: return HOUSE
     if y:
         if y < 1928: return MERCHANT if l <= 2 else STALIN
@@ -104,6 +104,10 @@ def kind(r, main):
     if len(g.exterior.coords) > 14: return INFILL if q < .75 else CLAD
     if l <= 12: return INFILL if q < .4 else CLAD if q < .7 else LATTICE if golden else LOGGIA
     return CLAD if q < .72 else GLASS if q < .85 else INFILL
+def old_house(r):
+    """A house of old Verny that is still protected as one: whoever uses it now, it looks like what it was. A year alone is not enough:
+    Gogol 51 is of 1895 and was rebuilt beyond recognition (ru.wikipedia, Верненское городское женское училище)."""
+    y = year(r['t'].get('start_date')); return r['t'].get('historic') in ('manor', 'building', 'house') and r['l'] <= 2 and (not y or y < 1928)
 def works(use, k, y, l, stately, q, sure):
     """Designs without flats. `stately`: a deep or L-shaped block in the Soviet-era centre, plastered rather than panelled.
     Not `sure` of the use: no glass front, which would be the loudest way to be wrong."""
@@ -181,7 +185,15 @@ class Streets:
             if any(all_[j] is not r['g'] and all_[j].area > 25 for j in solid.query(ray, predicate='intersects')): continue
             out.append((i, self.r[best[1]], best[0]))
         return out
-    def fronts(self, r, solid, all_): return [(i, s['k'] in MAJOR) for i, s, _ in self.facing(r, solid, all_)]
+    def fronts(self, r, solid, all_, at_home=lambda s: False):
+        """[(corner, on a major street)], and r['entry']: the wall with the lobby of an office, hotel or public building, if more than
+        one could have it. On the street of its address (`at_home`), then on a major one, then the longest and nearest. ESTIMATED."""
+        some = self.facing(r, solid, all_); p = list(shapely.geometry.polygon.orient(r['g'], 1).exterior.coords)
+        work = r['use'] in ('office', 'hotel', 'public')
+        wide = some if not work or any(at_home(f[1]['s']) for f in some) else self.facing(r, solid, all_, 60)       # some stand far back from their street
+        best = max(wide, key=lambda f: (at_home(f[1]['s']), f[1]['k'] in MAJOR, math.dist(p[f[0]], p[f[0] + 1]) * 25 / (25 + f[2])), default=None)
+        r['entry'] = best[0] if work and best and (len(some) != 1 or best[0] != some[0][0]) else None
+        return [(i, s['k'] in MAJOR) for i, s, _ in some]
 
 
 def businesses(points, rows, solid):

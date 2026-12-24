@@ -71,7 +71,9 @@ it last, after `net.py` and `walk.py`, and after every bake.
 4. A guess from size, floors and place, nearly always housing.
 
 Offices, shops, hotels and public buildings never get a design with balconies, laundry or air conditioners; flats never get
-office windows. A known year picks the design of its time within the use. Points inside flats change only the shopfront,
+office windows. One design is stronger than the use: a protected house of old Verny (`historic=manor`, `house` or `building`, at most
+two floors, not dated 1928 or later) keeps the merchant's design whoever works in it, like Kyzyl-Tan and Zhibek Zholy 99
+(`old_house()` in `styles.py`). Where such a house has no floors on the map it is given at most two. ESTIMATED as a rule. A known year picks the design of its time within the use. Points inside flats change only the shopfront,
 with general signs: no name of a business reaches the game. `u` in the chunk files holds the use (+10: from step 3).
 
 Shop and office points are in `data/raw/uses.json` (2,050 on 23 December 2026), fetched by `tools/osm/fetch.mjs`. Without
@@ -81,3 +83,12 @@ that file the build still works, says so, and step 3 finds less.
 
 After a change to the rules or corrections, rebuild with `bake.py`, `eras.py` and `skyline.py` (its view from above colours
 roofs by design). The routes, walks and bicycles depend only on outlines and stay as they are.
+
+## The owner's word on buildings
+
+1. `docs/streets/index.html` shows both sides of the seven streets, building by building, as the game draws them. It opens from
+   disk. Marks stay in that browser; "Copy all marks" gives the text to send. A single building can be asked in the game with `?tap`.
+2. `pbpaste | .venv/bin/python tools/osm/marks.py` shows what the text would change, `--write` puts it into
+   `data/facts/buildings.json` with status `owner`. It refuses what is unclear, with the reason: a wrong address or id, a note that
+   sounds unsure, a building marked twice, a contradiction to a verified value or an earlier word of the owner.
+3. Then `bake.py`, `eras.py`, `skyline.py`, `check_buildings.py`, a build, and `tools/strip.py --street NAME` for the new pictures.

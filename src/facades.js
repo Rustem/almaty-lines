@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { DRESS, U, col } from './city.js';
 import { H, map } from './map.js';
-import { SHEETS, SHOPS, paintSheets, paintSigns } from './sheets.js';
+import { HOTEL, SHEETS, SHOPS, SIGNS, paintSheets, paintSigns } from './sheets.js';
 import { YEAR } from './era.js';
 
 const HOUSE = 0,
@@ -25,6 +25,12 @@ const HOUSE = 0,
   SHED = 13,
   RETAIL = 14,
   CANOPY = 15; // a roof on posts, open underneath
+/* what a building is used for: `u` in the data, + 10 where that is estimated from what is inside it */
+const OFFICE = 3,
+  SHOP = 4,
+  HOTELS = 5,
+  CIVIC = 6;
+const useOf = (q) => (q.u || 0) % 10;
 /* wall colours where the map has none: ESTIMATED from docs/research/facades.md */
 const PAINT = [
   ['#e8e6df', '#e5ddb3', '#b4cbc9', '#c99a80', '#dccbb0', '#e3d6c0'],
@@ -128,10 +134,12 @@ int gI=int(max(0.,floor(vQ.x))),gJ=int(clamp(floor(vQ.y),0.,vS.y-1.)),gN=int(vS.
 vec2 gf=vec2(fract(vQ.x),clamp(vQ.y-float(gJ),.012,.995));
 vec4 gR=texelFetch(uR,ivec2((gI*3+gS)&63,(gJ*5+(gS>>6))&63),0);
 int gp=gF&7,gk=gp>0?(gI+((gF>>3)&7))%gp:9;
-bool gBal=gk==0,gShop=false;gLayer=vS.x;
+bool gBal=gk==0,gShop=false,gLob=false;gLayer=vS.x;
+int gL=(gF>>12)&63,gLd=abs(gI+1-gL);
 if((gF&64)!=0)gCell=vec2(3.,gJ==0?3.:gJ==gN-1?0.:2.);
 else if(gJ==0){
   if((gF&128)!=0){gShop=true;gLayer=${SHOPS}.;gCell=floor(gR.rg*3.999);}
+  else if(gL>0&&gLd<=((gF>>18)&1)){gLob=true;gCell=gLd==0?vec2(1.,2.):vec2(2.,1.);}
   else{int gd=(gF>>8)&3;gCell=vec2(gd==1&&gI%6==3||gd==2&&gI%9==4||gd==3&&gI==0?2.:gk==1?1.:0.,3.);}
 }else if(gJ==gN-1)gCell=vec2(gBal?2.:gk==1?1.:0.,0.);
 else if(gBal&&vS.x==${LATTICE}.)gCell=vec2(2.+float(gS&1),1.);
@@ -140,7 +148,7 @@ else if(gk==1)gCell=vec2(1.,1.);
 else if((gF&1024)!=0)gCell=vec2(0.,gJ==1&&gN>2?2.:1.);
 else gCell=vec2(0.,gR.r<.7?1.:2.);
 // below the ground floor, where the street falls away, the bare wall goes on
-if(vQ.y<0.&&!gShop){gCell=vec2(3.);gBal=false;gk=9;gf.y=clamp(fract(vQ.y-.1875),.012,.995);}
+if(vQ.y<0.&&!gShop){gCell=vec2(3.);gBal=gLob=false;gk=9;gf.y=clamp(fract(vQ.y-.1875),.012,.995);}
 vec3 gTex=look(uA,gf).rgb;vec4 gAux=look(uB,gf);
 bool gHome=(gF&2048)!=0;
 if(gHome&&!gBal&&gJ+((gF&128)!=0?0:1)>0){float gc=abs(gf.x-.5);float gb=step(gR.g*.3+.02,gc)*step(gR.b,.6)+step(.62,gf.y)*step(.8,gR.b);
@@ -158,8 +166,8 @@ vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz,tg=normalize(cross(normal,up));normal
       )
       .replace(
         '#include <emissivemap_fragment>',
-        `{float gl=gShop?1.:step(gR.a,gHome?.4:.22);vec3 gw=gR.g>.92?vec3(.62,.7,.85):mix(vec3(1.,.5,.16),vec3(1.,.68,.34),gR.b);
-totalEmissiveRadiance*=gAux.r*gl*gw*(.22+.5*gR.r)*(.5+.5*gf.y)*(gShop?1.3:1.);}`,
+        `{float gl=gShop||gLob?1.:step(gR.a,gHome?.4:.22);vec3 gw=gR.g>.92?vec3(.62,.7,.85):mix(vec3(1.,.5,.16),vec3(1.,.68,.34),gR.b);
+totalEmissiveRadiance*=gAux.r*gl*gw*(.22+.5*gR.r)*(.5+.5*gf.y)*(gShop||gLob?1.3:1.);}`,
       )
       .replace(
         '#include <envmap_fragment>',
@@ -175,7 +183,8 @@ export function addFacades(M) {
   M.walls = wallMaterial(touch);
   M.facades.push(M.walls);
   const c = document.createElement('canvas');
-  c.width = c.height = touch ? 512 : 1024;
+  c.width = touch ? 512 : 1024;
+  c.height = (c.width / 16) * Math.ceil(SIGNS.length / 2);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -262,6 +271,33 @@ function rhythm(s, seed) {
     : 0; // prettier-ignore
 }
 
+/* is bay k of a wall part of the shop at `q` [wall, decimetres along it, kind]? A shop takes the bay it is in and its neighbours. */
+const shopAt = (q, k, bw) => Math.abs(k - Math.floor(q[1] / 10 / bw)) <= 1;
+/* The way in for people who work or stay here: one lobby in the middle of the longest front, beside the shops on the map.
+   { wall, bay, wide: 1 if three bays wide, else 0 }; ESTIMATED */
+export function entrance(q, r, trade, unit) {
+  if (q.b || ![RIBBON, GLASS, PUBLIC, RETAIL].includes(q.s)) return null;
+  const long = (i) => Math.hypot(r[(i + 1) % r.length][0] - r[i][0], r[(i + 1) % r.length][1] - r[i][1]);
+  // the wall the data names, or else the longest one on a street, or else the longest of all
+  const wall = [[q.j], q.f, [...r.keys()]]
+    .map((some) => (some || []).filter((i) => i !== undefined && long(i) >= 5))
+    .find((some) => some.length)
+    ?.reduce((a, i) => (long(i) > long(a) ? i : a));
+  if (wall === undefined) return null;
+  const l = long(wall),
+    bays = Math.max(1, Math.round(l / unit)),
+    shops = trade.get(wall) || [],
+    free = (k, wide) => {
+      for (let b = k - wide; b <= k + wide; b++) if (shops.some((s) => shopAt(s, b, l / bays))) return false;
+      return true;
+    };
+  for (const wide of bays > 4 ? [1, 0] : [0])
+    for (let d = 0; d <= bays >> 1; d++)
+      for (const bay of [(bays >> 1) - d, (bays >> 1) + d])
+        if (bay >= wide && bay + wide < bays && bay < 62 && free(bay, wide)) return { wall, bay, wide };
+  return { wall, bay: Math.min(bays >> 1, 61), wide: 0 };
+}
+
 export function house(q, ox, oz, near, out, solids, fine, hash) {
   if (q.s === CANOPY) return canopy(q, ox, oz, near, out, solids);
   const id = hash(q.id),
@@ -302,13 +338,18 @@ export function house(q, ox, oz, near, out, solids, fine, hash) {
     trade = new Map(); // businesses by wall
   for (const w of q.w || []) (trade.get(w[0]) || trade.set(w[0], []).get(w[0])).push(w);
   const rows = q.s === GLASS || q.s === RETAIL || q.s === SHED ? 0 : 1,
+    use = useOf(q),
+    work = use >= OFFICE && use !== SHOP, // no shops but those on the map
+    lobby = use === OFFICE || use === HOTELS || use === CIVIC ? entrance(q, rings[0], trade, S.w) : null,
+    homely = HOMES.has(q.s) ? use < OFFICE : use === HOTELS && q.s !== GLASS, // curtains, and more lights at night
     shopping =
       q.m &&
       n > 1 &&
       rows &&
       q.s !== PUBLIC &&
       q.s !== MERCHANT &&
-      (id * 977) % 1 < (q.s === INFILL || q.s === CLAD ? 0.8 : q.s === STALIN ? 0.3 : 0.42);
+      !work &&
+      (use === SHOP || (id * 977) % 1 < (q.s === INFILL || q.s === CLAD ? 0.8 : q.s === STALIN ? 0.3 : 0.42));
   rings.forEach((r, ri) => {
     for (let i = 0; i < r.length; i++) {
       // courtyards face inwards
@@ -326,12 +367,13 @@ export function house(q, ox, oz, near, out, solids, fine, hash) {
           l < 1.7 ||
           (slab && !street && l < 17 && l < longest * 0.5) ||
           (slab && l < longest * 0.32 && l < 14 && (id * 53) % 1 < 0.6),
-        shop = street && !q.b && l > 5 && (shopping || trade.has(i)) && q.s !== RETAIL && q.s !== SHED && q.s !== HOUSE,
+        shop = street && !q.b && l > 5 && (shopping || trade.has(i)) && ![RETAIL, SHED, HOUSE, MERCHANT].includes(q.s), // an old merchant's house keeps its own windows
         beats = bays > 2 && beat ? beat : q.s === PANEL || q.s === LOGGIA ? 7 : 0,
+        way = lobby?.wall === i && !ri ? lobby : null,
         phase = beats ? (beat && bays > 2 ? 1 + (seed % beats) : 3) % beats : 0,
         // doors to the stairs are on the yard side; Stalin-era fronts have an arch through to the yard
         doors =
-          q.b || bays < 4 || shop
+          q.b || bays < 4 || shop || way
             ? 0
             : q.s === MERCHANT
               ? street
@@ -345,7 +387,9 @@ export function house(q, ox, oz, near, out, solids, fine, hash) {
                   : q.f.length > 3
                     ? 1
                     : 0
-                : 1,
+                : work
+                  ? 2
+                  : 1,
         sty = [
           q.s,
           n,
@@ -356,13 +400,22 @@ export function house(q, ox, oz, near, out, solids, fine, hash) {
             (shop ? 128 : 0) |
             (doors << 8) |
             (q.s === STALIN ? 1024 : 0) |
-            (HOMES.has(q.s) ? 2048 : 0),
-        ];
+            (homely ? 2048 : 0) |
+            (way ? (way.bay + 1) * 4096 : 0) |
+            (way?.wide ? 262144 : 0),
+        ],
+        // which bays are shops: all of them, or in an office only those beside a business that the map knows
+        open = !shop
+          ? () => false
+          : !work
+            ? () => true
+            : (k) => trade.get(i).some((q) => shopAt(q, k, l / bays)) && !(way && Math.abs(k - way.bay) <= way.wide),
+        quiet = [...sty.slice(0, 3), sty[3] & ~128];
       const b = out.buf('walls'),
         gP = Math.min(H(P[0], P[1]), top - 2), // dirt starts at the ground, which may slope along the wall
         gQ = Math.min(H(Q[0], Q[1]), top - 2),
         // a strip of the wall between two bays
-        band = (y0, y1, v0, v1, i0 = 0, i1 = bays) => {
+        band = (y0, y1, v0, v1, i0 = 0, i1 = bays, st = sty) => {
           const p = (i) => [
               P[0] + ((Q[0] - P[0]) * i) / bays,
               P[1] + ((Q[1] - P[1]) * i) / bays,
@@ -372,10 +425,10 @@ export function house(q, ox, oz, near, out, solids, fine, hash) {
             B = p(i1),
             u0 = i0 + 0.001,
             u1 = i1 - 0.001;
-          const o = out.v(b, A[0], y0, A[1], nx, 0, nz, u0, v0, paint, A[2], sty);
-          out.v(b, B[0], y0, B[1], nx, 0, nz, u1, v0, paint, B[2], sty);
-          out.v(b, B[0], y1, B[1], nx, 0, nz, u1, v1, paint, B[2], sty);
-          out.v(b, A[0], y1, A[1], nx, 0, nz, u0, v1, paint, A[2], sty);
+          const o = out.v(b, A[0], y0, A[1], nx, 0, nz, u0, v0, paint, A[2], st);
+          out.v(b, B[0], y0, B[1], nx, 0, nz, u1, v0, paint, B[2], st);
+          out.v(b, B[0], y1, B[1], nx, 0, nz, u1, v1, paint, B[2], st);
+          out.v(b, A[0], y1, A[1], nx, 0, nz, u0, v1, paint, A[2], st);
           b.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
         },
         // shops open at the level of their own pavement, every two bays: on a slope the ground floor gets taller downhill
@@ -387,23 +440,47 @@ export function house(q, ox, oz, near, out, solids, fine, hash) {
       if (shop) {
         const y = foot + fh,
           step = near ? 2 : bays;
-        for (let k = 0; k < bays; k += step) {
-          const e = Math.min(bays, k + step),
-            g = level(k, e);
-          band(base, y, (base - g) / (y - g), 0.999, k, e);
+        for (let k = 0, e; k < bays; k = e) {
+          const on = open(k),
+            most = on ? step : bays;
+          for (e = k + 1; e < bays && e - k < most && open(e) === on;) e++;
+          const g = on ? level(k, e) : foot;
+          band(base, y, (base - g) / (y - g), 0.999, k, e, on ? sty : quiet);
         }
         band(y, top, 1.0001, n);
       } else band(base, top, (base - foot) / fh, n);
       if (solids && !(q.b > 2.2))
         solids.push([r[i][0], r[i][1], r[(i + 1) % r.length][0], r[(i + 1) % r.length][1], nx, nz]);
       if (!near) continue;
-      const w = { P, ux, uz, nx, nz, l, bays, bw: l / bays, foot, fh, n, sty, paint, mid, seed: seed + i * 37, s: q.s };
-      if (!q.b) plinth(fine, w, blank ? 0 : doors, shop && level, beats, phase);
+      const w = {
+        P,
+        ux,
+        uz,
+        nx,
+        nz,
+        l,
+        bays,
+        bw: l / bays,
+        foot,
+        fh,
+        n,
+        sty,
+        paint,
+        mid,
+        seed: seed + i * 37,
+        s: q.s,
+        way,
+        use,
+      };
+      if (!q.b) plinth(fine, w, blank ? 0 : doors, level, open, beats, phase);
+      if (way) porch(fine, w);
       if (blank) continue;
       if (beat && bays > 2) balconies(fine, w, beats, phase);
-      if (YEAR >= 2000 && HOMES.has(q.s) && q.s !== HOUSE && q.s !== MERCHANT) coolers(fine, w, beats, phase, shop);
+      if (YEAR >= 2000 && homely && HOMES.has(q.s) && q.s !== HOUSE && q.s !== MERCHANT)
+        coolers(fine, w, beats, phase, shop);
       if ((doors === 1 || doors === 3) && n > 1) canopies(fine, w, doors);
-      if (shop || ((trade.has(i) || street) && q.s === RETAIL && !q.b)) signs(fine, w, trade.get(i) || [], shop);
+      if (shop || (q.s === MERCHANT && trade.has(i)) || ((trade.has(i) || street) && q.s === RETAIL && !q.b))
+        signs(fine, w, trade.get(i) || [], shop && !work);
     }
   });
   roof(q, rings, near, out, fine, { top, mid, id, ox, oz, wc: paint, n });
@@ -545,18 +622,20 @@ const SLAB = col('#b9b6ae'),
   SILL = [0.8, 0.8, 0.85, 0.8, 0.7, 0.7, 0.7, 0.7, 0.6, 0.65, 0.2, 0.38, 0.65, 0, 0.25];
 /* the foot of a wall. Each stretch of about 8 m stands on its own piece of plinth, 0.6 to 0.9 m high, so it steps down with
    the street. Where the street falls further there is a basement: windows if they fit, otherwise vents. */
-function plinth(out, w, doors, level, beats, phase) {
+function plinth(out, w, doors, level, open, beats, phase) {
   const g = (s) => H(w.P[0] + w.ux * s + w.nx * 0.3, w.P[1] + w.uz * s + w.nz * 0.3),
-    door = (i) => (doors === 1 ? i % 6 === 3 : doors === 2 ? i % 9 === 4 : doors === 3 && i === 0),
+    way = w.way,
+    lobby = (i) => way && Math.abs(i - way.bay) <= way.wide,
+    door = (i) => lobby(i) || (doors === 1 ? i % 6 === 3 : doors === 2 ? i % 9 === 4 : doors === 3 && i === 0),
     c = STONE[w.s],
-    run = level ? 2 : Math.max(1, Math.round(8 / w.bw)),
     arch = w.s === STALIN;
-  if (!SILL[w.s] && !level) return;
+  if (!SILL[w.s] && !(w.sty[3] & 128) && !way) return;
   for (let i = 0; i < w.bays;) {
     const s0 = i * w.bw;
     if (door(i)) {
-      const y = Math.min(g(s0), g(s0 + w.bw)),
-        m = s0 + w.bw / 2,
+      const wide = lobby(i) ? 1 + 2 * way.wide : 1, // a lobby's steps run along all of it
+        y = Math.min(g(s0), g(s0 + w.bw * wide)),
+        m = s0 + (w.bw * wide) / 2,
         up = w.foot - y;
       if (up > 0.12 && arch) {
         // the way to the yard goes down to the pavement: the painted arch again, drawn taller
@@ -567,7 +646,7 @@ function plinth(out, w, doors, level, beats, phase) {
         quad(out, 'walls', [p(a, y), p(b, y), p(b, y1), p(a, y1)], [w.nx, 0, w.nz], w.paint, y, uv, w.sty);
       } else if (up > 0.12) {
         // steps up to a door
-        const half = Math.min(1.1, w.bw / 2),
+        const half = wide > 1 ? (w.bw * wide) / 2 - 0.2 : Math.min(1.1, w.bw / 2),
           n = Math.min(4, Math.floor(up / 0.17));
         for (let k = 0; k <= n; k++)
           shelf(
@@ -582,19 +661,21 @@ function plinth(out, w, doors, level, beats, phase) {
             SLAB,
           );
       }
-      i++;
+      i += wide;
       continue;
     }
+    const shop = open(i),
+      run = shop ? 2 : Math.max(1, Math.round(8 / w.bw));
     let e = i;
-    while (e < w.bays && !door(e) && Math.floor(e / run) === Math.floor(i / run)) e++;
+    while (e < w.bays && !door(e) && open(e) === shop && Math.floor(e / run) === Math.floor(i / run)) e++;
     const s1 = e * w.bw,
       A = g(s0),
       B = g(s1),
       M = g((s0 + s1) / 2),
       lo = Math.min(A, B, M),
       hi = Math.max(A, B, M),
-      solid = w.s === GLASS || w.s === RETAIL || level, // nothing to show under the floor of a shop
-      cap = level ? level(i, e) + 0.03 : w.foot + SILL[w.s],
+      solid = w.s === GLASS || w.s === RETAIL || shop, // nothing to show under the floor of a shop
+      cap = shop ? level(i, e) + 0.03 : w.foot + SILL[w.s],
       y = solid ? cap : Math.min(cap, hi + 0.62);
     if (y > lo + 0.06) {
       const d = 0.06;
@@ -650,6 +731,38 @@ function canopies(out, w, doors) {
   for (let i = doors === 3 ? 0 : 3; i < (doors === 3 ? 1 : w.bays); i += 6)
     shelf(out, w, (i + 0.5) * w.bw - 1.2, (i + 0.5) * w.bw + 1.2, 0, 1.4, w.foot + 2.45, w.foot + 2.6, SLAB);
 }
+/* the roof over a lobby, and over a hotel's the word for it. Only today: what a hotel of today was before is not known */
+const STEEL = col('#565b5f');
+function porch(out, w) {
+  const m = (w.way.bay + 0.5) * w.bw,
+    half = Math.min(w.l / 2, w.bw * (0.5 + w.way.wide) + 0.25),
+    s0 = Math.max(0, m - half),
+    s1 = Math.min(w.l, m + half),
+    y = w.foot + Math.min(w.fh - 0.45, 2.95),
+    deep = w.use === HOTELS ? 2.4 : 1.6;
+  shelf(out, w, s0, s1, 0, deep, y, y + 0.24, w.s === PUBLIC ? SLAB : STEEL);
+  if (w.use !== HOTELS || YEAR <= 2000) return;
+  const L = Math.min(5.2, s1 - s0),
+    a = m - L / 2;
+  sign(out, w, a, L, y + 0.24, deep - 0.08, HOTEL);
+  shelf(out, w, a, a + L, deep - 0.18, deep - 0.09, y + 0.24, y + 0.24 + L / 8, GRILL);
+}
+const ROWS = Math.ceil(SIGNS.length / 2);
+/* the board with word k: L metres long and an eighth of that high, d metres out from the wall */
+function sign(out, w, a, L, y, d, k) {
+  const u = (k % 2) / 2,
+    v = 1 - (k >> 1) / ROWS,
+    h = L / 8;
+  quad(
+    out,
+    'signs',
+    [at(w, a, d, y), at(w, a + L, d, y), at(w, a + L, d, y + h), at(w, a, d, y + h)],
+    [w.nx, 0, w.nz],
+    BOXC,
+    w.mid,
+    [u + 0.5, v - 1 / ROWS, u, v - 1 / ROWS, u, v, u + 0.5, v],
+  );
+}
 /* mapped businesses where they are; on shopping streets the walls between them get everyday ones, seeded */
 function signs(out, w, list, more) {
   const spots = list.map((q) => [q[1] / 10, q[2]]);
@@ -663,18 +776,8 @@ function signs(out, w, list, more) {
     const L = Math.min(w.l - 0.4, 4.6),
       a = Math.max(0.2, Math.min(w.l - L - 0.2, s - L / 2)),
       y = w.foot + Math.min(w.fh * 0.83, 3),
-      h = L / 8,
-      u = (k % 2) / 2,
-      v = 1 - (k >> 1) / 8;
-    quad(
-      out,
-      'signs',
-      [at(w, a, 0.2, y), at(w, a + L, 0.2, y), at(w, a + L, 0.2, y + h), at(w, a, 0.2, y + h)],
-      [w.nx, 0, w.nz],
-      BOXC,
-      w.mid,
-      [u + 0.5, v - 1 / 8, u, v - 1 / 8, u, v, u + 0.5, v],
-    );
+      h = L / 8;
+    sign(out, w, a, L, y, 0.2, k);
     shelf(out, w, a, a + L, 0, 0.19, y, y + h, GRILL);
     const r = roll(w.seed, (s * 5) | 0, 2, 1);
     if (r < 0.3) {

@@ -54,14 +54,15 @@ def check(rows, B):
     lost = {q['id'] for q in B.values()} - {r['id'] for r, _ in P}
     expect(P and not lost, f'all {len(B)} shapes in the game are on the map', lost)
 
+    lived = lambda r, q: q['s'] in styles.HOMES and not (q['s'] == styles.MERCHANT and styles.old_house({**r, 'l': q['l']}))     # an old merchant's house stays one, whoever works there
     # read from the raw labels, not through buildings.uses, so that a mistake there shows
     work = [(r, q) for r, q in P if r['fact'].get('type', {}).get('value') not in ('flats', 'house') and q['s'] != styles.CANOPY and (
         r['t'].get('building') in ('office', 'commercial', 'retail', 'hotel') or r['t'].get('tourism') == 'hotel' or r['t'].get('office') not in (None, 'no')
         or r['t'].get('building') == 'yes' and r['t'].get('shop') not in (None, 'no', 'vacant'))]
     expect(len(work) > 500, f'{len(work)} shapes are labelled office, commercial, shop or hotel')
-    wrong = [(r['id'], styles.NAMES[q['s']]) for r, q in work if q['s'] in styles.HOMES]
+    wrong = [(r['id'], styles.NAMES[q['s']]) for r, q in work if lived(r, q)]
     expect(not wrong, 'none of them has the design of a block of flats or a house', wrong)
-    wrong = [r['id'] for r, q in P if r['use'] in ('office', 'shop', 'hotel', 'public', 'other') and q['s'] in styles.HOMES]
+    wrong = [r['id'] for r, q in P if r['use'] in ('office', 'shop', 'hotel', 'public', 'other') and lived(r, q)]
     expect(not wrong, 'nor has any other building with a known use without flats', wrong)
     wrong = [r['id'] for r, q in P if r['use'] == 'flats' and q['s'] in (styles.RIBBON, styles.PUBLIC, styles.RETAIL, styles.SHED)]
     expect(not wrong, 'no block of flats looks like an office, school or shop', wrong)

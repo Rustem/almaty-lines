@@ -44,6 +44,8 @@ years. The build stops and says why if a correction no longer finds its building
 .venv/bin/python tools/osm/check_buildings.py              # seconds; add --streets for the list of guessed buildings
 ```
 
+The owner's marks from `docs/streets/index.html` come in through `tools/osm/marks.py`, see `docs/DATA.md`.
+
 ## `eras.json`
 
 It has another shape: `buildings` (by `osm` ids or `within` [x, z, radius], `from` the year built, `was` what

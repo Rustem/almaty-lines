@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Seven streets, building by building</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+      :root {
+        --ink: #1d262b;
+        --paper: #fffaf0;
+        --sun: #f2b632;
+        --right: #3f8f5a;
+        --wrong: #c2452d;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          17px/1.4 -apple-system,
+          'Segoe UI',
+          Roboto,
+          Arial,
+          sans-serif;
+      }
+      header {
+        padding: 12px 14px 8px;
+      }
+      h1 {
+        margin: 0 0 2px;
+        font-size: 21px;
+      }
+      p {
+        margin: 0 0 8px;
+      }
+      .key {
+        padding: 0 6px;
+        border-radius: 5px;
+        background: #f6b26b;
+      }
+      button,
+      input {
+        min-height: 44px;
+        padding: 0 14px;
+        border: 2px solid #1d262b33;
+        border-radius: 12px;
+        background: #fff;
+        color: inherit;
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button[aria-pressed='true'] {
+        border-color: var(--ink);
+        background: var(--ink);
+        color: #fff;
+      }
+      nav {
+        display: flex;
+        gap: 6px;
+        padding: 0 14px 8px;
+        overflow-x: auto;
+      }
+      nav button {
+        flex: none;
+      }
+      #strip {
+        display: flex;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        background: #dfe7ea;
+      }
+      #strip > div {
+        position: relative;
+        flex: none;
+        height: 544px;
+      }
+      #strip img {
+        display: block;
+        height: 544px;
+      }
+      #strip button {
+        position: absolute;
+        top: 0;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+      }
+      #strip button.now {
+        box-shadow: inset 0 0 0 4px var(--sun);
+      }
+      #strip button::after {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        padding: 2px 10px;
+        border-radius: 10px;
+        color: #fff;
+        font-weight: 700;
+      }
+      #strip .right::after {
+        background: var(--right);
+        content: 'right';
+      }
+      #strip .wrong::after {
+        background: var(--wrong);
+        content: attr(data-mark);
+      }
+      footer {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 12px 14px 24px;
+      }
+      .main {
+        border-color: var(--sun);
+        background: var(--sun);
+        font-weight: 700;
+      }
+      dialog {
+        width: min(560px, 100%);
+        max-width: 100%;
+        max-height: 92vh;
+        margin: auto auto 0;
+        padding: 16px;
+        border: 0;
+        border-radius: 18px 18px 0 0;
+        background: var(--paper);
+        color: inherit;
+        overflow: auto;
+      }
+      dialog::backdrop {
+        background: #1d262b44;
+      }
+      dialog h2 {
+        margin: 0 50px 2px 0;
+        font-size: 21px;
+      }
+      dialog .shut {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        border: 0;
+        background: none;
+        font-size: 24px;
+      }
+      .choice {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 4px 0 12px;
+      }
+      label {
+        display: block;
+        margin: 0 0 10px;
+      }
+      label input {
+        display: block;
+        width: 100%;
+        font-size: 17px;
+      }
+      textarea {
+        width: 100%;
+        height: 40vh;
+        padding: 10px;
+        border: 2px solid #1d262b33;
+        border-radius: 12px;
+        font:
+          14px/1.5 ui-monospace,
+          Menlo,
+          monospace;
+      }
+      dialog .main {
+        width: 100%;
+        min-height: 54px;
+        font-size: 19px;
+      }
+      @media (min-width: 700px) {
+        dialog {
+          margin: auto;
+          border-radius: 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Seven streets, building by building</h1>
+      <p>
+        This is how the game draws them. Swipe sideways and tap a building to say what is right or wrong.
+        <span class="key">Orange?</span> means the game guesses. When you are done, press “Copy all marks” and send the
+        text.
+      </p>
+    </header>
+    <nav id="streets"></nav>
+    <nav id="sides"></nav>
+    <main id="strip"></main>
+    <footer><button id="done" class="main">Copy all marks</button><span id="count"></span></footer>
+
+    <dialog id="one">
+      <button class="shut" aria-label="Close">×</button>
+      <h2></h2>
+      <p id="what"></p>
+      <div id="judge">
+        <button id="right"></button>
+        <p style="margin: 12px 0 0">Wrong, it is:</p>
+        <div class="choice" id="wrong"></div>
+        <label>Floors, if you know<input id="floors" type="number" inputmode="numeric" min="1" max="59" /></label>
+      </div>
+      <label>Note, if any<input id="note" maxlength="300" /></label>
+      <button class="main">Done</button>
+      <button id="forget" style="width: 100%; margin-top: 8px">Remove my mark</button>
+    </dialog>
+    <dialog id="all">
+      <button class="shut" aria-label="Close">×</button>
+      <h2>Your marks</h2>
+      <p>Copy this and send it. It also stays in this browser.</p>
+      <textarea readonly></textarea>
+      <button class="main">Copy</button>
+    </dialog>
+
+    <script>
+      const STREETS = [];
+    </script>
+    <script src="abylai-khan.js"></script>
+    <script src="dostyk.js"></script>
+    <script src="abay.js"></script>
+    <script src="tole-bi.js"></script>
+    <script src="nazarbayev.js"></script>
+    <script src="gogol.js"></script>
+    <script src="panfilov.js"></script>
+    <script>
+      /* Marks are kept by map id: { a: address, right or wrong: use, floors, note }. tools/osm/marks.py reads the copied text. */
+      const $ = (id) => document.getElementById(id),
+        KEY = 'almaty-lines-marks',
+        HOW = ['guessed', 'known', 'your word'],
+        USES = { office: 'office', flats: 'flats', shop: 'shop', hotel: 'hotel', public: 'public building' };
+      const word = (u) => ({ ...USES, house: 'house', other: 'shed or other' })[u];
+      let marks = {},
+        kept = true,
+        street = 0,
+        side = '',
+        f = null; // the building being judged
+      try {
+        marks = JSON.parse(localStorage.getItem(KEY)) || {};
+      } catch (e) {
+        kept = false;
+      }
+      function save() {
+        try {
+          localStorage.setItem(KEY, JSON.stringify(marks));
+          kept = true;
+        } catch (e) {
+          kept = false;
+        }
+        const n = Object.keys(marks).length;
+        $('count').textContent =
+          (n ? `${n} marked` : 'Nothing marked yet') +
+          (kept ? '' : '. This browser does not keep marks: copy them before closing.');
+        for (const b of document.querySelectorAll('#strip button')) paint(b);
+      }
+      function paint(b) {
+        const m = marks[b.dataset.id];
+        b.className =
+          (!m ? '' : m.right && !changed(m) ? 'right' : 'wrong') + (f && f.id === b.dataset.id ? ' now' : '');
+        b.dataset.mark = m
+          ? [m.wrong && word(m.wrong), m.floors && `${m.floors} fl.`].filter(Boolean).join(', ') || 'note'
+          : '';
+      }
+      const changed = (m) => m.floors && m.floors !== m.shown;
+      const one = /^\d+$/;
+      function line([id, m]) {
+        const o = [id, m.a || 'no address'];
+        if (m.right) o.push(`right: ${m.right === 'other' ? 'shed' : m.right}`);
+        if (m.wrong) o.push(`wrong: ${m.wrong}`);
+        const n = m.floors || (m.right && one.test(m.shown) ? m.shown : '');
+        if (n) o.push(`floors: ${n}`);
+        if (m.note) o.push(`note: ${m.note}`);
+        return o.join(' | ');
+      }
+      const text = () => {
+        const l = Object.entries(marks).map(line);
+        return [`# Almaty Lines, marks on the streets: ${l.length}`, ...l].join('\n');
+      };
+
+      const pressed = (b, on) => b.setAttribute('aria-pressed', !!on);
+      function tabs(box, names, now, go) {
+        box.replaceChildren(
+          ...names.map((n, i) => {
+            const b = document.createElement('button');
+            b.textContent = n;
+            pressed(b, i === now);
+            b.onclick = () => go(i);
+            return b;
+          }),
+        );
+      }
+      function show() {
+        const s = STREETS[street],
+          names = Object.keys(s.sides);
+        if (!names.includes(side)) side = names[0];
+        tabs(
+          $('streets'),
+          STREETS.map((q) => q.name),
+          street,
+          (i) => ((street = i), show()),
+        );
+        tabs(
+          $('sides'),
+          names.map((n) => n[0].toUpperCase() + n.slice(1) + ' side'),
+          names.indexOf(side),
+          (i) => ((side = names[i]), show()),
+        );
+        const { strips, places } = s.sides[side];
+        $('strip').replaceChildren(
+          ...strips.map(([src, w], k) => {
+            const d = document.createElement('div'),
+              i = new Image();
+            d.style.width = w + 'px';
+            i.loading = 'lazy';
+            i.width = w;
+            i.alt = '';
+            i.src = src;
+            d.append(i);
+            for (const [at, x, wide, q] of places) {
+              if (at !== k) continue;
+              const b = document.createElement('button');
+              b.style.left = x + 'px';
+              b.style.width = wide + 'px';
+              b.dataset.id = q.id;
+              b.setAttribute('aria-label', `${q.a || 'no address'}, ${word(q.use)}`);
+              b.onclick = () => open(q);
+              d.append(b);
+            }
+            return d;
+          }),
+        );
+        $('strip').scrollLeft = 0;
+        save();
+      }
+
+      function open(q) {
+        f = q;
+        const m = marks[q.id] || {},
+          fl = `${q.floors} floor${q.floors === '1' ? '' : 's'}`;
+        $('one').querySelector('h2').textContent = q.a || 'No address on the map';
+        $('what').textContent = q.made
+          ? `${q.id}. A sight, built by hand: only a note is needed.`
+          : `${q.id}. In the game: ${word(q.use)} (${HOW[q.how]}), ${fl} (${HOW[q.sure]}), ` +
+            (q.year ? `year ${q.year} (${HOW[q.dated]})` : 'year unknown') +
+            '.';
+        $('judge').hidden = !!q.made;
+        $('right').textContent = `Right: ${word(q.use)}, ${fl}`;
+        $('floors').value = m.floors || '';
+        $('note').value = m.note || '';
+        choose(m);
+        $('one').showModal();
+        save();
+      }
+      function choose(m) {
+        pressed($('right'), m.right);
+        for (const b of $('wrong').children) pressed(b, m.wrong === b.dataset.use);
+      }
+      function put(change) {
+        const m = { a: f.a, shown: f.floors, ...marks[f.id], ...change };
+        if (m.right || m.wrong || m.floors || m.note) marks[f.id] = m;
+        else delete marks[f.id];
+        choose(marks[f.id] || {});
+        save();
+      }
+      $('right').onclick = () => put({ right: marks[f.id]?.right ? '' : f.use, wrong: '' });
+      $('wrong').append(
+        ...Object.entries(USES).map(([u, n]) => {
+          const b = document.createElement('button');
+          b.textContent = n;
+          b.dataset.use = u;
+          b.onclick = () => put({ wrong: marks[f.id]?.wrong === u ? '' : u, right: '' });
+          return b;
+        }),
+      );
+      $('floors').oninput = (e) => {
+        const n = Math.round(+e.target.value);
+        put({ floors: n > 0 && n < 60 ? String(n) : '' });
+      };
+      $('note').oninput = (e) => put({ note: e.target.value.replace(/\s+/g, ' ').replace(/\|/g, '/').trim() });
+      $('forget').onclick = () => {
+        delete marks[f.id];
+        $('one').close();
+      };
+      $('one').onclose = () => {
+        if ($('one').open) return; // the next building is already open
+        f = null;
+        save();
+      };
+      for (const d of document.querySelectorAll('dialog')) d.querySelector('.shut').onclick = () => d.close();
+      $('one').querySelector('.main').onclick = () => $('one').close();
+
+      $('done').onclick = () => {
+        $('all').querySelector('textarea').value = text();
+        $('all').querySelector('.main').textContent = 'Copy';
+        $('all').showModal();
+      };
+      $('all').querySelector('.main').onclick = async (e) => {
+        const t = $('all').querySelector('textarea');
+        let ok = true;
+        try {
+          await navigator.clipboard.writeText(t.value);
+        } catch (_) {
+          t.select();
+          ok = document.execCommand('copy');
+        }
+        e.target.textContent = ok ? 'Copied' : 'Select the text above and copy it';
+      };
+      show();
+    </script>
+  </body>
+</html>
