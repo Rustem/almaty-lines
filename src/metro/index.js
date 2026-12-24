@@ -786,6 +786,8 @@ export const METRO = (window.METRO = {
     return b;
   },
   busy: () => busy,
+  /* for photo mode: height of the floor of this station at x, z (z from its middle) near height y, or null */
+  floorAt: (x, z, y) => floorAt(at(), x, z, y),
   station: () => built.get(METRO.k),
   arrivals: (k, d) => arrivals(k, d, K.G.time),
   ALL,

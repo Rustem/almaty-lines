@@ -72,14 +72,15 @@ function engine(ctx, places) {
       return node(ctx.createStereoPanner(), to);
     };
 
-  // master <- limiter <- [ street (muffled indoors), here (the vehicle round you), ui ]
+  // master <- limiter <- [ world <- [ street (muffled indoors), here (the vehicle round you) ], ui ]
   const limit = ctx.createWaveShaper();
   limit.curve = limiterCurve();
   limit.connect(ctx.destination);
   const master = gain(MASTER, limit),
-    streetGain = gain(1, master),
+    world = gain(1, master),
+    streetGain = gain(1, world),
     street = filter('lowpass', 18000, 0.5, streetGain),
-    here = gain(1, master),
+    here = gain(1, world),
     ui = gain(1, master),
     bus = { out: street, in: here, ui };
 
@@ -763,7 +764,7 @@ function engine(ctx, places) {
     }
   }
 
-  return { ctx, kit, update, play, street, streetGain, master };
+  return { ctx, kit, update, play, street, streetGain, master, world };
 }
 
 /* ---------- the one-shots the game asks for ---------- */
@@ -875,6 +876,10 @@ export const sound = {
     live.kit.set(live.master.gain, m ? 0 : MASTER, 0.03);
     if (m) setTimeout(wake, 150);
     else wake();
+  },
+  /* the city falls silent, or comes back; what the game itself says (bus.ui) is still heard */
+  hush(on) {
+    if (live) live.kit.set(live.world.gain, on ? 0 : 1, on ? 0.18 : 0.12);
   },
   play(name, at) {
     if (live && !muted && hearing()) live.play(name, at);

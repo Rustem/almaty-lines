@@ -69,7 +69,7 @@ import {
   take,
 } from './bikes.js';
 import { METRO } from './metro/index.js';
-import { buildPeds, parade, peds, updatePeds } from './people/index.js';
+import { buildPeds, dressPeds, parade, peds, updatePeds } from './people/index.js';
 import { KT, TOWER_PARTS, cabins, cableY, buildKokTobe, moveKokTobe } from './koktobe.js';
 import { kioskLight, kiosks, placeKiosks, planKiosks } from './kiosks.js';
 import { placePlates, planPlates, plates } from './nameplates.js';
@@ -79,6 +79,7 @@ import './sound-more.js';
 import { arriveAt, connectArrivals, faultAt } from './arrive.js';
 import { TRAVEL, points } from './travelmap.js';
 import { buildGuide, guide } from './guide/index.js';
+import { PHOTO } from './photo/index.js';
 
 const LANDMARKS = placesThen(PLACES);
 {
@@ -139,6 +140,14 @@ const LANDMARKS = placesThen(PLACES);
     cam.fov = w < h ? 76 : 64;
     cam.updateProjectionMatrix();
     LAMPS.px.value = (h * ratio) / 600;
+  }
+  /* draws at w x h pixels of the same view, until size() is called: for photo mode */
+  function lens(w, h) {
+    renderer.setPixelRatio(1);
+    renderer.setSize(w, h, false);
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+    LAMPS.px.value = h / 600;
   }
   addEventListener('resize', size);
 
@@ -875,6 +884,24 @@ const LANDMARKS = placesThen(PLACES);
     skyU.low.value.copy(scene.fog.color);
     U.uGlow.value.copy(STREET).multiplyScalar(NIGHT.value * (park ? 0.35 : 0.42 * (1 - n * 0.6)));
   }
+  /* for photo mode: the light and weather as they are, also halfway through a change, and setting them at once.
+     relight() without `cur` gives the light of that time of day; with it, exactly what lightNow() saw. */
+  function lightNow() {
+    const c = {};
+    for (const q in cur) c[q] = cur[q].isColor ? cur[q].clone() : cur[q];
+    return { tod: G.tod, winter: G.winter, rain: G.rain, wint: G.wint, wet: G.wet, cur: c };
+  }
+  function relight({ tod, winter, rain, wint, wet, cur: c }) {
+    Object.assign(G, { winter, rain, wint, wet });
+    setTod(tod, true);
+    if (c) for (const q in c) cur[q].isColor ? cur[q].copy(c[q]) : (cur[q] = c[q]);
+    applyLight();
+    dressPeds((wint || 0) > 0.5);
+    around();
+    visible();
+    G.undergrowth();
+    reflect();
+  }
   /* added light must fade out in the fog, not take on its colour: that would show the square it is painted on */
   const fadeInFog = (m) => {
     m.onBeforeCompile = (s) => {
@@ -947,6 +974,7 @@ const LANDMARKS = placesThen(PLACES);
       return;
     }
     if (TRAVEL.isOpen) return (e.stopImmediatePropagation(), TRAVEL.key(e)); // nothing in the city hears it behind the map
+    if (PHOTO.isOpen) return (e.stopImmediatePropagation(), PHOTO.key(e, true));
     if (e.repeat || G.arriving) return;
     keys[e.code] = 1;
     if (e.code === 'KeyE') act(0);
@@ -956,6 +984,7 @@ const LANDMARKS = placesThen(PLACES);
     if (e.code === 'KeyG') doors();
     if (e.code === 'KeyB') bell();
     if (e.code === 'KeyM') TRAVEL.open();
+    if (e.code === 'KeyP') PHOTO.open();
     if (e.code === 'KeyT') setTod((G.tod + 1) % 4);
     if (e.code === 'Space') {
       jump();
@@ -964,6 +993,7 @@ const LANDMARKS = placesThen(PLACES);
   });
   addEventListener('keyup', (e) => {
     keys[e.code] = 0;
+    if (PHOTO.isOpen) PHOTO.key(e, false);
   });
   const letGo = () => {
     for (const k in keys) keys[k] = 0;
@@ -973,6 +1003,7 @@ const LANDMARKS = placesThen(PLACES);
   const cv = $('c'),
     hold = { gas: false, brake: false, rev: false };
   function turn(dx, dy, k) {
+    if (PHOTO.isOpen) return;
     const r = G.ride || G.gon || G.bike;
     if (G.bike) G.bike.looked = G.time;
     if (r) {
@@ -2092,6 +2123,7 @@ const LANDMARKS = placesThen(PLACES);
     return out;
   }
   G.travel = TRAVEL;
+  G.photo = PHOTO;
   G.arriveAt = arriveAt;
 
   /* ---------- HUD ---------- */
@@ -2642,6 +2674,7 @@ const LANDMARKS = placesThen(PLACES);
   }
   const p1 = G.p;
   function step(dt) {
+    if (PHOTO.isOpen) return PHOTO.step(dt); // the world stands still
     G.time += dt;
     readInput();
     METRO.step(dt);
@@ -2700,6 +2733,21 @@ const LANDMARKS = placesThen(PLACES);
     else walk(dt);
     stepBikes(dt, G, cam);
     guide.frame();
+    around();
+    hT -= dt;
+    if (hT < 0) {
+      hT = 0.16;
+      visible();
+      hud();
+      ledBoards();
+      sound.update();
+      undergrowth();
+      if (envDirty && G.time - envAt > 0.7) reflect();
+    }
+  }
+  /* what depends on where the camera is: height, haze, sky, the sun's shadows, trees and lamps near it */
+  function around() {
+    if (METRO.inside) return;
     {
       const h = clamp(
         // low enough to open in the first seconds of the ride, above anybody in the street or in a bus
@@ -2732,16 +2780,6 @@ const LANDMARKS = placesThen(PLACES);
         o.material.uniforms.clear.value = G.ride || G.gon ? 7 : 0.6; // no weather inside a cabin
       }
     pools.update(cam, G.low, 1 + (G.high || 0) * (touch ? 1.47 : 2.1));
-    hT -= dt;
-    if (hT < 0) {
-      hT = 0.16;
-      visible();
-      hud();
-      ledBoards();
-      sound.update();
-      undergrowth();
-      if (envDirty && G.time - envAt > 0.7) reflect();
-    }
   }
   G.step = step;
   G.render = () => (METRO.inside ? METRO.render(renderer) : renderer.render(scene, cam));
@@ -2767,6 +2805,7 @@ const LANDMARKS = placesThen(PLACES);
     last = t;
     if (document.hidden) return;
     if (TRAVEL.isOpen || G.arriving) return;
+    if (PHOTO.isOpen) return PHOTO.frame(dt);
     step(dt);
     G.render();
     fpsT += real;
@@ -3136,6 +3175,32 @@ const LANDMARKS = placesThen(PLACES);
     },
     () => buildBikes(world, touch),
     () => void buildGuide({ G, cam, world, toast }),
+    () =>
+      PHOTO.init({
+        G,
+        cam,
+        renderer,
+        canvas: cv,
+        touch,
+        sights: LANDMARKS,
+        still() {
+          letGo();
+          for (const f of [stick, look]) if (f) end({ pointerId: f.id });
+        },
+        elsewhere: () => TRAVEL.isOpen,
+        lens,
+        size,
+        around,
+        look() {
+          if (METRO.inside) return;
+          visible();
+          undergrowth();
+        },
+        loading: () => !METRO.inside && !!(city.pending || city.jobs),
+        lightNow,
+        relight,
+        overlays: () => [mats, world.getObjectByName('trail')],
+      }),
     () => {
       drawBase();
       for (const m of world.children)

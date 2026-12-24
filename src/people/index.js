@@ -439,6 +439,11 @@ let budget = 0,
   tick = 0,
   slow = 0;
 const M = new THREE.Matrix4();
+/* summer or winter clothes at once, while the people stand still: for photo mode */
+function dressPeds(winter) {
+  crowd.dress(winter ? 'winter' : 'summer');
+  crowd.flush();
+}
 function updatePeds(dt, G) {
   G0 = G;
   tick++;
@@ -568,4 +573,4 @@ function stage(w, dt, G) {
   w.ox = w.x - w.v * dt * walk;
   w.oz = w.z;
 }
-export { people as peds, parade, buildPeds, updatePeds };
+export { people as peds, parade, buildPeds, dressPeds, updatePeds };

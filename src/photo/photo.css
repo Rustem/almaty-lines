@@ -1,0 +1,437 @@
+/* Photo mode. The button in the game first, then the mode itself, the finished picture, and the album. */
+#foot {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#hud #cam,
+#hud #cam2 {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+#hud #cam {
+  width: 56px;
+  height: 56px;
+  min-height: 56px;
+  border-radius: 50%;
+}
+/* a sheet covers the lower corner: then the button waits under the street sign */
+#hud #cam2 {
+  display: none;
+  width: 52px;
+  min-height: 44px;
+  margin-top: 8px;
+  background: #fffaf0e0;
+}
+#hud.sheeted #cam2 {
+  display: grid;
+}
+@media (max-height: 480px) {
+  /* a driver's desk already fills the height of a phone held sideways */
+  #br:has(#cab:not([hidden])) #foot {
+    position: absolute;
+    right: calc(100% + 9px);
+    bottom: 0;
+  }
+}
+
+/* nothing of the game's screen is to be seen or touched meanwhile */
+body.photo #hud,
+body.photo #hud * {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+#photo {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  color: #fff;
+  --l: max(12px, env(safe-area-inset-left));
+  --r: max(12px, env(safe-area-inset-right));
+  --t: max(12px, env(safe-area-inset-top));
+  --b: max(16px, env(safe-area-inset-bottom));
+}
+#phview,
+#phcorners,
+#phflash {
+  position: absolute;
+  inset: 0;
+}
+#phview {
+  touch-action: none;
+  cursor: grab;
+}
+#photo.looking #phview {
+  cursor: grabbing;
+}
+#phcorners,
+#phflash {
+  pointer-events: none;
+}
+#phflash {
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+#phflash.on {
+  opacity: 0.92;
+  transition: none;
+}
+#phtop {
+  position: absolute;
+  top: var(--t);
+  left: var(--l);
+  right: var(--r);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+#phtop button {
+  pointer-events: auto;
+}
+#phx,
+#phback {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  background: #0008;
+  color: #fff;
+  font-size: 28px;
+  line-height: 1;
+}
+#phhint {
+  margin: 0 auto;
+  padding: 7px 13px;
+  border-radius: 12px;
+  background: #0008;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+  transition: opacity 0.6s;
+}
+#phhint.off {
+  opacity: 0;
+}
+#phlevel {
+  flex: none;
+  background: #0008;
+  color: #fff;
+}
+#phworry {
+  position: absolute;
+  top: calc(var(--t) + 58px);
+  left: var(--l);
+  right: var(--r);
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+}
+#phopts {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--b) + 92px);
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.phrow {
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+.phrow button {
+  min-width: 58px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  background: #0008;
+  color: #fff;
+  font-size: 14px;
+}
+.phrow button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--ink);
+}
+#photo.looking #phopts {
+  opacity: 0.25;
+}
+#phbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--b);
+  height: 84px;
+  pointer-events: none;
+}
+#phbar > * {
+  position: absolute;
+  pointer-events: auto;
+}
+#phstick {
+  left: calc(var(--l) + 6px);
+  top: 0;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 2px solid #fffc;
+  background: #0004;
+  touch-action: none;
+}
+#phstick i {
+  position: absolute;
+  inset: 27%;
+  border-radius: 50%;
+  background: #fffaf0d9;
+}
+#phshutter {
+  left: 50%;
+  top: 4px;
+  width: 76px;
+  height: 76px;
+  margin-left: -38px;
+  padding: 0;
+  border-radius: 50%;
+  border: 5px solid #fff;
+  background: #fff;
+  background-clip: content-box;
+  padding: 4px;
+  box-shadow:
+    0 0 0 2px #0005,
+    inset 0 0 0 4px #0006;
+}
+#phshutter:active {
+  transform: scale(0.94);
+}
+#phopen {
+  right: calc(var(--r) + 14px);
+  top: 12px;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border-radius: 14px;
+  border: 2px solid #fff;
+  background: #0006 center/cover;
+}
+/* no photo yet: an empty frame */
+#phopen.none::before {
+  content: '';
+  position: absolute;
+  inset: 13px;
+  border: 2px solid #fffc;
+  border-radius: 4px;
+  box-shadow: 5px -5px 0 -1px #fff6;
+}
+#photo.covered > :not(#phshot, #phalbum) {
+  visibility: hidden;
+}
+@media (max-height: 480px) {
+  /* a phone held sideways: the choices lie between the stick and the shutter */
+  #phopts {
+    left: calc(var(--l) + 104px);
+    right: calc(var(--r) + 104px);
+    bottom: var(--b);
+    grid-template-columns: auto auto;
+    justify-content: center;
+    gap: 6px 14px;
+  }
+  .phrow:last-child {
+    grid-column: 1/-1;
+  }
+  .phrow button {
+    min-width: 52px;
+    padding: 6px 9px;
+  }
+  #phshutter {
+    left: auto;
+    right: calc(var(--r) + 6px);
+  }
+  #phopen {
+    top: -84px;
+  }
+}
+
+/* ---------- the finished picture ---------- */
+#phshot,
+#phalbum {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+#phshot {
+  background: #1d1b19;
+  padding: var(--t) var(--r) var(--b) var(--l);
+  gap: 12px;
+}
+#phback {
+  position: absolute;
+  z-index: 1;
+  top: var(--t);
+  left: var(--l);
+}
+#phpic {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+#phimg {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  box-shadow: 0 4px 24px #0009;
+  -webkit-touch-callout: default;
+}
+#phimg:not([src]) {
+  visibility: hidden;
+}
+#phfoot {
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  display: grid;
+  gap: 8px;
+}
+#phsay {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: center;
+  color: #ffe3c4;
+}
+#phonly {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  font-size: 15px;
+  cursor: pointer;
+}
+#phonly input {
+  width: 21px;
+  height: 21px;
+  margin: 0;
+  accent-color: var(--sun);
+}
+#phtwo {
+  display: flex;
+  flex-direction: row-reverse; /* Share first for the eye, Delete farthest from the thumb */
+  justify-content: flex-start;
+  gap: 9px;
+}
+#phtwo button {
+  flex: 1;
+  min-height: 52px;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--tan);
+}
+#phtwo button:disabled {
+  opacity: 0.45;
+}
+#phtwo #phshare,
+#phtwo .pri {
+  background: var(--sun);
+  color: #2a1a08;
+}
+#phtwo #phdel {
+  flex: 0 1 auto;
+  background: none;
+  color: #ffd9c9;
+  font-size: 14px;
+}
+#phtwo #phdel.sure {
+  background: var(--red);
+  color: #fff;
+}
+@media (max-height: 480px) {
+  #phshot {
+    flex-direction: row;
+    align-items: center;
+  }
+  #phpic {
+    height: 100%;
+    padding-left: 54px;
+  }
+  #phfoot {
+    width: 196px;
+  }
+  #phtwo {
+    flex-direction: column-reverse;
+  }
+  #phtwo button,
+  #phtwo #phdel {
+    flex: none;
+  }
+}
+
+/* ---------- the album ---------- */
+#phalbum {
+  background: #f3ead8;
+  color: var(--ink);
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  padding: var(--t) var(--r) var(--b) var(--l);
+}
+#phalbum > * {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+}
+#phalbum header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+#phalbum h2 {
+  margin: 0;
+  font:
+    600 22px/1.2 Unbounded,
+    Arial,
+    sans-serif;
+}
+#phshut {
+  min-width: 48px;
+  padding: 0;
+  font-size: 30px;
+  line-height: 1;
+  background: none;
+}
+#phgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+#phgrid button {
+  padding: 0;
+  height: 210px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #0001;
+}
+#phgrid img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#phalbum #phnote {
+  margin-top: 16px;
+  font-size: 14px;
+}
