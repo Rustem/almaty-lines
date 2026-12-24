@@ -1228,7 +1228,7 @@ def photo_names(page):
     r = page.evaluate("""async () => { const o = {}; const say = () => { press('KeyP'); const w = G.photo.words(); press('Escape'); return [w.place, w.year]; };
       await fresh({sx: 330, sz: 135, yaw: 1.57}); G.hud(); o.street = [...say(), document.getElementById('st').textContent]; await fresh(LM('opera')); o.sight = [...say(), LM('opera').n]; await fresh(LM('koktobe')); o.hill = say(); if (METRO.open) { METRO.visit(2, 2, 10, 0); adv(4); o.metro = say(); METRO.quit(); } return o; }""")
     check(r['street'][0] == r['street'][2] and r['street'][1] == str(year), f'{year}: in a street the picture carries the name on the street sign and the year', r['street'])
-    check(r['sight'][0] == r['sight'][2], f'{year}: a sight in the middle of the picture gives its name', r['sight'])
+    check(r['sight'][0] == r['sight'][2] and r['sight'][1] == str(year), f'{year}: a sight in the middle of the picture gives its name', r['sight'])
     check(r['hill'][0] == 'Kok-Tobe' and (year < 2011 or 'Almaly' in r['metro'][0]), f'{year}: the hill and the metro have theirs', [r['hill'], r.get('metro')])
 
 

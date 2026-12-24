@@ -339,7 +339,7 @@ is right without knowing about years.
 - **Left:** street sign, options (behind one button on phones), the walking stick. **Right:** small map, "Map", "Nearest
   stop", places; at the bottom the stop card, the dark card, the action buttons and Jump. On a phone that column is `--room`
   wide: what `--stick` leaves free.
-- **The camera button** stands at the lower right, left of Jump (`#foot`); under the street sign while a sheet is open (`#cam2`).
+- **The camera button** stands at the lower right, left of Jump (`#foot`), or above the actions where there is no Jump; under the street sign while a sheet is open (`#cam2`).
 - **A sheet** (nearest stops, steps) covers the bottom and hides stick, buttons and stop card. Signs over the stops move
   below whatever stands in the corners (`choose()` in `markers.js`), and fade out rather than cover a button.
 - **Two kinds of panel:** dark (`--dark`) for what changes while one looks, paper (`--paper`) for what one reads or presses.

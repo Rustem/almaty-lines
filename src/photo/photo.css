@@ -19,6 +19,13 @@
   min-height: 56px;
   border-radius: 50%;
 }
+/* aboard there is no Jump: the row of actions keeps its place below the stick, the camera stands above it */
+#br:has(#jump[hidden]) #foot {
+  order: 1;
+}
+#br:has(#jump[hidden]) #row {
+  order: 2;
+}
 /* a sheet covers the lower corner: then the button waits under the street sign */
 #hud #cam2 {
   display: none;
