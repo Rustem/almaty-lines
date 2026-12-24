@@ -120,7 +120,7 @@ Still plain: the Panfilov promenade, Bukhar Zhyrau boulevard. The owner confirms
 
 - [x] Waving that always ends with open doors; every line on the stop card; about twice as many vehicles
 - [x] Signs over the stops, "Nearest stop", arrows on the pavement, "Take me there" by foot, tram, trolleybus, bus, metro
-  and gondola, the line strip on board
+      and gondola, the line strip on board
 - [x] A city map to drag and pinch, with filters, search by old and new names, "Go here" and "Take me there"
 - [ ] Try all of it on a real phone: speed, pinch, reading the signs in sunlight
 - [ ] Names: one table by place, year and language, also for stops and line ends
@@ -191,6 +191,8 @@ Play and look at the city as it was: **Now, 2000, 1990-95**. `src/era.js` holds 
 - Every dated fact goes in `data/facts/eras.json` with its source and `verified` or `estimated`
 
 ## Phase 6: Making it a game people keep
+
+- [ ] Photo mode, then "Then and now" postcards (asked for by the owner, 23 December 2026): `docs/plan-photo/`
 
 Until now it is a place to wander. Ideas to put to the owner, not to build unasked: a driver's
 shift with a timetable to keep; a passport of places to stamp (already started: 16 landmarks);
