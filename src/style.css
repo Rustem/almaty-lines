@@ -7,6 +7,11 @@
   --dark: #1d262bf0; /* what changes while one looks: cards, banner, messages in short */
   --lit: #ffc34a; /* figures and arrows on it */
   --shade: 0 3px 12px #0005;
+  --foot: env(safe-area-inset-bottom); /* what the lower edge of the screen keeps for others */
+}
+/* the free host lays its badge over the lower right corner: everything stands above it */
+:root:has(#nl-badge-frame) {
+  --foot: max(64px, env(safe-area-inset-bottom));
 }
 * {
   box-sizing: border-box;
@@ -85,7 +90,7 @@ button:focus-visible {
   margin-top: auto;
   background: var(--red);
   color: #fff6e4;
-  padding: 22px max(20px, env(safe-area-inset-left)) calc(20px + env(safe-area-inset-bottom));
+  padding: 22px max(20px, env(safe-area-inset-left)) calc(20px + var(--foot));
   border-top: 7px solid var(--paper);
   box-shadow: 0 -7px 0 var(--red);
 }
@@ -201,7 +206,7 @@ h1 {
 @media (min-width: 540px) and (max-height: 480px) {
   #title > div {
     padding-top: 14px;
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    padding-bottom: calc(12px + var(--foot));
   }
   #title .in {
     gap: 10px 24px;
@@ -370,7 +375,7 @@ h1 {
 #br {
   position: absolute;
   right: calc(14px + env(safe-area-inset-right));
-  bottom: calc(18px + env(safe-area-inset-bottom));
+  bottom: calc(18px + var(--foot));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -564,7 +569,7 @@ h1 {
   background: #1d262b30;
   opacity: 0;
   left: calc(12px + var(--stick) / 2);
-  top: calc(100% - 156px - env(safe-area-inset-bottom));
+  top: calc(100% - 156px - var(--foot));
   transition: opacity 0.2s;
 }
 #stick.on {
@@ -631,6 +636,44 @@ h1 {
   }
 }
 
+/* the host's badge again (see --foot) */
+@media (max-width: 380px) {
+  :root:has(#nl-badge-frame) #title > div {
+    padding-top: 12px;
+    padding-bottom: calc(2px + var(--foot));
+  }
+}
+:root:has(#nl-badge-frame) #br {
+  bottom: calc(6px + var(--foot));
+}
+@media (max-height: 720px) {
+  /* a driver's desk needs the height of a low screen */
+  :root:has(#nl-badge-frame) #hud:has(#cab:not([hidden])) :is(#score, #mapo) {
+    display: none;
+  }
+  :root:has(#nl-badge-frame) #hud:has(#cab:not([hidden])) #mini {
+    width: 88px;
+    height: 88px;
+  }
+}
+@media (max-height: 480px) {
+  /* a phone held sideways has width to spare: the lowest row stands beside the badge, not above it */
+  :root:has(#nl-badge-frame) #br {
+    bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+  :root:has(#nl-badge-frame) #stick:not(.on) {
+    top: calc(100% - 156px - env(safe-area-inset-bottom));
+  }
+  :root:has(#nl-badge-frame)
+    :is(
+      #br:has(#jump:not([hidden])) #foot,
+      #br:has(#jump[hidden]) #row:has(button:not([hidden])),
+      #br:has(#jump[hidden]):not(:has(#row button:not([hidden]))) #foot
+    ) {
+    margin-right: 196px;
+  }
+}
+
 /* the city map: the drawing fills the screen, search and filters lie over it, or beside it on a wide screen */
 #map {
   position: fixed;
@@ -641,7 +684,7 @@ h1 {
   --l: max(10px, env(safe-area-inset-left));
   --r: max(10px, env(safe-area-inset-right));
   --t: calc(10px + env(safe-area-inset-top));
-  --b: calc(10px + env(safe-area-inset-bottom));
+  --b: calc(10px + var(--foot));
 }
 #mapc {
   position: absolute;
@@ -831,7 +874,7 @@ h1 {
   left: 0;
   bottom: 0;
   margin: 0;
-  padding: 2px 8px calc(2px + env(safe-area-inset-bottom)) var(--l);
+  padding: 2px 8px calc(2px + var(--foot)) var(--l);
   font-size: 12px;
   line-height: 1.5;
   background: #fbf7eccc;

@@ -74,7 +74,7 @@ body.photo #hud * {
   --l: max(12px, env(safe-area-inset-left));
   --r: max(12px, env(safe-area-inset-right));
   --t: max(12px, env(safe-area-inset-top));
-  --b: max(16px, env(safe-area-inset-bottom));
+  --b: max(16px, var(--foot));
 }
 #phview,
 #phcorners,
@@ -390,6 +390,9 @@ body.photo #hud * {
   }
   #phfoot {
     width: 196px;
+  }
+  :root:has(#nl-badge-frame) #phtwo button {
+    min-height: 44px;
   }
   #phtwo {
     flex-direction: column-reverse;

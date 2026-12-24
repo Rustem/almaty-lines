@@ -19,10 +19,17 @@ THREE = MODULES / 'three' / 'build' / 'three.min.js'
 GPU = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 if os.environ.get('ANGLE'): GPU = [f"--use-angle={os.environ['ANGLE']}", '--ignore-gpu-blocklist', '--enable-gpu']      # ANGLE=metal: a Mac's own graphics chip, much faster
 
+# BADGE=1: with the badge the free host lays over the lower right corner, where and as large as measured on the live site
+BADGE = """addEventListener('DOMContentLoaded', () => { const f = document.createElement('div'); f.id = 'nl-badge-frame'; f.style = 'position:fixed;right:13px;bottom:13px;width:186px;height:48px;border-radius:24px;background:#0e1e25;z-index:2147483645'; document.body.append(f); });"""
+
 HELPERS = """
 G.stop = true;
 window.adv = (n, dt = .05) => { for (let i = 0; i < n; i++) G.step(dt); };
 window.key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
+// what one could press but for the host's badge (BADGE=1), and credits it hides
+window.under = () => { const f = document.getElementById('nl-badge-frame'), b = f?.getBoundingClientRect(), hit = new Set(); if (!b) return []; f.style.visibility = 'hidden';
+  for (let x = b.left; x <= b.right; x += 3) for (let y = b.top; y <= b.bottom; y += 3) { const e = document.elementFromPoint(x, y)?.closest('button,a,input,#mapn span,#snext'); if (e) hit.add('badge on ' + (e.id || e.textContent.trim().slice(0, 30))); }
+  f.style.visibility = ''; return [...hit]; };
 window.tap = id => document.getElementById(id).click();
 window.quiet = () => document.getElementById('toast').classList.remove('on');
 window.draw = () => { quiet(); G.visible(); G.undergrowth(); G.reflect(); G.hud(); G.render(); };
@@ -57,6 +64,7 @@ def open_game(b, url, width=1000, height=600, mobile=False, start=True):
     if os.environ.get('OFFLINE'):
         page.route('**/fonts.g*/**', lambda r: r.abort())
     page.add_init_script("addEventListener('error', () => { window.broken = 1 }); addEventListener('unhandledrejection', () => { window.broken = 1 })")
+    if os.environ.get('BADGE'): page.add_init_script(BADGE)
     page.goto(url)
     page.wait_for_function('window.broken || (window.G && G.ready)', timeout=90000)
     if not page.evaluate('!!(window.G && G.ready)'): raise SystemExit('the game did not start, see PAGE ERROR above')

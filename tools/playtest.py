@@ -1123,14 +1123,14 @@ window.SCENE = {
   arrived: async () => { await fresh(LM('kbtu')); await G.arriveAt(points().find(p => p.kind == 'tram')); await G.settle(); adv(4); },
 };
 /* everything on the screen as [name, left, top, right, bottom], and which of it lies on something else or runs off the edge */
-window.clashes = () => { G.hud(); G.step(.001);
+window.clashes = () => { for (let i = 0; i < 4; i++) { G.hud(); G.step(.001); }      // the signs look where the buttons are every fourth time
   const ids = ['guide', 'strip', 'sheet', 'tt', 'tip', 'board', 'cab', 'a0', 'a1', 'a2', 'a3', 'jump', 'cam', 'cam2', 'stick', 'plate', 'more', 'opts', 'mini', 'mapo', 'near', 'score', 'toast'], out = [];
   const add = (n, e) => { const b = e.getBoundingClientRect(), o = getComputedStyle(e); if (b.width && b.height && o.visibility != 'hidden' && +o.opacity > .05) out.push([n, b.left, b.top, b.right, b.bottom]); };
   for (const id of ids) { const e = document.getElementById(id); if (id != 'toast' || e.classList.contains('on')) add(id, e); }
   [...document.querySelectorAll('#marks .mk')].filter(e => +e.style.opacity > .05).forEach(e => add('sign ' + e.innerText.replace(/\\s+/g, ' '), e));
   const bad = []; for (const [i, a] of out.entries()) { if (!a[0].startsWith('sign') && (a[1] < -1 || a[2] < -1 || a[3] > innerWidth + 1 || a[4] > innerHeight + 1)) bad.push(a[0] + ' off the screen');
     for (const b of out.slice(i + 1)) if (a[1] < b[3] - 1 && a[3] > b[1] + 1 && a[2] < b[4] - 1 && a[4] > b[2] + 1 && !(a[0].startsWith('sign') && b[0].startsWith('sign')) && !(a[0] == 'mini' && b[0] == 'mapo')) bad.push(a[0] + ' on ' + b[0]); }
-  return [bad, out.map(a => a[0])]; }; 0"""
+  bad.push(...under()); return [bad, out.map(a => a[0])]; }; 0"""
 
 
 KNOWN = [      # map id, address, use and floors as the map or the owner has them (None: guessed); where one stands and looks at its front
@@ -1433,6 +1433,21 @@ def layout(sizes, mobile, langs=()):
     return run
 
 
+def badge(page):
+    """The host's badge in the lower right corner (needs BADGE=1) covers no button and no credit: title, map, album"""
+    check(page.evaluate("!!document.getElementById('nl-badge-frame')"), 'the badge is there')
+    out = harness.OUT / 'layout'; out.mkdir(parents=True, exist_ok=True)
+    for w, h, mobile in ((390, 844, True), (360, 640, True), (844, 390, True), (1280, 800, False)):
+        p = open_game(page.context.browser, page.url, width=w, height=h, mobile=mobile, start=False)
+        def look(name):
+            p.wait_for_timeout(250); r = p.evaluate('under()'); check(not r, f'{w} x {h}: {name}', r); p.screenshot(path=str(out / f'badge-{w}x{h}-{name.replace(" ", "-")}.png'))
+        for l in ('en', 'ru', 'kk'):
+            p.evaluate('l => setLang(l)', l); p.wait_for_timeout(100)
+            r = p.evaluate("() => { const g = document.getElementById('go').getBoundingClientRect(), c = document.querySelector('.credit').getBoundingClientRect(); return [g.top >= 0 && g.bottom <= innerHeight, c.bottom <= innerHeight]; }"); check(all(r), f'{w} x {h}, {l}: the start button and the credit are on the screen', r); look('title ' + l)
+        p.evaluate("() => { setLang('en'); G.start(); document.getElementById('title').hidden = true; adv(4); draw(); tap('mapo'); }"); look('map')
+        p.evaluate("() => { const q = points().find(q => q.id == 'opera'); G.travel.open(q); }"); look('map card'); p.context.close()
+
+
 # ---------- photo mode ----------
 PHOTO = """
 window.nums = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => ['number', 'boolean', 'string'].includes(typeof v) || (Array.isArray(v) && v.every(q => typeof q == 'number'))).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v]));
@@ -1618,14 +1633,14 @@ def photo_layout(page, sizes):
     for w, h, mobile in sizes:
         p = open_game(page.context.browser, page.url, width=w, height=h, mobile=mobile); p.evaluate(PHOTO)
         look = """ids => { const o = ids.flatMap(id => { const e = document.getElementById(id); if (!e) return [id + ' missing']; return id == 'phopts' ? [...e.querySelectorAll('button')].map(b => [b.textContent, b.getBoundingClientRect()]) : [[id, e.getBoundingClientRect()]]; }).filter(q => typeof q == 'string' || q[1].width), bad = o.filter(q => typeof q == 'string');
-          const l = o.filter(q => typeof q != 'string'); l.forEach(([a, p], i) => { if (p.left < -1 || p.top < -1 || p.right > innerWidth + 1 || p.bottom > innerHeight + 1) bad.push(a + ' off the screen'); for (const [b, q] of l.slice(i + 1)) if (p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1) bad.push(a + ' on ' + b); }); return [bad, l.length]; }"""
+          const l = o.filter(q => typeof q != 'string'); l.forEach(([a, p], i) => { if (p.left < -1 || p.top < -1 || p.right > innerWidth + 1 || p.bottom > innerHeight + 1) bad.push(a + ' off the screen'); for (const [b, q] of l.slice(i + 1)) if (p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1) bad.push(a + ' on ' + b); }); return [[...bad, ...under()], l.length]; }"""
         p.evaluate("() => { adv(4); draw(); tap('cam'); touch('phview', 'pointerdown', 1, 200, 200); touch('phview', 'pointerdown', 2, 200, 100); touch('phview', 'pointermove', 2, 200, 90); touch('phview', 'pointerup', 1, 0, 0); touch('phview', 'pointerup', 2, 0, 0); G.render(); }"); p.wait_for_timeout(400)
         r = p.evaluate(look, ['phx', 'phhint', 'phlevel', 'phopts', 'phstick', 'phshutter', 'phopen']); check(not r[0] and r[1] == 16, f'{w} x {h}: photo mode', r); p.screenshot(path=str(out / f'{w}x{h}-photo.png'))
         p.evaluate("async () => { navigator.canShare = () => true; navigator.share = async () => {}; await shoot(); await G.photo.state().keeping; document.getElementById('phsay').hidden = false; document.getElementById('phsay').textContent = 'This browser does not let the game keep photos (perhaps a private window). Share or save it now.'; }"); p.wait_for_timeout(300)
         r = p.evaluate(look, ['phimg', 'phsay', 'phonly', 'phshare', 'phsave', 'phdel']); check(not r[0] and r[1] == 6, f'{w} x {h}: the finished picture', r); p.screenshot(path=str(out / f'{w}x{h}-photo-done.png')); p.context.close()
 
 
-SECTIONS = {'photo': photo, 'photo-rides': photo_rides, 'photo-picture': photo_picture, 'photo-names': photo_names, 'photo-names-1992': photo_names, 'photo-album': photo_album, 'photo-layout': lambda page: photo_layout(page, [(390, 844, True), (360, 640, True), (1280, 800, False)]), 'photo-layout-sideways': lambda page: photo_layout(page, [(844, 390, True), (667, 375, True)]), 'layout-phone': layout([(390, 844), (360, 640)], True), 'layout-desktop': layout([(1280, 800), (1000, 600)], False), 'layout-sideways': layout([(844, 390)], True), 'joined': joined, 'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'map': travel_map, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-years': guide_years, 'two-minutes': two_minutes, 'tap': tap, 'offices': offices, 'marks': marks, 'guide-ways': guide_ways, 'guide-line': guide_line, 'guide-looks': guide_looks, 'words-phone': layout([(390, 844)], True, ('ru', 'kk')), 'names-2026': names(2026), 'names-2000': names(2000), 'names-1992': names(1992), 'languages': tongues, 'cards': cards, 'signs': signs}
+SECTIONS = {'photo': photo, 'photo-rides': photo_rides, 'photo-picture': photo_picture, 'photo-names': photo_names, 'photo-names-1992': photo_names, 'photo-album': photo_album, 'photo-layout': lambda page: photo_layout(page, [(390, 844, True), (360, 640, True), (1280, 800, False)]), 'photo-layout-sideways': lambda page: photo_layout(page, [(844, 390, True), (667, 375, True)]), 'layout-phone': layout([(390, 844), (360, 640)], True), 'layout-desktop': layout([(1280, 800), (1000, 600)], False), 'layout-sideways': layout([(844, 390)], True), 'badge': badge, 'joined': joined, 'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'map': travel_map, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-years': guide_years, 'two-minutes': two_minutes, 'tap': tap, 'offices': offices, 'marks': marks, 'guide-ways': guide_ways, 'guide-line': guide_line, 'guide-looks': guide_looks, 'words-phone': layout([(390, 844)], True, ('ru', 'kk')), 'names-2026': names(2026), 'names-2000': names(2000), 'names-1992': names(1992), 'languages': tongues, 'cards': cards, 'signs': signs}
 YEARS = {'metro-before': 2000, 'photo-names-1992': 1992, 'names-2000': 2000, 'names-1992': 1992}      # sections that need another year
 for year, parts in ((2026, 6), (2000, 2), (1992, 2)):      # about a minute each
     for i in range(parts):

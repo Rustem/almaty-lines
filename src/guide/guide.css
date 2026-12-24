@@ -309,7 +309,8 @@
   overflow-y: auto;
   touch-action: pan-y;
   margin: auto;
-  padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  padding: 14px 16px 16px;
+  border-bottom: var(--foot) solid var(--paper); /* not padding: what scrolls must not show there */
   border-radius: 20px 20px 0 0;
   background: var(--paper);
   box-shadow: 0 -4px 22px #0005;
