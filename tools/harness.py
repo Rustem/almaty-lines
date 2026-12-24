@@ -17,6 +17,7 @@ OUT = ROOT / 'tools' / 'out'
 MODULES = ROOT / 'node_modules'
 THREE = MODULES / 'three' / 'build' / 'three.min.js'
 GPU = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+if os.environ.get('ANGLE'): GPU = [f"--use-angle={os.environ['ANGLE']}", '--ignore-gpu-blocklist', '--enable-gpu']      # ANGLE=metal: a Mac's own graphics chip, much faster
 
 HELPERS = """
 G.stop = true;
