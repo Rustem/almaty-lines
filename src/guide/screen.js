@@ -118,11 +118,12 @@ export function point(a) {
   turned = a;
   e.firstChild.style.transform = `rotate(${a.toFixed(2)}rad)`;
 }
-/* room to break a long word between two syllables, for the narrow names under the dots */
-const VOWEL = '[aeiouyаеёиоуыэюяәіөұү]',
-  SYLLABLE = new RegExp(`(${VOWEL})(?=[^\\s\\-«»${VOWEL.slice(1, -1)}]${VOWEL})`, 'gi');
+/* room to break a long word between two syllables, for the narrow names under the dots: Pal-ace, School-children */
+const V = 'aeiouyаеёиоуыэюяәіөұү',
+  C = `[^\\s\\-«»hьъй${V}]`,
+  SYLLABLE = new RegExp(`[${V}](?=${C}[${V}])|[${V}]${C}(?=${C})`, 'gi');
 const soft = (t) =>
-  t.replace(/[^\s-]{11,}/g, (w) => w.replace(SYLLABLE, (v, a, i) => (i > 1 && i < w.length - 3 ? v + '\u00ad' : v)));
+  t.replace(/[^\s-]{11,}/g, (w) => w.replace(SYLLABLE, (v, i) => (i > 1 && i < w.length - 4 ? v + '\u00ad' : v)));
 let was = '';
 /* the strip: { kind, no, end, stops: [{ name, metro, off }] five at most, now: index of the next one, at: standing there } */
 export function strip(o) {

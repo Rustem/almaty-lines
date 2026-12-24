@@ -35,7 +35,10 @@ export function label(key, form = 'full', want = lang()) {
     one = a ? part(a[l], form) : '',
     two = b?.[l] ? part(b[l], form) : '';
   const second = two && two !== one ? tr(today ? 'today' : 'once', { n: two }, l) : '';
-  small.set(id, (o = { name: one || second, other: one ? second : '', once: second && two, known: !!a, lang: l }));
+  small.set(
+    id,
+    (o = { name: one || second, other: one ? second : '', today, once: second && two, known: !!a, lang: l }),
+  );
   return o;
 }
 export const nameOf = (key, form = 'short') => label(key, form).name;
@@ -43,11 +46,10 @@ export const nameOf = (key, form = 'short') => label(key, form).name;
 export function labels(keys, form = 'full') {
   const all = keys.map((k) => label(k, form));
   if (all.length === 1) return all[0];
-  const once = all.map((o) => o.once).filter(Boolean),
-    today = ERA.year < 2026;
+  const two = all.filter((o) => o.once);
   return {
     name: all.map((o) => o.name).join(' · '),
-    other: once.length ? tr(today ? 'today' : 'once', { n: once.join(' · ') }) : '',
+    other: two.length ? tr(two[0].today ? 'today' : 'once', { n: two.map((o) => o.once).join(' · ') }) : '',
   };
 }
 nameWith((key, form = 'full', l) => (table.places[key] ? label(key, form, l).name : '…')); // not there yet

@@ -67,7 +67,7 @@ until 2015. 9: Tashkentskaya. 17: Baitursynov and Satpaev. The table follows the
 
 19. **Where the lines ended, in 2000 and 1990-95.** We have the routes, but not what the boards said. _For now, the names of
     those places in those years._ In 1990-95: trolleybus 19 Green Bazaar to Ryskulov, 5 Alma-Ata-2 to Aksay-3, 1 Gorky Park to
-    Rovenskaya (Kozhabekov since 1997), tram 1 10A to Zhetysu, 4 Aksay to Talgarskaya (Kairbekov since 1997), 6 Orbita to
+    Rovenskaya (Kozhabekov since 1997), tram 1 Microdistrict 10A to Zhetysu, 4 Aksay to Talgarskaya (Kairbekov since 1997), 6 Orbita to
     Zhetysu, bus 2 Alma-Ata-1 to Gorny Gigant. In 2000: tram 4 Aksay to Zhetysu, 6 Orbita to Zhetysu, the others with
     today's names. Were any of these called something else, such as "Колхозный рынок" for Green Bazaar?
 20. **Language of the boards and signs.** _For now, all estimated: boards over the windscreen in Russian until 2000 and in

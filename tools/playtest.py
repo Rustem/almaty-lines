@@ -1225,7 +1225,7 @@ def cards(page):
     """Walking up to the front of every sight brings up its name, once; coming from the map does too"""
     r = page.evaluate("""async () => { const out = []; for (const l of LANDMARKS) { G.stamps = {}; G.p.top = false; if (l.top) continue;
         // from where one arrives by the map, straight at the building, until something is in the way
-        G.p.x = l.sx - (l.x - l.sx) * 3; G.p.z = l.sz - (l.z - l.sz) * 3; G.hud(); quiet(); G.go({sx: l.sx, sz: l.sz, yaw: l.yaw}); await G.settle(); G.p.yaw = Math.atan2(l.x - G.p.x, l.z - G.p.z);
+        G.p.x = -3000; G.p.z = -3000; G.hud(); quiet(); G.go({sx: l.sx, sz: l.sz, yaw: l.yaw}); await G.settle(); G.p.yaw = Math.atan2(l.x - G.p.x, l.z - G.p.z);
         let said = 0, d = 0; const tA = document.getElementById('tA'), on = document.getElementById('toast').classList; tA.textContent = '';
         for (let i = 0; i < 900 && !said; i++) { key('KeyW', 1); G.step(.05); if (i % 4 == 0) { G.hud(); if (on.contains('on') && tA.textContent == l.n) said = i + 1; } } key('KeyW', 0);
         out.push([l.id, said, Math.round(Math.hypot(G.p.x - l.sx, G.p.z - l.sz))]); } return out; }""")
@@ -1256,7 +1256,7 @@ def layout(sizes, mobile, langs=()):
     these languages, where no label may be cut off either"""
     def run(page):
         if mobile: page = open_game(page.context.browser, page.url, *sizes[0], mobile=True)
-        page.wait_for_function('G.guide.ready', timeout=60000); page.evaluate(SCENES)
+        page.wait_for_function('G.guide.ready', timeout=60000); page.evaluate(SCENES); page.evaluate(WORDS)
         out = harness.OUT / 'layout'; out.mkdir(parents=True, exist_ok=True)
         only = os.environ.get('SCENE', '').split('/') if os.environ.get('SCENE') else None
         for name in only or page.evaluate('Object.keys(SCENE)'):

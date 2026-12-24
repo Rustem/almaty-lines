@@ -15374,19 +15374,19 @@
           "to": null,
           "en": {
             "name": "Microdistrict 10A",
-            "short": "10A",
+            "short": "Microdistrict 10A",
             "status": "estimated",
             "source": "derived"
           },
           "ru": {
             "name": "10А микрорайон",
-            "short": "10А",
+            "short": "10А микрорайон",
             "status": "verified",
             "source": "ruwiki-list"
           },
           "kk": {
             "name": "10А ықшамауданы",
-            "short": "10А ы/а",
+            "short": "10А ықшамауданы",
             "status": "estimated",
             "source": "derived"
           },
