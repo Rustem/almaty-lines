@@ -2,15 +2,21 @@
    banner at the top edge while guiding, and the strip with the line on board. Everything is made once; afterwards only
    words change. What is in it is decided in index.js. */
 import { KINDS } from '../kinds.js';
+import { page, tr } from '../lang.js';
 import { $, badge, dye, el, say, seen } from '../ui.js';
 import './guide.css';
 
 export const ui = {};
 
+/* an element whose text page() of lang.js writes */
+function word(e, key) {
+  e.dataset.t = key;
+  return e;
+}
 export function buildScreen({ nearest, end, start, close }) {
   const hud = $('hud');
   ui.hud = hud;
-  ui.near = el('button', 'near', 'Nearest stop');
+  ui.near = word(el('button', 'near'), 'near');
   ui.near.onclick = nearest;
   $('mapo').after(ui.near);
 
@@ -22,7 +28,7 @@ export function buildScreen({ nearest, end, start, close }) {
   ui.gt = el('div', 'gt');
   ui.gs = el('div', 'gs');
   ui.stop = el('button', 'gx', '×');
-  ui.stop.setAttribute('aria-label', 'Stop guiding');
+  ui.stop.dataset.tLabel = 'guide.stop';
   ui.stop.onclick = end;
   const words = el('div', 'gw', ui.gt, ui.gs);
   words.setAttribute('role', 'status');
@@ -42,8 +48,9 @@ export function buildScreen({ nearest, end, start, close }) {
     row.append(li);
   }
   ui.nx = el('strong');
-  ui.nl = el('span', '', 'Next');
-  ui.strip = el('div', 'strip', el('div', 'shead', ui.no, ui.end, el('div', 'snext', ui.nl, ' ', ui.nx)), row);
+  ui.nl = el('span');
+  ui.no2 = el('small'); // the second name of the next stop, where there is room
+  ui.strip = el('div', 'strip', el('div', 'shead', ui.no, ui.end, el('div', 'snext', ui.nl, ' ', ui.nx, ui.no2)), row);
   ui.strip.hidden = true;
   hud.append(el('div', 'gtop', ui.strip, ui.banner));
 
@@ -51,16 +58,17 @@ export function buildScreen({ nearest, end, start, close }) {
   ui.title = el('h2');
   ui.sub = el('p');
   const x = el('button', 'shx', '×');
-  x.setAttribute('aria-label', 'Close');
+  x.dataset.tLabel = 'close';
   x.onclick = close;
   ui.rows = el('div', 'shr');
-  ui.go = el('button', 'shgo', 'Start');
+  ui.go = word(el('button', 'shgo'), 'start');
   ui.go.onclick = () => start(false);
-  ui.walk = el('button', 'shwalk', 'Walk instead');
+  ui.walk = word(el('button', 'shwalk'), 'walk.instead');
   ui.walk.onclick = () => start(true);
   ui.sheet = el('section', 'sheet', el('header', '', ui.title, x), ui.sub, ui.rows, el('div', 'shb', ui.walk, ui.go));
   ui.sheet.hidden = true;
   hud.append(ui.sheet);
+  page(hud);
 }
 /* rows of the sheet: { badges, title, sub, right, pick } */
 export function rows(l) {
@@ -110,26 +118,32 @@ export function point(a) {
   turned = a;
   e.firstChild.style.transform = `rotate(${a.toFixed(2)}rad)`;
 }
+/* room to break a long word between two syllables, for the narrow names under the dots */
+const VOWEL = '[aeiouyаеёиоуыэюяәіөұү]',
+  SYLLABLE = new RegExp(`(${VOWEL})(?=[^\\s\\-«»${VOWEL.slice(1, -1)}]${VOWEL})`, 'gi');
+const soft = (t) =>
+  t.replace(/[^\s-]{11,}/g, (w) => w.replace(SYLLABLE, (v, a, i) => (i > 1 && i < w.length - 3 ? v + '\u00ad' : v)));
 let was = '';
 /* the strip: { kind, no, end, stops: [{ name, metro, off }] five at most, now: index of the next one, at: standing there } */
 export function strip(o) {
   seen(ui.strip, !!o);
   ui.hud.classList.toggle('lined', !!o);
   if (!o) return;
-  const key = o.no + o.end + o.now + o.at + o.stops.map((s) => (s ? s.name + !!s.off : '')).join('|');
+  const key = tr('strip.next') + o.no + o.end + o.now + o.at + o.stops.map((s) => s.name + !!s.off).join('|');
   if (key === was) return;
   was = key;
   say(ui.no, o.no);
   dye(ui.no, o.kind);
   ui.strip.style.setProperty('--line', KINDS[o.kind].color);
   say(ui.end, '→ ' + o.end);
-  say(ui.nl, o.at ? 'Now at' : 'Next');
+  say(ui.nl, tr(o.at ? 'strip.now' : 'strip.next'));
   say(ui.nx, o.stops[o.now]?.name || '');
+  say(ui.no2, o.stops[o.now]?.other || '');
   ui.dots.forEach(({ li, n, m }, i) => {
     const s = o.stops[i];
     seen(li, !!s);
     if (!s) return;
-    say(n, s.name);
+    say(n, soft(s.name));
     seen(m, s.metro);
     li.className = (i < o.now ? 'past ' : i === o.now ? 'now ' : '') + (s.off ? 'off' : '');
   });

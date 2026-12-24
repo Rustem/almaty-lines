@@ -1,16 +1,20 @@
-/* Almaty Lines - street name plates on a post at the corners, in the names of the year shown.
+/* Almaty Lines - street name plates on a post at the corners, with the name of the year shown and nothing else: in
+   Russian for 1990-95, in Kazakh and Russian for 2000. Which languages they were in is ESTIMATED.
    Only for earlier years; today's plates belong to the street furniture of today. Plate colours are estimated. */
 import * as THREE from 'three';
 import { Batch, canvasTex } from './city.js';
 import { H, KERB, map, nearestRoad, net } from './map.js';
 import { on } from './world.js';
 import { YEAR, ERAS } from './era.js';
+import { signOf } from './names.js';
 
 const COLS = 2,
   ROWS = 48;
 let mat = null;
 const slot = new Map(), // street name -> place in the atlas
   posts = new Map(); // chunk -> [x, z, name along x, name along z]
+const words = (key) =>
+  [YEAR >= 1996 && signOf(key, 'kk'), signOf(key, 'ru')].filter((n, i, l) => n && l.indexOf(n) === i).join('  ·  ');
 export function planPlates() {
   if (YEAR >= ERAS[0].year) return;
   const all = [],
@@ -27,9 +31,9 @@ export function planPlates() {
         dz = e.p[k + q + 1] - e.p[k + 1],
         l = Math.hypot(dx, dz) || 1,
         r = nearestRoad(n.x + (dx / l) * 14, n.z + (dz / l) * 14, 5, (s) => s.s >= 0 && s.k !== 'pedestrian');
-      if (r) found[Math.abs(dx) > Math.abs(dz) ? 0 : 1] ??= [map.names[r.road.s][1], r.road.w];
+      if (r) found[Math.abs(dx) > Math.abs(dz) ? 0 : 1] ??= [words(map.names[r.road.s]), r.road.w];
     }
-    if (!found[0] || !found[1] || found[0][0] === found[1][0]) continue;
+    if (!found[0]?.[0] || !found[1]?.[0] || found[0][0] === found[1][0]) continue;
     const x = n.x + found[1][1] / 2 + 3,
       z = n.z - found[0][1] / 2 - 3;
     if (all.some((p) => Math.hypot(p[0] - x, p[1] - z) < 30)) continue;

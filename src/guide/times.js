@@ -3,19 +3,27 @@
 import { RATE, callsAt, fleet, paths, stops } from '../transport.js';
 import { cabins, KT } from '../koktobe.js';
 import { METRO } from '../metro/index.js';
-import { bare } from '../map.js';
+import { nameOf } from '../names.js';
 import { standing } from '../bikes.js';
 
 export const BOARD = 5; // seconds a vehicle surely stands with open doors (it halts for 9.5)
 
 /* ---------- places where one waits ---------- */
-/* one for each shelter, as on the stop card: { x, z, name, stops } */
+/* one for each shelter, as on the stop card: { x, z, stop: the one the shelter belongs to, stops } */
 export const groups = [];
 const home = new Map();
 export function gather() {
   for (const s of stops) {
     if (s.group[0] !== s) continue;
-    const g = { x: s.sx, z: s.sz, name: bare(s.name), stops: s.group };
+    const g = {
+      x: s.sx,
+      z: s.sz,
+      stop: s,
+      stops: s.group,
+      get name() {
+        return s.name;
+      },
+    };
     groups.push(g);
     for (const q of s.group) home.set(q, g);
   }
@@ -35,7 +43,7 @@ export const groupOf = (s) => home.get(s);
 
 /* seconds on board from one stop of a line to another */
 export const rideTime = (path, a, b) => (((b.T - a.T) % path.round) + path.round) % path.round;
-export const lineName = (path) => `${path.S.kind.toLowerCase()} ${path.S.no}`;
+export const lineName = (path) => path.low;
 
 /* ---------- when does it leave? ---------- */
 /* seconds until each vehicle stops here, soonest first: from the list behind departures(), so that guide and stop card say the same */
@@ -70,7 +78,7 @@ export function metroTime(a, b) {
   for (let k = a; k !== b; k += d) t += run(Math.abs(S[k + d].s - S[k].s)) + STOP;
   return t;
 }
-export const metroEnd = (dir) => METRO.LINE.ends[dir].name.en;
+export const metroEnd = (dir) => nameOf(METRO.LINE.ends[dir].key);
 
 /* ---------- gondola, bicycles ---------- */
 export const gondola = () => ({

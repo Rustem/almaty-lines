@@ -6,6 +6,8 @@ import { groundAt, hold, on, pushOut } from './world.js';
 import { buildCars as carsOn, carMesh, cars, crossing, updateCars as moveCars } from './streets.js';
 import { rnd, rr, pick, Batch, canvasTex, solid } from './city.js';
 import { stands } from './era.js';
+import { tr } from './lang.js';
+import { label, nameOf, signOf } from './names.js';
 import { KINDS, inkOf } from './kinds.js';
 import { CLOTH, HAIR, MAXPAX, SKIN, showCrowd, slideDoors, vehicleMesh, VMat } from './vehicles.js';
 import { YEAR } from './era.js';
@@ -14,9 +16,9 @@ import { carThen, paintWhite } from './cars-then.js';
 
 // colours are for the map, signs and shelters; the vehicles themselves are in vehicles.js
 const LINES = {
-  tram: { kind: 'Tram', color: KINDS.tram.color, vmax: 11.5, acc: 1.0 },
-  trolley: { kind: 'Trolleybus', color: KINDS.trolley.color, vmax: 11.5, acc: 1.3 },
-  bus: { kind: 'Bus', color: KINDS.bus.color, vmax: 12, acc: 1.15 },
+  tram: { color: KINDS.tram.color, vmax: 11.5, acc: 1.0 },
+  trolley: { color: KINDS.trolley.color, vmax: 11.5, acc: 1.3 },
+  bus: { color: KINDS.bus.color, vmax: 12, acc: 1.15 },
 };
 
 /* Places for a stop's sign, in metres along the kerb. Where the usual spot hits a car park, a side road or an aryk,
@@ -33,7 +35,7 @@ class Path {
       pts = L.p;
     this.line = L.mode;
     this.poles = L.poles || [];
-    this.name = `${S.kind} ${L.no}`;
+    this.no = L.no;
     this.p = [];
     let carry = 0;
     for (let i = 0; i < pts.length; i += 2) {
@@ -84,20 +86,29 @@ class Path {
       return {
         out,
         posts,
-        name: n[2] || n[1] || n[0] || 'Stop',
-        kk: n[0],
-        ru: n[1],
+        key: n, // in data/facts/names.json
+        get name() {
+          return nameOf(n);
+        },
+        /* the second name: "once Lenin", "today Dostyk" */
+        get other() {
+          return label(n, 'short').other;
+        },
         s: i,
         x: this.p[i][0],
         z: this.p[i][1],
         yaw: this.dir(i),
-        to: this.bound(i),
+        end: this.bound(i),
+        get to() {
+          return nameOf(this.end);
+        },
         wait: 2 + ((rnd() * 5) | 0),
         path: this,
       };
     });
-    const ends = (L.ends || [this.stops[0], this.stops[this.stops.length >> 1]].map((q) => q?.kk || q?.name || '')).map(
-      (q) => q.toUpperCase().replace(/ (КӨШЕСІ|ДАҢҒЫЛЫ)$/, ''),
+    // the board over the windscreen: Kazakh today, Russian in the earlier years (ESTIMATED), as far as the name is known
+    const ends = this.heads.map(([k]) =>
+      ((YEAR >= 2026 && signOf(k, 'kk', 'short')) || signOf(k, 'ru', 'short')).toUpperCase(),
     );
     this.S = {
       ...S,
@@ -107,7 +118,14 @@ class Path {
       n: Math.max(3, Math.round(N / (L.headway_min ? 2 * APART : APART))), // not more often than a source allows
     };
   }
-  /* the end of the line that a vehicle at metre `s` is bound for */
+  /* "Tram 4", and inside a sentence "tram 4" */
+  get name() {
+    return tr('line.' + this.line, { n: this.no });
+  }
+  get low() {
+    return tr('low.' + this.line, { n: this.no });
+  }
+  /* the end of the line that a vehicle at metre `s` is bound for, as the key of its name */
   bound(s) {
     return this.heads.reduce((a, b) => (this.ahead(s, b[1]) < this.ahead(s, a[1]) ? b : a))[0];
   }
@@ -489,7 +507,9 @@ function buildLineside(world, M) {
     B.cyl('plain', px, 0, pz, 0.045, 3, '#d8dbdc', 6);
     s.signX = px;
     s.signZ = pz;
-    const key = s.path.line + s.path.S.no + (s.kk || s.name),
+    const key = s.path.line + s.path.S.no + s.key,
+      // in the languages of the street, one line where both are spelled alike
+      words = [...new Set([signOf(s.key, 'kk', 'short'), signOf(s.key, 'ru', 'short')])].filter(Boolean),
       paint = () =>
         canvasTex(
           256,
@@ -504,8 +524,8 @@ function buildLineside(world, M) {
             g.textAlign = 'center';
             g.fillText({ tram: 'T', trolley: 'Ш', bus: 'A' }[s.path.line] + s.path.S.no, W / 2, 76);
             g.fillStyle = '#1c1c1c';
-            g.font = '700 25px "Golos Text",Arial';
-            g.fillText(s.kk || s.name, W / 2, 132, 244);
+            g.font = `700 ${words.length > 1 ? 24 : 27}px "Golos Text",Arial`;
+            words.forEach((t, i) => g.fillText(t, W / 2, words.length > 1 ? 118 + i * 29 : 135, 244));
           },
           false,
         );
@@ -534,7 +554,7 @@ function buildLineside(world, M) {
 /* Zhetysu terminus: a low platform of cracked slabs beside the loop, as in the photo of 2008-09. Which side it stood on
    and its length are estimated. */
 function zhetysuPlatform(B) {
-  const s = stops.find((q) => q.path.line === 'tram' && q.ru === 'Жетысу');
+  const s = stops.find((q) => q.path.line === 'tram' && q.key === 'zhetysu-terminus');
   if (!s) return;
   const p = s.path;
   for (let i = -8; i < 9; i++) {
@@ -548,19 +568,12 @@ function zhetysuPlatform(B) {
 const poles = [],
   linePoles = [], // every post beside the lines, wire poles and signs: [x, z]
   blank = new THREE.MeshLambertMaterial({ color: 0xfffdf5 }),
-  // front and back of a stop sign in one mesh
+  // a stop sign: a flat box around its pole, so that the pole never shows through; the rim has the colour of the line
   signGeo = (() => {
-    const f = new THREE.PlaneGeometry(1.1, 0.69),
-      g = new THREE.BufferGeometry(),
-      join = (k, n, m) => {
-        const a = f.attributes[k].array;
-        g.setAttribute(k, new THREE.Float32BufferAttribute([...a, ...[...a].map((v, i) => v * m[i % n])], n));
-      };
-    join('position', 3, [-1, 1, -1]);
-    join('normal', 3, [-1, 1, -1]);
-    join('uv', 2, [1, 1]);
-    const ix = [...f.index.array];
-    g.setIndex([...ix, ...ix.map((i) => i + 4)]);
+    const g = new THREE.BoxGeometry(1.1, 0.69, 0.1),
+      uv = g.attributes.uv;
+    for (let i = 0; i < 16; i++) uv.setXY(i, 0.03, 0.95);
+    g.clearGroups();
     return g;
   })();
 /* arrivals: seconds until each vehicle reaches a stop, from its distance, the stops on the way and
@@ -618,8 +631,12 @@ function comingIn(v, s, time) {
   }
   return t + d / V;
 }
-const waitText = (t) =>
-  t < 1 ? 'here now' : t < 55 ? `${Math.max(5, Math.round(t / 5) * 5)} s` : `${Math.round(t / 60) || 1} min`;
+const waitText = (t, l) =>
+  t < 1
+    ? tr('here.now', 0, l)
+    : t < 55
+      ? tr('s', { n: Math.max(5, Math.round(t / 5) * 5) }, l)
+      : tr('min', { n: Math.round(t / 60) || 1 }, l);
 /* The stop within `r` metres of x, z with every line that calls there, the soonest first; null if there is none.
    { name, x, z, yaw, stops, lines: [{ mode, no, name, to, waits: [seconds, 0 for open doors], stop }] }
    Signs that share a shelter are one stop, for the card, the lit board, the guide and the map alike. */
@@ -639,6 +656,7 @@ function callsAt(q) {
   const h = q.group[0];
   return {
     name: h.name,
+    other: h.other,
     x: h.sx,
     z: h.sz,
     yaw: h.yaw,

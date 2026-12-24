@@ -6,6 +6,7 @@ import doors from '../../data/facts/metro-entrances.json';
 import { clamp, lerp } from '../math.js';
 import { YEAR } from '../era.js';
 import { net } from '../map.js';
+import { metroKey, signOf } from '../names.js';
 
 export const DWELL = 20, // seconds at a platform (real about 30, estimated)
   VMAX = 16.7, // 60 km/h
@@ -89,6 +90,12 @@ function runAt(d, t) {
   return [(ACC * ta * ta) / 2 + v * (t - ta), v];
 }
 
+/* a station's key in data/facts/names.json, and its name as on the signs, which are in three languages */
+export function named(f) {
+  const key = metroKey(f.name.kk),
+    n = (l, form) => signOf(key, l, form);
+  return { key, n: { kk: n('kk', 'full'), ru: n('ru', 'full'), en: n('en', 'full') } };
+}
 /* trackCentre: { station name: metres from the platform's middle to the track } */
 export function buildLine(trackCentre) {
   const a = facts.stations[0],
@@ -107,7 +114,7 @@ export function buildLine(trackCentre) {
     const [x, z] = CENTRE[f.name.en];
     return {
       k,
-      n: f.name,
+      ...named(f),
       f,
       x,
       z,
@@ -120,7 +127,7 @@ export function buildLine(trackCentre) {
   LINE.at0 = S[0].s;
   for (const s of S) s.s -= LINE.at0;
   LINE.len = S[S.length - 1].s;
-  LINE.ends = { 1: ALL[ALL.length - 1], '-1': ALL[0] };
+  LINE.ends = { 1: named(ALL[ALL.length - 1]), '-1': named(ALL[0]) };
   // one round trip
   segs = [];
   T = 0;
@@ -203,5 +210,3 @@ export function arrivals(k, dir, time) {
   }
   return out.sort((a, b) => a - b);
 }
-export const minutes = (t) =>
-  t < 1 ? 'now' : t < 55 ? `${Math.max(5, Math.round(t / 5) * 5)} s` : `${Math.max(1, Math.round(t / 60))} min`;

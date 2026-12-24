@@ -4,7 +4,9 @@
    when the view leaves it or has come to rest at another zoom; the points and the player are drawn over it each time.
    Sizes are CSS pixels, places metres; v.k is pixels per metre. */
 import { KINDS, inkOf } from './kinds.js';
-import { bare, map, nameOf } from './map.js';
+import { map } from './map.js';
+import { LANGS, onLang, tr } from './lang.js';
+import { everyName, label as named } from './names.js';
 import { clamp } from './math.js';
 import { fleet, paths } from './transport.js';
 import { METRO } from './metro/index.js';
@@ -248,7 +250,7 @@ function regroup(force) {
 }
 
 /* ---------- the painted city ---------- */
-let names; // of the streets, longest first: { s, t, wide, len, dir, roads }
+let names; // of the streets, longest first: { key, n, t, wide, len, dir, roads }
 function prepare() {
   if (names) return;
   const by = new Map();
@@ -261,7 +263,8 @@ function prepare() {
       r.box[3] = Math.max(r.box[3], r.p[i + 1]);
     }
     if (r.s < 0) continue;
-    const q = by.get(r.s) || by.set(r.s, { s: r.s, len: 0, wide: 0, ux: 0, uz: 0, roads: [] }).get(r.s);
+    const key = map.names[r.s], // the map spells some streets in two ways: they are one here
+      q = by.get(key) || by.set(key, { s: r.s, key, len: 0, wide: 0, ux: 0, uz: 0, roads: [] }).get(key);
     q.roads.push(r);
     for (let i = 0; i + 3 < r.p.length; i += 2) {
       let dx = r.p[i + 2] - r.p[i],
@@ -276,11 +279,20 @@ function prepare() {
   }
   names = [...by.values()].sort((a, b) => b.len - a.len);
   for (const q of names) {
-    q.t = bare(nameOf(q.s).en);
     q.wide /= q.len || 1;
     const l = Math.hypot(q.ux, q.uz) || 1;
     q.ux /= l;
     q.uz /= l;
+  }
+  spell();
+}
+/* the words on the map, in the language chosen: the large name; where only today's is known, that one in grey */
+function spell() {
+  for (const q of names || []) {
+    const n = named(q.key, 'short');
+    q.n = named(q.key);
+    q.t = n.known ? n.name : n.once;
+    q.w = undefined;
   }
 }
 /* the length of a street that lies within r of x, z keeps to this name */
@@ -442,7 +454,7 @@ function label(g, X, Z, { x0, x1, z0, z1, k }) {
           g.lineWidth = 3.5;
           g.strokeStyle = '#fbf7ec';
           g.strokeText(q.t, 0, 0);
-          g.fillStyle = '#2b3338';
+          g.fillStyle = q.n.known ? '#2b3338' : '#7c8588';
           g.fillText(q.t, 0, 0);
           g.restore();
         }
@@ -675,7 +687,7 @@ function look(x, z, k) {
 }
 
 /* ---------- the card ---------- */
-const far = (p) => `${metres(Math.hypot(p.x - K.G.p.x, p.z - K.G.p.z))} away`.replaceAll(' ', '\u00a0');
+const far = (p) => tr('map.away', { d: metres(Math.hypot(p.x - K.G.p.x, p.z - K.G.p.z)) }).replaceAll(' ', '\u00a0');
 function icon(p) {
   const s = face(p),
     c = el('canvas');
@@ -690,7 +702,11 @@ function icon(p) {
 function entry(p) {
   const b = el('button', '.pt'),
     t = el('span');
-  t.append(el('b', '', p.name), el('small', '', `${what(p, K.G)} · ${far(p)}`));
+  t.append(
+    el('b', '', p.name),
+    ...(p.other ? [el('small', '.other', p.other)] : []),
+    el('small', '', `${what(p, K.G)} · ${far(p)}`),
+  );
   b.append(icon(p), t);
   b.onclick = () => {
     find('');
@@ -698,7 +714,6 @@ function entry(p) {
   };
   return b;
 }
-const LEAVING = { tram: 'tram', trolley: 'trolleybus', bus: 'bus' };
 function pick(p, several) {
   const c = $('mapcard'),
     { G } = K;
@@ -707,24 +722,32 @@ function pick(p, several) {
   c.hidden = !p && !several;
   if (several) {
     const [a, ...more] = several,
-      same = a.st ? `${a.st.n.en} metro` : more.every((p) => p.name === a.name) ? a.name : '';
-    c.replaceChildren(el('h3', '', same || `${several.length} places here`), ...several.map(entry));
+      same = a.st
+        ? tr('metro.station', { n: named(a.st.key).name })
+        : more.every((p) => p.name === a.name)
+          ? a.name
+          : '';
+    c.replaceChildren(el('h3', '', same || tr('map.many', { n: several.length })), ...several.map(entry));
   }
   if (p) {
-    const go = el('button', '.pri', 'Go here'),
-      way = el('button', '', 'Take me there'),
+    const go = el('button', '.pri', tr('map.go')),
+      way = el('button', '', tr('map.way')),
       two = el('div', '.two', go, way),
       head = el('div', '.head'),
       t = el('div');
-    t.append(el('h3', '', p.name), el('p', '', `${what(p, G)} · ${far(p)}`));
+    t.append(
+      el('h3', '', p.name),
+      ...(p.other ? [el('p', '.other', p.other)] : []),
+      el('p', '', `${what(p, G)} · ${far(p)}`),
+    );
     head.append(icon(p), t);
     go.id = 'mapgo';
     way.id = 'mapway';
     way.hidden = !G.guide?.knows(p);
     c.replaceChildren(head);
     if (p.text) c.append(el('p', '.about', p.text));
-    const riding = G.ride ? LEAVING[G.ride.v.kind] : G.gon ? 'gondola' : METRO.ride ? 'train' : G.bike ? 'bicycle' : '';
-    if (riding) c.append(el('p', '.about', G.bike ? 'What you ride stays here.' : `You will leave the ${riding}.`));
+    const riding = G.ride ? G.ride.v.kind : G.gon ? 'gondola' : METRO.ride ? 'train' : G.bike ? 'bike' : '';
+    if (riding) c.append(el('p', '.about', tr('map.leave.' + riding)));
     c.append(two);
     go.onclick = () => {
       close();
@@ -776,18 +799,7 @@ export const fold = (t) =>
     .replace(/(.)\1+/g, '$1')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
-let index,
-  former = null; // { today's Russian name: [last year of the old one, its Russian and English] } from the facts about years
-async function loadFormer() {
-  former = {};
-  try {
-    const r = await fetch('data/eras.json');
-    if (r.ok) former = (await r.json()).s;
-  } catch (e) {} // the search then knows a few old names less
-  index = null;
-  if (open && $('mapq').value.trim()) find($('mapq').value);
-}
-const onceBy = (ru) => (former?.[(ru || '').toLowerCase()] || []).slice(1);
+let index;
 function results(text) {
   prepare();
   const q = fold(text);
@@ -797,13 +809,14 @@ function results(text) {
       .filter((p) => !p.row)
       .map((p) => ({
         p,
-        w: [p.name, ...p.aka, ...onceBy(p.ru), ...(p.lines || []).map((l) => `${KINDS[l.kind].label} ${l.no}`)],
+        // every name it has or had, and the line, all in every language
+        w: [
+          ...p.aka(),
+          p.name,
+          ...(p.lines || []).flatMap((l) => Object.keys(LANGS).map((k) => tr('line.' + l.kind, { n: l.no }, k))),
+        ],
       })),
-    ...names.map((s) => {
-      const n = nameOf(s.s),
-        old = onceBy(n.ru);
-      return { s, n, old: old[1], w: [n.en, n.ru, n.kk, map.names[s.s][3], n.now, ...old].filter(Boolean) };
-    }),
+    ...names.map((s) => ({ s, w: everyName(s.key) })),
   ].map((o) => ({ ...o, w: o.w.map(fold) }));
   const out = [];
   for (const o of index) {
@@ -825,11 +838,7 @@ function results(text) {
         Math.min(9, Math.hypot(at.x - K.G.p.x, at.z - K.G.p.z) / 700),
     });
   }
-  // the map has some streets twice, spelled alike
-  return out
-    .sort((a, b) => a.c - b.c)
-    .filter((o, i, l) => o.p || l.findIndex((q) => q.n?.en === o.n.en) === i)
-    .slice(0, 12);
+  return out.sort((a, b) => a.c - b.c).slice(0, 12);
 }
 /* the corner of a street closest to the player */
 function nearest(s) {
@@ -857,14 +866,11 @@ function find(text) {
       if (o.p) return entry(o.p);
       const b = el('button', '.pt'),
         t = el('span'),
-        n = o.n;
+        n = o.s.n;
       t.append(
-        el('b', '', n.en),
-        el(
-          'small',
-          '',
-          `Street${n.now ? ` · today ${n.now}` : o.old || n.old ? ` · once ${o.old || n.old}` : ''} · ${far(o.at)}`,
-        ),
+        el('b', '', n.name),
+        ...(n.other ? [el('small', '.other', n.other)] : []),
+        el('small', '', `${tr('map.street')} · ${far(o.at)}`),
       );
       b.append(el('i', '.st'), t);
       b.onclick = () => {
@@ -877,8 +883,7 @@ function find(text) {
       return b;
     }),
   );
-  if (!l.length)
-    box.replaceChildren(el('p', '', 'Nothing by that name. Try a street, a sight or a line, such as “tram 4”.'));
+  if (!l.length) box.replaceChildren(el('p', '', tr('map.nothing')));
 }
 /* on a wide screen the panel lists what is on the map just now, nearest to the middle first */
 function nearby() {
@@ -951,6 +956,11 @@ export const TRAVEL = {
     $('mapout').onclick = () => zoom(1 / 1.6);
     $('mapq').oninput = (e) => find(e.target.value);
     addEventListener('resize', size);
+    onLang(() => {
+      index = null;
+      spell();
+      if (open) close(); // it is opened again in the new language
+    });
     // a font that comes late changes the width of the names
     document.fonts?.addEventListener?.('loadingdone', () => {
       sprites.clear();
@@ -969,7 +979,6 @@ export const TRAVEL = {
     street = null;
     $('mapq').value = '';
     $('map').classList.remove('finding');
-    if (!former) loadFormer();
     buttons();
     pick(null);
     size();
@@ -998,7 +1007,7 @@ export const TRAVEL = {
   view: v,
   groups: () => groups.map((q) => ({ x: px(q.p.x), z: pz(q.p.z), n: q.all.length, one: q.one, id: q.p.id })),
   look: (x, z, k) => (look(x, z, k), repaint()),
-  results: (t) => results(t).map((o) => o.p?.name || o.n.en),
+  results: (t) => results(t).map((o) => o.p?.name || o.s.n.name),
   paint,
   draw,
 };

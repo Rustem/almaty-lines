@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { MAXPAX, vehicleMats } from './vehicles.js';
 import { clamp, lerp } from './math.js';
 import { rnd, rr, Batch, canvasTex, rt, U, makeMaterials } from './city.js';
-import { H, KERB, map, nearestRoad, net, streetName } from './map.js';
+import { H, KERB, map, nearestRoad, net, streetAt } from './map.js';
+import { langButtons, onLang, setLang, tr } from './lang.js';
+import { label, nameOf, signOf } from './names.js';
 import { City, hash, lookup, onSurface } from './chunks.js';
 import { addFacades, chimney } from './facades.js';
 import { W, groundAt, hold as keepIn, on, onPad, pushOut, solid } from './world.js';
@@ -27,10 +29,10 @@ import {
   weather,
 } from './light.js';
 import { facades, pavedOver, placeLandmarks, settleLandmarks } from './landmarks/index.js';
-import { PLACES } from './places.js';
+import { nearSight, sightsNow } from './places.js';
 import { KINDS } from './kinds.js';
-import { $, dye, say, seen } from './ui.js';
-import { ERA, ERAS, THEN, YEAR, arrive, eraButtons, placesThen } from './era.js';
+import { $, dye, say, seen, speed } from './ui.js';
+import { ERA, ERAS, THEN, YEAR, arrive, eraButtons } from './era.js';
 import {
   linePoles,
   paths,
@@ -80,7 +82,8 @@ import { arriveAt, connectArrivals, faultAt } from './arrive.js';
 import { TRAVEL, points } from './travelmap.js';
 import { buildGuide, guide } from './guide/index.js';
 
-const LANDMARKS = placesThen(PLACES);
+const LANDMARKS = sightsNow(),
+  OLD = KT.old ? '.old' : ''; // the cable car before the gondola has other words
 {
   const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   const FAR = touch ? 620 : 820;
@@ -710,7 +713,6 @@ const LANDMARKS = placesThen(PLACES);
   /* ---------- time of day ---------- */
   const TOD = [
     {
-      n: 'Morning',
       top: '#4f8fd0',
       hor: '#dfe3dc',
       sun: '#ffe6bd',
@@ -725,7 +727,6 @@ const LANDMARKS = placesThen(PLACES);
       ex: 1,
     },
     {
-      n: 'Afternoon',
       top: '#2f78c8',
       hor: '#cfe0ea',
       sun: '#fff3de',
@@ -740,7 +741,6 @@ const LANDMARKS = placesThen(PLACES);
       ex: 1,
     },
     {
-      n: 'Golden hour',
       top: '#4a78ae',
       hor: '#f3c79a',
       sun: '#ffb268',
@@ -755,7 +755,6 @@ const LANDMARKS = placesThen(PLACES);
       ex: 1.05,
     },
     {
-      n: 'Night',
       top: '#0a1330',
       hor: '#2c3556',
       sun: '#9db4ea',
@@ -781,7 +780,8 @@ const LANDMARKS = placesThen(PLACES);
       for (const q in t) cur[q] = t[q].isColor ? t[q].clone() : t[q];
       applyLight();
     }
-    $('tod').textContent = t.n;
+    $('tod').dataset.t = 'tod.' + TOD.indexOf(t);
+    $('tod').textContent = tr($('tod').dataset.t);
   }
   placeSun(TOD);
   const NIGHTLY = (n) => clamp((n - 0.3) / 0.6, 0, 1),
@@ -1247,12 +1247,7 @@ const LANDMARKS = placesThen(PLACES);
     };
     nearC = null;
     p.mx = p.mz = 0;
-    toast(
-      `Kok-Tobe ${KT.name}`,
-      c.o.end === 'A'
-        ? 'Up to the hill. Turn round to see the city open up.'
-        : 'Down to the city and the Palace of the Republic.',
-    );
+    toast(tr('gondola' + OLD), tr(c.o.end === 'A' ? 'gondola.up' : 'gondola.down'));
     G.sound('ding');
   }
   function leaveCabin() {
@@ -1301,7 +1296,7 @@ const LANDMARKS = placesThen(PLACES);
     G.p.z = z;
     if (o.end && o.end !== r.from && !r.told) {
       r.told = 1;
-      toast(o.end === 'B' ? 'Kok-Tobe' : 'Lower station', 'Tap Step out, or stay in for the ride back.');
+      toast(o.end === 'B' ? nameOf('koktobe') : tr('gondola.lower'), tr('gondola.at'));
       G.sound('ding');
     }
   }
@@ -1383,12 +1378,7 @@ const LANDMARKS = placesThen(PLACES);
     };
     p.mx = p.mz = 0;
     v.req = null;
-    toast(
-      `On board ${v.path.name}`,
-      touch
-        ? 'Walk around with the stick. Sit down, or look out of the windows.'
-        : 'WASD to walk around inside, C to sit.',
-    );
+    toast(tr('aboard', { n: v.path.low }), tr(touch ? 'aboard.touch' : 'aboard.keys'));
     if (!G.rides[v.kind]) {
       G.rides[v.kind] = 1;
       save();
@@ -1424,7 +1414,8 @@ const LANDMARKS = placesThen(PLACES);
     v.hide = null;
     v.showPax();
     G.ride = null;
-    toast(streetName(p.x, p.z)?.en || 'Almaty', 'You are out. Wave down any tram, trolleybus or bus to ride again.');
+    const here = label(streetAt(p.x, p.z) || 'city');
+    toast(here.name, tr('out'), undefined, here.other);
   }
   /* the button walks you out through the nearest door */
   function leave() {
@@ -1491,12 +1482,7 @@ const LANDMARKS = placesThen(PLACES);
     r.pitch = -0.1; // the road, and the top of the dashboard
     r.ease = 0.8;
     r.v.takeOver();
-    toast(
-      `You are driving ${r.v.path.name}`,
-      r.v.free
-        ? 'Steer freely. Stop at the green A signs and open the doors.'
-        : 'Stop at each sign and open the doors to pick people up.',
-    );
+    toast(tr('driving', { n: r.v.path.low }), tr(r.v.free ? 'driving.free' : 'driving.line'));
   }
   function leaveCab() {
     const r = G.ride,
@@ -1507,7 +1493,7 @@ const LANDMARKS = placesThen(PLACES);
     r.lz = v.S.L / 2 - 2.95;
     r.ease = 0.8;
     r.yaw = 0;
-    toast('Autopilot back on', `Next: ${v.next.name}`);
+    toast(tr('autopilot'), tr('next', { n: v.next.name }));
   }
   /* the driver holds the doors a little for someone in the doorway or hurrying to it */
   G.atDoor = (v) => {
@@ -1528,7 +1514,7 @@ const LANDMARKS = placesThen(PLACES);
   };
   G.halt = (v) => {
     G.sound('door', v);
-    if (G.ride?.v === v) toast('Doors open', 'The driver let you out here. Walk through a door, or stay on.');
+    if (G.ride?.v === v) toast(tr('doors.open'), tr('doors.here'));
   };
   let nearV = null,
     nearB = null,
@@ -1539,7 +1525,7 @@ const LANDMARKS = placesThen(PLACES);
     if (METRO.inside) return METRO.act(i);
     const r = G.ride;
     if (G.gon) {
-      if (i === 0) G.gon.c.o.end ? leaveCabin() : toast('Enjoy the view', 'You can step out at the next station.');
+      if (i === 0) G.gon.c.o.end ? leaveCabin() : toast(tr('gondola.view'), tr('gondola.view.text'));
       return;
     }
     if (G.bike) {
@@ -1558,15 +1544,11 @@ const LANDMARKS = placesThen(PLACES);
     if (i === 0) {
       const v = r.v;
       if (v.door > 0.5) leave();
-      else if (r.drive)
-        toast(Math.abs(v.v) > 0.4 ? 'Still moving' : 'Doors are closed', 'Stop and open the doors first.');
-      else if (v.dwell > 0) toast('Doors are closing', 'Ask again in a moment.');
+      else if (r.drive) toast(tr(Math.abs(v.v) > 0.4 ? 'moving' : 'doors.closed'), tr('doors.first'));
+      else if (v.dwell > 0) toast(tr('doors.closing'), tr('doors.again'));
       else {
         v.req = 'ask';
-        toast(
-          'The driver heard you',
-          v.path.ahead(v.s, v.next.s) < 40 ? `Stopping at ${v.next.name}.` : 'Stopping as soon as it is safe.',
-        );
+        toast(tr('heard'), v.path.ahead(v.s, v.next.s) < 40 ? tr('heard.at', { n: v.next.name }) : tr('heard.soon'));
         G.sound('ding');
       }
     }
@@ -1582,12 +1564,7 @@ const LANDMARKS = placesThen(PLACES);
   function mount(o) {
     take(o, G);
     nearB = null;
-    toast(
-      o.k === 'scooter' ? 'Electric scooter' : o.k === 'city' ? 'City bicycle' : 'Bicycle',
-      touch
-        ? 'Stick up to go, down to brake, sideways to steer. Leave it anywhere.'
-        : 'W to go, S to brake, A and D to steer, B for the bell. E to get off anywhere.',
-    );
+    toast(tr('on.' + o.k), tr(touch ? 'on.touch' : 'on.keys'));
     if (!G.rides[o.k]) {
       G.rides[o.k] = 1;
       save();
@@ -1597,7 +1574,7 @@ const LANDMARKS = placesThen(PLACES);
     const b = G.bike,
       free = !look && G.time - (b.looked ?? -9) > 1.2;
     if (rideBike(dt, G, cam, free) === 'off' && leaveBike(G) === 'docked') {
-      toast('Back in the docking station', '');
+      toast(tr('docked'), '');
       G.sound('ding');
     }
   }
@@ -1605,7 +1582,7 @@ const LANDMARKS = placesThen(PLACES);
     const r = G.ride;
     if (!r?.drive) return;
     const v = r.v;
-    if (Math.abs(v.v) > 0.4) return toast('Doors stay shut while moving', '');
+    if (Math.abs(v.v) > 0.4) return toast(tr('doors.shut'), '');
     v.v = 0;
     v.doorT = v.doorT ? 0 : 1;
     if (!v.doorT) return; // shutting is heard by itself, in sound.js
@@ -1628,7 +1605,7 @@ const LANDMARKS = placesThen(PLACES);
             s = q;
           }
         }
-    if (!s) return toast('No stop here', 'Look for the coloured sign on a pole.');
+    if (!s) return toast(tr('nostop'), tr('nostop.text'));
     if (s === v.served) return;
     v.served = s;
     const off = Math.min(v.pax, 1 + ((rnd() * 3) | 0)),
@@ -1638,7 +1615,7 @@ const LANDMARKS = placesThen(PLACES);
     const neat = m < 2.5;
     G.fares += on * (neat ? 2 : 1);
     setTimeout(() => v.showPax(), 700);
-    toast(s.name, `${on} on, ${off} off.${neat ? ' Perfect stop, double fares!' : ''}`);
+    toast(s.name, tr(neat ? 'served.neat' : 'served', { on, off }));
     G.sound('ding');
     save();
   }
@@ -1650,12 +1627,12 @@ const LANDMARKS = placesThen(PLACES);
   G.arrive = (v, s) => {
     G.sound('door', v);
     if (G.ride?.v === v) {
-      toast(s.name, 'Doors open. Walk out, or stay on.');
+      toast(s.name, tr('doors.stop'), undefined, s.other);
       G.sound('ding');
     }
   };
   G.depart = (v) => {
-    if (G.ride?.v === v) toast('Next stop', v.next.name);
+    if (G.ride?.v === v) toast(tr('nextstop'), v.next.name);
   };
 
   /* ---------- waving, and finding the door ---------- */
@@ -1723,17 +1700,14 @@ const LANDMARKS = placesThen(PLACES);
     hud();
     return v;
   };
-  const low = (v) => `${v.S.kind.toLowerCase()} ${v.S.no}`,
+  const low = (v) => (v.path || v).low,
     side = (x, z) => {
       // which way that is for somebody who looks along G.p.yaw, in words and as an angle, clockwise
       const a = Math.atan2(x - G.p.x, z - G.p.z) - G.p.yaw,
         c = Math.cos(a),
         r = -Math.sin(a);
       const to = r > 0 ? 'right' : 'left';
-      return [
-        c > 0.93 ? 'straight ahead' : c > 0.5 ? `ahead, to the ${to}` : c < -0.7 ? 'behind you' : `to your ${to}`,
-        -a,
-      ];
+      return [tr('way.' + (c > 0.93 ? 'straight' : c > 0.5 ? 'ahead.' + to : c < -0.7 ? 'behind' : to)), -a];
     };
   /* yellow arrows on the ground in front of open doors */
   const mats = (() => {
@@ -1809,27 +1783,28 @@ const LANDMARKS = placesThen(PLACES);
     const called = fleet.find((v) => v.req === 'wave'),
       open = openDoors(),
       stuck = fleet.find((v) => v.stuck > 4) || cars.find((c) => c.stuck > 4),
-      secs = (t) => (t < 1.5 ? 'here' : `${Math.round(t)} s`);
+      secs = (t) => (t < 1.5 ? tr('here') : tr('s', { n: Math.round(t) }));
     layMats(open?.v);
     if (stuck) {
-      a = `You stand in the way of ${stuck.S ? low(stuck) : 'the cars'}`;
-      b = 'Step onto the pavement';
+      a = stuck.S ? tr('inway', { n: low(stuck) }) : tr('inway.cars');
+      b = tr('inway.text');
     } else if (nearV) {
       // at a stop the card says "here now" already, and the button what to do
-      if (!departures(G.p.x, G.p.z)) [a, b] = ['Doors open', 'Walk in at the yellow arrows'];
+      if (!departures(G.p.x, G.p.z)) [a, b] = [tr('doors.open'), tr('arrows')];
     } else if (open) {
       const [off] = open.v.toLocal(G.p.x, G.p.z),
         [way, turn] = side(open.x, open.z);
-      a = `Doors open: ${low(open.v)}`;
-      b = `${Math.round(open.d)} m ${off > open.v.S.hw ? 'round the other side of it' : way}`;
+      a = tr('open.of', { n: low(open.v) });
+      const d = tr('m', { n: Math.round(open.d) });
+      b = off > open.v.S.hw ? tr('open.round', { d }) : tr('open.way', { d, way });
       turned = turn;
     } else if (called) {
-      a = `${called.S.kind} ${called.S.no} stops for you`;
+      a = tr('foryou', { n: called.path.name });
       const t = comingIn(called, called.call, G.time);
-      b = `${t < 40 ? secs(t) + ' · ' : ''}${on('road', G.p.x, G.p.z) ? 'step onto the pavement' : 'wait here'}`;
+      b = `${t < 40 ? secs(t) + ' · ' : ''}${tr(on('road', G.p.x, G.p.z) ? 'foryou.road' : 'foryou.wait')}`;
     } else if (c && c.how !== 'wave') {
-      a = `${c.v.S.kind} ${c.v.S.no} · ${secs(c.t)}`;
-      b = c.how === 'stop' ? 'It stops here, no need to wave' : 'It runs on the other side of the street';
+      a = `${c.v.path.name} · ${secs(c.t)}`;
+      b = tr(c.how === 'stop' ? 'nowave' : 'across');
     }
     // while the guide leads, its banner says where to go and when to get in; only what it cannot know is added
     show('tip', !!a && (!guide.leads || !!stuck || !!called));
@@ -1854,11 +1829,13 @@ const LANDMARKS = placesThen(PLACES);
     }
     if (!q) return;
     const names = q.group.map((s, i) => (i ? low(s.path) : s.path.name)),
-      street = streetName(q.x, q.z)?.en;
+      street = streetAt(q.x, q.z);
     toast(
-      `Stop ${Math.round(m)} m ${side(q.sx, q.sz)[0]}`,
-      `${names.join(' and ')} ${names.length > 1 ? 'stop' : 'stops'} there${street ? `, on ${street}` : ''}. ` +
-        `${touch ? 'Tap' : 'Press N for'} “Nearest stop” to be led there.`,
+      tr('first', { d: tr('m', { n: Math.round(m) }), way: side(q.sx, q.sz)[0] }),
+      tr(names.length > 1 ? 'first.n' : 'first.1', { n: names.join(tr('and')) }) +
+        (street ? tr('first.street', { n: nameOf(street, 'full') }) : '') +
+        '. ' +
+        tr(touch ? 'first.touch' : 'first.keys'),
       9000,
     );
   }
@@ -1869,11 +1846,7 @@ const LANDMARKS = placesThen(PLACES);
       if (walking) firstStop();
     } else if (told === null && !G.taught.wave && walking && G.time > quietAt && (waveV || G.time > G.began + 40)) {
       G.taught.wave = 1;
-      toast(
-        waveV ? `Wave, and ${low(waveV)} stops for you` : 'Wave, and it stops for you',
-        `Any tram, trolleybus or bus, anywhere on its line. ${touch ? 'Tap the red button' : 'Press E'} when it comes.`,
-        8000,
-      );
+      toast(waveV ? tr('teach.now', { n: low(waveV) }) : tr('teach'), tr(touch ? 'teach.touch' : 'teach.keys'), 8000);
       save();
     }
   }
@@ -1881,8 +1854,11 @@ const LANDMARKS = placesThen(PLACES);
   /* ---------- messages, save ---------- */
   let tT,
     quietAt = 0; // game time from which no message is up any more
-  function toast(a, b, ms = 4200) {
+  /* a in large letters, b below; other: the second name of the place in a */
+  function toast(a, b, ms = 4200, other = '') {
     $('tA').textContent = a;
+    txt('tO', other);
+    show('tO', !!other);
     $('tB').textContent = b || '';
     $('toast').classList.add('on');
     clearTimeout(tT);
@@ -1919,8 +1895,8 @@ const LANDMARKS = placesThen(PLACES);
   }
   function count() {
     const n = LANDMARKS.filter((l) => G.stamps[l.id]).length;
-    $('cnt').textContent = `${n}/${LANDMARKS.length} places`;
-    $('fare').textContent = G.fares ? `${G.fares} fares` : '';
+    $('cnt').textContent = tr('places', { n, all: LANDMARKS.length });
+    $('fare').textContent = G.fares ? tr('fares', { n: G.fares }) : '';
   }
 
   /* ---------- map ---------- */
@@ -2094,6 +2070,47 @@ const LANDMARKS = placesThen(PLACES);
   G.travel = TRAVEL;
   G.arriveAt = arriveAt;
 
+  /* ---------- the name of a sight ---------- */
+  /* comes up when somebody walks up to its walls, and again after they have been well away from it; from a tram only the
+     first time, and closer by */
+  const FRONT = 25,
+    GONE = 150,
+    named = new Set(); // sights whose name has been shown since the player came
+  let settled = false;
+  function nameCard(p, riding) {
+    if (METRO.inside) return;
+    let best = null,
+      m = FRONT;
+    for (const l of LANDMARKS) {
+      const d = nearSight(l, p.x, p.z);
+      if (d > GONE) named.delete(l);
+      else if (!settled && G.stamps[l.id]) named.add(l); // where the last visit ended
+      if (d > (riding ? 15 : FRONT) || named.has(l) || (riding && G.stamps[l.id])) continue;
+      if (d < m) {
+        m = d;
+        best = l;
+      }
+    }
+    settled = true;
+    if (!best || G.time < G.told) return;
+    named.add(best);
+    const first = !G.stamps[best.id];
+    G.stamps[best.id] = 1;
+    toast(best.n, best.t, undefined, best.o);
+    if (!first) return;
+    G.sound('stamp');
+    save();
+  }
+  /* whoever comes from the map has just read the name */
+  G.nameShown = (id) => {
+    const l = LANDMARKS.find((l) => l.id === id);
+    if (!l) return;
+    named.add(l);
+    if (G.stamps[id]) return;
+    G.stamps[id] = 1;
+    save();
+  };
+
   /* ---------- HUD ---------- */
   const show = (id, on) => seen($(id), on),
     txt = (id, t) => say($(id), t);
@@ -2117,14 +2134,15 @@ const LANDMARKS = placesThen(PLACES);
     }
     const p = G.p,
       hill = p.top || G.gon || onPad(p.x, p.z), // by cabin, or on foot up the slope
-      s = hill ? null : streetName(p.x, p.z),
+      s = hill ? '' : streetAt(p.x, p.z),
       r = G.ride;
     if (hill) {
-      txt('st', 'Kök-Töbe');
-      txt('st2', G.gon ? KT.name : 'park above the city');
+      txt('st', nameOf('koktobe'));
+      txt('st2', tr(G.gon ? 'gondola.it' + OLD : 'gondola.park'));
     } else if (s) {
-      txt('st', s.en);
-      txt('st2', s.now ? `today ${s.now}` : s.old ? `once ${s.old}` : '');
+      const n = label(s);
+      txt('st', n.name);
+      txt('st2', n.other);
     }
     nearV = null;
     if (!r && !G.gon && !G.bike && !p.top) {
@@ -2153,23 +2171,23 @@ const LANDMARKS = placesThen(PLACES);
       a1 = '',
       a0b = ''; // a second, smaller line on the button
     if (r) {
-      a0 = r.v.door > 0.5 ? 'Step off' : r.drive ? '' : r.v.req ? 'Stopping…' : 'Stop here';
-      a1 = r.drive ? 'Leave cab' : 'Drive';
+      a0 = r.v.door > 0.5 ? tr('stepoff') : r.drive ? '' : tr(r.v.req ? 'stopping' : 'stophere');
+      a1 = tr(r.drive ? 'leavecab' : 'drive');
     } else if (waveV) {
-      a0 = `Wave down ${low(waveV)} · ${next.t < 1.5 ? 'now' : Math.round(next.t) + ' s'}`;
-      a0b = `it stops anywhere · to ${waveV.path.bound(waveS)}`;
+      a0 = tr('wave', { n: low(waveV), t: next.t < 1.5 ? tr('now') : tr('s', { n: Math.round(next.t) }) });
+      a0b = tr('wave.any', { to: tr('to', { n: nameOf(waveV.path.bound(waveS)) }) });
       if (nearB) a1 = offer(nearB);
     } else if (nearV) {
-      a0 = `Board ${low(nearV)}`;
-      a1 = 'Drive it';
+      a0 = tr('board', { n: low(nearV) });
+      a1 = tr('board.drive');
     } else if (nearB) a0 = offer(nearB);
     if (G.bike) {
-      a0 = 'Get off';
-      a1 = 'Bell';
+      a0 = tr('getoff');
+      a1 = tr('bell');
     }
-    if (G.gon) a0 = G.gon.c.o.end ? 'Step out' : '';
+    if (G.gon) a0 = G.gon.c.o.end ? tr('stepout') : '';
     else if (!r && nearC) {
-      a0 = `Board ${KT.name}`;
+      a0 = tr('gondola.board' + OLD);
       a1 = '';
     }
     twoLines('a0', a0, a0b);
@@ -2182,17 +2200,17 @@ const LANDMARKS = placesThen(PLACES);
     show('jump', !r && !G.gon && !G.bike && touch);
     show('stick', !r || (!r.out && !r.drive) || (r.drive && r.v.free));
     $('a0').classList.toggle('dim', !!r && !!r.v.req);
-    const fs = r && !r.drive && !r.out && (r.mode === 'seat' ? 'Stand up' : freeSeat() ? 'Sit' : '');
+    const fs = r && !r.drive && !r.out && (r.mode === 'seat' ? tr('standup') : freeSeat() ? tr('sit') : '');
     txt('a3', fs || '');
     show('a3', !!fs);
     let board = '';
     if (r) {
       const v = r.v,
         d = v.free ? 0 : Math.round(v.path.ahead(v.s, v.next.s));
-      if (r.drive && !v.free && d > v.path.len - 9) board = `${v.next.name}: here, open the doors`;
+      if (r.drive && !v.free && d > v.path.len - 9) board = tr('at.stop', { n: v.next.name });
       else if (r.drive && !v.free) {
         if (d < 1.5 && v.served === v.next) v.pickNext(14);
-        board = `${v.next.name} · ${d} m`;
+        board = tr('at.way', { n: v.next.name, d: tr('m', { n: d }) });
       } else if (v.free) {
         let m = 1e9,
           q;
@@ -2204,9 +2222,9 @@ const LANDMARKS = placesThen(PLACES);
               q = s;
             }
           }
-        board = `Nearest stop: ${q.name} · ${Math.round(m)} m`;
-      } else if (v.dwell > 0 && v.extra) board = 'Stopped for you'; // the rest is on the strip
-      txt('spd', Math.round(Math.abs(v.v) * 3.6) + ' km/h');
+        board = tr('at.nearest', { n: q.name, d: tr('m', { n: Math.round(m) }) });
+      } else if (v.dwell > 0 && v.extra) board = tr('stopped'); // the rest is on the strip
+      txt('spd', speed(v.v));
       if (r.drive && !v.free && v.served === v.next && v.doorT === 0 && v.v > 1) v.pickNext(14);
     } else if (G.gon) {
       const o = G.gon.c.o,
@@ -2214,28 +2232,21 @@ const LANDMARKS = placesThen(PLACES);
         left = Math.max(0, up ? KT.L - o.w : o.w);
       board = o.end
         ? o.end === 'B'
-          ? 'Kok-Tobe station'
-          : 'Lower station'
-        : `${up ? 'Kok-Tobe' : 'Lower station'} in ${Math.round((left / KT.speed + 12) / 5) * 5} s · ${Math.round(cam.position.y - H(...KT.A))} m up`;
-    } else if (G.bike) board = Math.round(Math.abs(G.bike.v) * 3.6) + ' km/h';
+          ? tr('gondola.station', { n: nameOf('koktobe') })
+          : tr('gondola.lower')
+        : tr('gondola.in', {
+            n: up ? nameOf('koktobe') : tr('gondola.lower'),
+            t: tr('s', { n: Math.round((left / KT.speed + 12) / 5) * 5 }),
+            h: tr('high', { n: Math.round(cam.position.y - H(...KT.A)) }),
+          });
+    } else if (G.bike) board = speed(G.bike.v);
     else {
       timetable(p.top ? null : departures(p.x, p.z));
     }
     if (r || G.gon || G.bike) timetable(null);
     txt('board', board);
     show('board', !!board);
-    if (G.started && !(G.time < G.told))
-      for (const l of LANDMARKS)
-        if (
-          !G.stamps[l.id] &&
-          Math.hypot(clamp(p.x, l.x - 10, l.x + 10) - p.x, clamp(p.z, l.z - 6, l.z + 6) - p.z) < 30
-        ) {
-          G.stamps[l.id] = 1;
-          toast(l.n, l.t);
-          G.sound('stamp');
-          save();
-          break;
-        }
+    if (G.started) nameCard(p, r || G.gon);
     if (G.started) firstMinute();
     mini();
   }
@@ -2498,19 +2509,23 @@ const LANDMARKS = placesThen(PLACES);
       ttKey = '';
       return;
     }
-    const key = d.name + d.yaw + d.lines.map((l) => l.no).join();
+    const key = d.name + d.lines[0].to + d.yaw + d.lines.map((l) => l.no).join();
     if (key !== ttKey) {
       ttKey = key;
       txt('tts', d.name);
+      txt('tto', d.other);
+      show('tto', !!d.other);
       while (ttRows.length < d.lines.length) {
         const p = document.createElement('p'),
           e = ['b', 'span', 'small', 'strong'].map((n) => document.createElement(n));
         e[1].className = 'to';
         const to = document.createElement('span');
-        e[1].append(to, e[2]);
+        const other = document.createElement('small');
+        other.className = 'other';
+        e[1].append(to, other, e[2]);
         p.append(e[0], e[1], e[3]);
         $('ttl').append(p);
-        ttRows.push({ p, no: e[0], to, then: e[2], wait: e[3] });
+        ttRows.push({ p, no: e[0], to, other, then: e[2], wait: e[3] });
       }
       ttRows.forEach((r, i) => {
         const l = d.lines[i];
@@ -2518,13 +2533,14 @@ const LANDMARKS = placesThen(PLACES);
         if (!l) return;
         r.no.textContent = l.no;
         dye(r.no, l.mode);
-        r.to.textContent = `to ${l.to}`;
+        r.to.textContent = tr('to', { n: l.to });
+        r.other.textContent = label(l.stop.end, 'short').other;
       });
     }
     d.lines.forEach((l, i) => {
       const r = ttRows[i],
-        [a, b] = l.waits.map(waitText),
-        then = b ? `then ${b}` : '';
+        [a, b] = l.waits.map((w) => waitText(w)),
+        then = b ? tr('then', { n: b }) : '';
       if (r.wait.textContent !== (a || '')) r.wait.textContent = a || '';
       if (r.then.textContent !== then) r.then.textContent = then;
     });
@@ -2532,7 +2548,8 @@ const LANDMARKS = placesThen(PLACES);
   /* the lit board hanging in the shelter shows the same times */
   const ledGeo = new THREE.PlaneGeometry(2.5, 0.68),
     LW = 512, // pixels of a board
-    LH = 140;
+    LH = 140,
+    LED = YEAR >= 2026 ? 'kk' : 'ru'; // a board in the street does not follow the player's language; ESTIMATED
   function ledBoards() {
     const x = cam.position.x,
       z = cam.position.z;
@@ -2554,7 +2571,7 @@ const LANDMARKS = placesThen(PLACES);
       // a row for every line; where only one calls, its next two
       const rows = callsAt(s).lines.map((l) => [l, l.waits[0]]);
       if (rows.length === 1) rows.push([rows[0][0], rows[0][0].waits[1]]);
-      const t = rows.map(([l, w]) => l.no + l.mode + waitText(w ?? 0)).join('|');
+      const t = rows.map(([l, w]) => l.no + l.mode + waitText(w ?? 0, LED)).join('|');
       if (t === s.ledV) continue;
       s.ledV = t;
       const g = s.ledC,
@@ -2574,10 +2591,10 @@ const LANDMARKS = placesThen(PLACES);
         g.textAlign = 'left';
         g.fillText({ tram: 'T', trolley: 'Ш', bus: 'A' }[l.mode] + l.no, 14, y, 84);
         g.textAlign = 'right';
-        g.fillText(waitText(w), LW - 12, y, 160);
+        g.fillText(waitText(w, LED), LW - 12, y, 160);
         g.textAlign = 'left';
         g.font = `600 ${f * 0.72}px "Golos Text",Arial`;
-        g.fillText(l.to, 106, y, LW - 106 - 178);
+        g.fillText(signOf(l.stop.end, LED, 'short') || signOf(l.stop.end, 'ru', 'short'), 106, y, LW - 106 - 178);
       });
       s.ledT.needsUpdate = true;
     }
@@ -2794,7 +2811,7 @@ const LANDMARKS = placesThen(PLACES);
     $('hud').hidden = false;
     G.began = G.time;
     told = G.time + 4.4; // after the name of the year, or of the place
-    if (YEAR < ERAS[0].year) toast(`Almaty, ${ERA.label}`, ERA.t);
+    if (YEAR < ERAS[0].year) toast(`${nameOf('city')}, ${ERA.label}`, ERA.t);
     // a house or a kiosk may have stood here then
     if (came) arriveAt({ x: came[0], z: came[1], sx: came[0], sz: came[1], yaw: came[2] });
     hud();
@@ -3055,7 +3072,7 @@ const LANDMARKS = placesThen(PLACES);
         toast,
         settle,
         applyLight,
-        streetName,
+        streetAt,
         touch,
         ground: (p) => (p.y = groundAt(p.x, p.z, p.y)),
       });
@@ -3167,7 +3184,12 @@ const LANDMARKS = placesThen(PLACES);
     },
     () => settle(),
   ];
-  let came;
+  let came,
+    been = false; // is there a visit to go back to?
+  function goText() {
+    $('go').removeAttribute('data-t');
+    $('go').textContent = been ? tr('go.back') : tr('go', { n: nameOf('tole-bi') });
+  }
   function boot(d) {
     try {
       d = d && d.stamps ? d : JSON.parse(localStorage.getItem(SAVE) || 'null');
@@ -3188,7 +3210,8 @@ const LANDMARKS = placesThen(PLACES);
         undergrowth();
         G.ready = true;
         $('go').disabled = false;
-        $('go').textContent = d ? 'Back to the city' : `Walk out onto ${YEAR < 1993 ? 'Komsomolskaya' : 'Tole Bi'}`;
+        been = !!d;
+        goText();
         $('load').hidden = true;
         requestAnimationFrame((t) => {
           last = t;
@@ -3224,14 +3247,29 @@ const LANDMARKS = placesThen(PLACES);
   };
   $('snd').onclick = () => {
     G.mute = !G.mute;
-    $('snd').textContent = G.mute ? 'Sound off' : 'Sound on';
+    $('snd').dataset.t = G.mute ? 'sound.off' : 'sound.on';
+    $('snd').textContent = tr($('snd').dataset.t);
     sound.mute(G.mute);
   };
   const spot = () => [G.p.x, G.p.z, G.p.yaw];
   eraButtons($('when'));
   eraButtons($('erab'), () => (G.p.top ? null : spot()));
-  $('whent').textContent = ERA.t;
-  $('era').textContent = ERA.label;
+  langButtons($('lang'));
+  langButtons($('langs'));
+  const words = () => {
+    $('whent').textContent = ERA.t;
+    $('era').textContent = ERA.label;
+    $('intro').textContent = tr(METRO.open ? 'intro' : 'intro.nometro');
+    if (G.ready) goText();
+  };
+  words();
+  onLang(() => {
+    words();
+    count();
+    ttKey = '';
+    $('toast').classList.remove('on');
+    if (G.started) hud();
+  });
   $('era').classList.toggle('then', ERA !== ERAS[0]);
   $('era').onclick = () => {
     $('eras').hidden = !$('eras').hidden;
@@ -3239,7 +3277,8 @@ const LANDMARKS = placesThen(PLACES);
     $('hud').classList.toggle('choosing', !$('eras').hidden);
   };
   $('keys').hidden = touch;
-  if (!touch) $('mapo').textContent = 'Map · M';
+  if (!touch) $('mapo').dataset.t = 'map.key';
+  $('mapo').textContent = tr($('mapo').dataset.t);
   $('touchhelp').hidden = !touch;
   const h = window.claude?.hot;
   h?.snapshot?.(state);
@@ -3248,6 +3287,10 @@ const LANDMARKS = placesThen(PLACES);
   // tools/ drives the game through these names. Open the page with ?test to get them.
   if (new URLSearchParams(location.search).has('test'))
     Object.assign(window, {
+      setLang,
+      tr,
+      label,
+      streetAt,
       pushOut,
       points,
       faultAt,

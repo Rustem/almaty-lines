@@ -201,6 +201,37 @@
   text-overflow: ellipsis;
   flex: 0 1 auto;
 }
+#snext small {
+  display: none;
+  margin-left: 6px;
+  font-size: 12px;
+  color: #5b5f5e;
+}
+@media (min-width: 820px) and (min-height: 481px) {
+  #snext small {
+    display: inline;
+  }
+}
+/* Russian and Kazakh names are longer: two rows for the next stop, three under the dots */
+:root:not([lang='en']) {
+  #hud.lined {
+    --bar: 126px;
+  }
+  #hud.guiding.lined {
+    --bar: 192px;
+  }
+  #strip {
+    height: 114px;
+  }
+  #snext {
+    overflow: visible;
+    text-align: right;
+    white-space: normal;
+  }
+  #sdots span {
+    -webkit-line-clamp: 3;
+  }
+}
 #sdots {
   display: grid;
   grid-auto-flow: column;
@@ -429,8 +460,12 @@ button.row .rt b {
     right: calc(120px + env(safe-area-inset-right));
     max-width: 400px;
   }
-  #strip {
+  #hud #strip {
     height: 38px;
+    font-size: 13px;
+  }
+  #hud #snext {
+    white-space: nowrap;
   }
   #sdots,
   #score {

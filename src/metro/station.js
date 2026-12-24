@@ -4,8 +4,9 @@
    What nobody has photographed (ticket halls, most escalator tunnels) is plain on purpose and marked ESTIMATED. */
 import * as THREE from 'three';
 import { Batch, canvasTex } from '../city.js';
-import { streetName } from '../map.js';
-import { ALL, HALF, LINE } from './line.js';
+import { streetAt } from '../map.js';
+import { signOf } from '../names.js';
+import { ALL, HALF, LINE, named } from './line.js';
 import { arcade, arch, gable, isShared, lit, mats, panel, roofAt, stone, sweep } from './kit.js';
 
 const TAN = Math.tan(Math.PI / 6); // all escalators here climb at 30 degrees
@@ -38,7 +39,7 @@ function signs(st) {
         g.textAlign = 'center';
         g.fillText('M', x, 68);
       };
-      const to = (d) => LINE.ends[d].name;
+      const to = (d) => LINE.ends[d].n;
       // 0, 1: signs across the hall, read facing +z and facing -z
       [1, -1].forEach((d, i) =>
         line(i, '#14181d', () => {
@@ -75,7 +76,7 @@ function signs(st) {
             g.fillStyle = here ? '#9b1f28' : '#7d6320';
             g.font = '700 19px "Golos Text",Arial';
             g.textAlign = 'center';
-            const p = s.name.kk.toUpperCase().split(' '),
+            const p = named(s).n.kk.toUpperCase().split(' '),
               a = p.length > 1 ? [p.slice(0, -1).join(' '), p.at(-1)] : p;
             a.forEach((t, j) => g.fillText(t, 9 + (i + 0.5) * w, y + (a.length > 1 ? 15 + j * 21 : 26), w - 12));
           });
@@ -774,7 +775,7 @@ function wayOut(ctx, e, main, exits) {
       128 * list.length,
       (c, w) =>
         list.forEach((d, i) => {
-          const s = streetName(d.mouth[0], d.mouth[1]);
+          const s = streetAt(d.mouth[0], d.mouth[1]);
           c.fillStyle = '#1c5fb4';
           c.fillRect(0, i * 128, w, 128);
           c.fillStyle = '#ffd23a';
@@ -787,9 +788,9 @@ function wayOut(ctx, e, main, exits) {
           c.fillStyle = '#fff';
           c.textAlign = 'left';
           c.font = '700 48px "Golos Text",Arial';
-          c.fillText(s?.kk || 'Көшеге', 156, i * 128 + 44, 850);
+          c.fillText((s && signOf(s, 'kk')) || 'Көшеге', 156, i * 128 + 44, 850);
           c.font = '500 36px "Golos Text",Arial';
-          c.fillText(s?.en || 'Street', 156, i * 128 + 96, 850);
+          c.fillText((s && signOf(s, 'en')) || 'Street', 156, i * 128 + 96, 850);
         }),
       false,
     ),

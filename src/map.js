@@ -1,10 +1,10 @@
-/* Almaty Lines - the real map: ground height, streets and sights, from public/data/city.json.
+/* Almaty Lines - the real map: ground height and streets, from public/data/city.json.
    Heights in game logic are measured from the ground: 0 is the carriageway, KERB the pavement.
    Add H(x, z) only where something is drawn. */
 import { clamp } from './math.js';
 
 export const KERB = 0.14;
-export const map = { ready: false, sights: [], roads: [], names: [] };
+export const map = { ready: false, roads: [], names: [] };
 const CELL = 64; // street lookup
 
 export async function loadMap() {
@@ -78,20 +78,10 @@ export function nearestRoad(x, z, max = 60, want = () => true) {
   return best;
 }
 const named = (s) => s.s >= 0;
-/* { kk, ru, en, old } of the street you are on or beside */
-export function streetName(x, z) {
+/* the key of the street you are on or beside, '' if there is none; its names are in names.js */
+export function streetAt(x, z) {
   const q = nearestRoad(x, z, 90, named) || nearestRoad(x, z, 300, named); // far only on squares and in parks
-  if (!q) return null;
-  return nameOf(q.road.s);
-}
-/* "Kaldayakov Street" and "Kaldayakov" are the same place to people */
-export const bare = (t) => (t || '').replace(/улица|проспект|бульвар| (Street|Avenue|Boulevard)$/gi, '').trim();
-/* the same for a street by its number, `s` of a road: the sign and the city map both read this */
-export function nameOf(s) {
-  const [kk, ru, en, old, now] = map.names[s]; // now: today's name, when an earlier year is shown
-  // tags list every former name; numbered ones ("16th Kalinina") mean nothing to a walker today
-  const once = (old || '').split(';').find((n) => n && !/\d/.test(n)) || '';
-  return { kk, ru, en, old: once.trim(), now };
+  return q ? map.names[q.road.s] : '';
 }
 
 /* ---------- the network: streets as a graph, signals, transit lines, metro (public/data/net.json) ---------- */

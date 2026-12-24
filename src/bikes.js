@@ -1,6 +1,7 @@
 /* Almaty Lines - bicycles and electric scooters: where they stand, riding one, and the other people who ride.
    Places come from public/data/bikes.json (tools/osm/bikes.py); shapes from bikeforms.js.
    Heights are measured from the ground, as everywhere: 0 is the carriageway, KERB the pavement. */
+import { tr } from './lang.js';
 import * as THREE from 'three';
 import { clamp, lerp } from './math.js';
 import { H, KERB, map, net } from './map.js';
@@ -355,8 +356,7 @@ export function reach(G) {
   });
   return best;
 }
-export const offer = (o) =>
-  o.k === 'scooter' ? 'Take the scooter' : o.k === 'city' ? 'Take the city bicycle' : 'Borrow the bicycle';
+export const offer = (o) => tr('ride.' + o.k);
 
 /* ---------- the player's ride ---------- */
 function model(kind, c) {
