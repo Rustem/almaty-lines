@@ -7,7 +7,9 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | File | What it holds |
 |---|---|
 | `src/main.js` | Loads the map and the network, then the game. Everything else may assume they are there. |
-| `src/map.js` | `H(x, z)` ground height, streets and their names, the network (`net`). |
+| `src/map.js` | `H(x, z)` ground height, the key of the street one is on (`streetAt`), the network (`net`). |
+| `src/names.js` | What every street, stop and sight is called: `label(key)` gives the large and the small name in the year and language shown. See "Names and languages". |
+| `src/lang.js`, `src/lang/` | `tr('key', { n })`: every word on the screen, one file per language. |
 | `src/chunks.js` | `City`: streams 256 m squares; near ones get facades, kerbs and collision, far ones one coloured mesh. |
 | `src/streetscape.js` | What makes a street: aryks and their slabs, river channels, road paint, railings, fences (into the chunk meshes); shapes of lamps, signals, benches, bins. |
 | `src/pool.js` | `Pools`: trees, lamps, parked cars, signals, benches. One draw call per kind for all chunks together. |
@@ -18,7 +20,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/world.js` | What you stand on and walk into: `groundAt`, `on('road' / 'water' / 'grass')`, `pushOut`, `solid`. |
 | `src/streets.js` | Cars on the network, pavements beside streets (`pavement`); lamps, parked cars and signals per chunk (`furnish`). |
 | `src/people/` | The people. `index.js` who is out and what they do, `walk.js` routes and crossings, `paths.js` real footpaths, `look.js` age, face and clothes, `body.js` and `shape.js` the figures, `pose.js` walking and sitting, `crowd.js` drawing. |
-| `src/places.js` | The sights: position, where you arrive, text, other names for the search. |
+| `src/places.js` | The sights: position, where you arrive, and how far their walls are (`nearSight`), for the name card. |
 | `src/points.js` | `points()`: every place on the city map in one list (sights, metro, stops, bicycles, scooters, gondola), and what its card says. |
 | `src/arrive.js` | `arriveAt(point)`: the only way to jump across the city. Finds where one can stand. See "The city map and arriving". |
 | `src/travelmap.js` | The city map on the full screen: drawing, fingers, filters, search, card. `G.travel.open(point?)`. |
@@ -41,8 +43,10 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/outskirts.js` | The city past the edge of the map: invented houses and trees on the real slope, made when somebody comes near. |
 | `src/light.js` | Sun position by month and hour, snow line, street lamps, lit windows far off, TV tower lights, rain and snow. |
 | `src/viewer.js`, `map.html` | The baked map without the game, photographed by `tools/mapshots.py`. |
-| `tools/osm/` | `fetch.mjs` (downloads, once); `bake.py` (city.json and chunks) with `streetscape.py` (pavements, aryks, crossings, paint), `styles.py` (type, colour, shops of a building) and `roofs.py`; then `net.py` (net.json; reads the chunks, so run it after every bake) with `clear.py` (room beside the lines), `verge.py` (where wire poles and lamps stand), `shelters.py` (where stops stand when the usual spot is taken: `net.stand`) and `names.py` (street and stop names in Latin letters where the map has none; the spelling is ours); `fetch-range.mjs` and `skyline.py` (range.*, the mountains). |
+| `tools/osm/` | `fetch.mjs` (downloads, once); `bake.py` (city.json and chunks) with `streetscape.py` (pavements, aryks, crossings, paint), `styles.py` (type, colour, shops of a building) and `roofs.py`; then `net.py` (net.json; reads the chunks, so run it after every bake) with `clear.py` (room beside the lines), `verge.py` (where wire poles and lamps stand), `shelters.py` (where stops stand when the usual spot is taken: `net.stand`) and `names.py` (`key_of()`: which place of the table a spelling on the map means; Latin letters where the map has none); `fetch-range.mjs` and `skyline.py` (range.*, the mountains). |
 | `tools/osm/eras.py` | eras.json; run it after `bake.py` or after editing `data/facts/eras.json`. |
+| `tools/osm/names.py`, `tools/osm/sights.py` | names.json from `data/facts/names.json` (run it after editing the table); sights.json, the walls of the sights (after `bake.py` or a change of `places.js`). |
+| `tools/check_words.mjs` | The language files hold the same texts, in their own letters, and nothing is typed into the code. No browser, a second. |
 | `tools/osm/walk.py` | walk.json, the footpaths people use; run it after `net.py`. |
 | `tools/osm/bikes.py` | bikes.json; run it after `bake.py`. |
 | `tools/osm/guide.py` | guide.json, the network for walking directions. Run it last, after `net.py` and `walk.py`. |
@@ -105,8 +109,7 @@ Three.js is pinned to 0.160.0. Upgrading changes lighting and colour, so do it a
 
 `?year=1992` or `2000` shows the city of that year; the title screen and the last button in the game set it and reload,
 and `travel()` / `arrive()` bring the player back to the same spot. `main.js` waits for `loadEra()`, which reads
-`eras.json` (only for earlier years) and renames `map.names` and the stops once, so everything that shows a street name
-is right without knowing about years.
+`eras.json` (only for earlier years). It holds buildings and sights; names of the year are in `names.json`.
 
 - **Buildings:** `chunks.js` hands each chunk to `buildingsThen()` as it arrives. A footprint left out there has no
   walls, no collision and no far shape. Some get what stood there before instead. A landmark model goes when all
@@ -130,7 +133,7 @@ is right without knowing about years.
   full anything is, all sizes, the scooter's colour, and that the stations of 2016 still work (sources say they stopped
   in 2023).
 - Lines are edited in `data/facts/lines.json`; run `tools/osm/net.py`, then `tools/calibrate.py`. `heads` names the two
-  ends of a line: that is the direction on cards, boards and buttons. The names are today's, in every year.
+  ends of a line by their keys in the table of names: that is the direction on cards, boards and buttons.
 - **How often vehicles come is ESTIMATED**: one per 1,050 m of line, about every two and a half minutes, for the sake of
   play. A line with `headway_min` in `lines.json` (bus 12: two sources say 16 to 17 minutes) gets half as many. The
   sources for the other lines contradict each other or are from other years (`data/facts/tram-history.json`, `trolleybus-bus.json`).
@@ -186,11 +189,33 @@ is right without knowing about years.
   untouched; while it is open or the player is on the way (`G.arriving`), the game stands still.
 - Points closer than 44 px join the most important one among them (`group()`); entrances of one station and stops of one
   name stay one sign. Stops that share a shelter are one point.
-- Street names come from `nameOf()` in `map.js`, as on the street sign. The search compares sounds, not letters (`fold()`),
-  over English, Russian, Kazakh and former names, and reads `eras.json` for those.
+- Street names come from `label()` in `names.js`, as on the street sign. The search compares sounds, not letters (`fold()`),
+  over every name a place has or had in all three languages (`everyName()`).
 - Measured in phone shape (390 x 844, picture 2x) with the processor slowed six times: painting the city takes 19 to 24 ms of script, a
   move 3 to 4 ms, and no frame of a long drag took more than 17 ms. Opening takes 190 ms. The painting itself is done by
   the graphics chip, which a real phone has and the test computer does not: there it takes 120 to 520 ms.
+
+## Names and languages
+
+- **A place is a key** (`dostyk`, `opera`) in `city.json`, `net.json`, `lines.json` and the code. Its names are only in
+  `data/facts/names.json`; `tools/osm/names.py` writes the slim `public/data/names.json` and works out which name is large
+  and which small in each view, by the rules written in the table. The map's own spellings stay in `data/names-on-map.json`,
+  for the tools; a spelling that the table does not know stops the build.
+- **`label(key, form)`** gives `{ name, other }`: the name of the year, and "once Lenin Avenue" or "today Dostyk Avenue".
+  `form`: `full` as on a sign, `short` for stops and lists, `title` the official one. A street whose name of that time nobody
+  knows shows "today ..." and, on the map, today's name in grey. Where there is no Kazakh name the whole label is Russian.
+- **Words** are `tr('key', { n })` out of `src/lang/en.js`, `ru.js` and `kk.js`; `{@key}` in a text is the name of a place.
+  Elements of `index.html` name their text in `data-t`. Names and numbers stand after a colon, an arrow or in quotes, so that
+  nothing has to be declined or counted ("Остановок до выхода: 3"). Never join pieces of words in the code.
+- **The language** comes from the player's choice, or else from the browser (`?lang=ru` for tools). It changes without a
+  reload: names of stops, lines and sights are getters, and `onLang()` is for what is written only once.
+- **Signs in the street do not follow the player** (`signOf()`): stop signs in Kazakh and Russian; boards over the
+  windscreens and in the shelters in Kazakh today, in Russian before; corner plates in Russian for 1990-95, in both for
+  2000; the metro in three, as it is. Which language stood where in the earlier years is ESTIMATED.
+- **The name card** of a sight comes up within 25 m of its walls (`nameCard()` in `game.js`), again after one has been 150 m
+  away, and on arrival from the map.
+- Tests: `node tools/check_words.mjs`, `tools/osm/check_names.py`, and in the playtest `names-2026`, `names-2000`,
+  `names-1992`, `languages`, `cards`, `signs` and `words-phone`, which photographs every situation in Russian and Kazakh.
 
 ## Transit by year
 

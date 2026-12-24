@@ -11,7 +11,9 @@ a tram stop that no longer exists. One JSON file per subject. Every entry has:
 These override map data when `public/data/` is built. Fix a wrong building here, not in the generated files.
 
 `names.json` is the one table of names, by period, for every street, stop, square and landmark the player can read. Its
-`about` explains the shape and which name each view shows. Check it with `tools/osm/check_names.py`.
+`about` explains the shape and which name each view shows. After editing run `tools/osm/names.py`,
+which writes the slim copy for the game, then `tools/osm/check_names.py`. A new street or stop on the map needs its spelling in
+`match`, or the build stops and says so. `also` is for the search only.
 
 ## `buildings.json`: ordinary buildings
 
@@ -47,7 +49,7 @@ years. The build stops and says why if a correction no longer finds its building
 ## `eras.json`
 
 It has another shape: `buildings` (by `osm` ids or `within` [x, z, radius], `from` the year built, `was` what
-stood there before), `streets` (`until` the year the old name went), `places`, `look`, and the `rules` for buildings
+stood there before), `places` (sights that were not there yet or had another text), `look`, and the `rules` for buildings
 nobody has dated. Run `tools/osm/eras.py` after editing it.
 
-The ends of the lines ("to Almaty-2 station" on card, strip and map) are `heads` in `lines.json`; run `tools/osm/net.py`.
+The ends of the lines (on card, strip and map) are `heads` in `lines.json`, by their keys in `names.json`; run `tools/osm/net.py`.

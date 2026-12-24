@@ -63,6 +63,21 @@ until 2015. 9: Tashkentskaya. 17: Baitursynov and Satpaev. The table follows the
     our forms, marked as estimated. Where we had nothing to go on, the Kazakh name is left out: 55 names in 1990-95,
     and 20 small ones today._
 
+## Added with the three languages
+
+19. **Where the lines ended, in 2000 and 1990-95.** We have the routes, but not what the boards said. _For now, the names of
+    those places in those years._ In 1990-95: trolleybus 19 Green Bazaar to Ryskulov, 5 Alma-Ata-2 to Aksay-3, 1 Gorky Park to
+    Rovenskaya (Kozhabekov since 1997), tram 1 10A to Zhetysu, 4 Aksay to Talgarskaya (Kairbekov since 1997), 6 Orbita to
+    Zhetysu, bus 2 Alma-Ata-1 to Gorny Gigant. In 2000: tram 4 Aksay to Zhetysu, 6 Orbita to Zhetysu, the others with
+    today's names. Were any of these called something else, such as "Колхозный рынок" for Green Bazaar?
+20. **Language of the boards and signs.** _For now, all estimated: boards over the windscreen in Russian until 2000 and in
+    Kazakh today; stop signs in Kazakh and Russian in every year; street plates at the corners in Russian in 1990-95 and in
+    both languages in 2000._ What do you remember?
+21. **Gorny Gigant in Kazakh.** We found no Kazakh form. _For now: the Russian name, also for a Kazakh player._ The same goes for every
+    street without a known Kazakh name: 46 in 1990-95, 27 in 2000 and 20 today.
+22. **Republic Square and the City Hall in 1990-95.** The card says "New Square · President's residence" in large letters and today's
+    names in small ones. Is that what you would expect?
+
 ## Years that differ between sources
 
 These change nothing you see in the three views. Zhibek Zholy: 1990 or 1991. Raiymbek: 1990 or 1992. Tole Bi: 1991 or 1992. We use the city's own decisions, as quoted in the Kazakh Wikipedia. The one for Kerey and Zhanibek Khans Street
