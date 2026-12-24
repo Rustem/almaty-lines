@@ -456,9 +456,15 @@ button.row .rt b {
     display: none;
   }
   /* and what is least needed makes room: who stands at a stop needs no way to one, and the map opens by itself too */
+  #hud:has(#tl.open) #stick,
   #hud:has(#tt:not([hidden])) #near,
   #hud:has(#cab:not([hidden])) #mapo {
     display: none;
+  }
+  /* a message beside the sheet, not under it */
+  #hud.sheeted #toast {
+    left: calc((100% - 430px) / 2);
+    width: calc(100% - 454px);
   }
   #guide {
     min-height: 50px;
