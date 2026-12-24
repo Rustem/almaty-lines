@@ -4,23 +4,23 @@ The numbers are the sheets painted in src/facades.js. Types follow docs/research
 and roof shapes that are tagged on the map are real; everything else here is a rule, so it is ESTIMATED."""
 import hashlib, math, re
 import shapely
+from buildings import year
 from shapely import STRtree
 from shapely.geometry import LineString, Point
 
 HOUSE, STALIN, PLAIN, MERCHANT, PANEL, BRICK, LOGGIA, LATTICE, RIBBON, INFILL, GLASS, CLAD, PUBLIC, SHED, RETAIL, CANOPY = range(16)      # CANOPY: a roof on posts, open underneath
 FLOOR = [3.0, 3.6, 3.4, 3.7, 2.85, 2.85, 3.0, 3.1, 3.5, 3.1, 3.8, 3.3, 3.6, 3.2, 4.0, 3.2]      # metres per floor
+NAMES = 'house stalin plain merchant panel brick loggia lattice ribbon infill glass clad public shed retail canopy'.split()
+HOMES = {HOUSE, STALIN, PLAIN, MERCHANT, PANEL, BRICK, LOGGIA, LATTICE, INFILL, CLAD}     # as in src/facades.js: curtains, balconies, air conditioners
 PITCH = {HOUSE: .55, STALIN: .42, PLAIN: .42, MERCHANT: .4, PANEL: .3, BRICK: .3, PUBLIC: .3, SHED: .22, RETAIL: .22}
 LIKELY = {HOUSE: 1, STALIN: 1, PLAIN: 1, MERCHANT: 1, PANEL: .6, BRICK: .85, PUBLIC: .55, SHED: .35}     # share with a pitched roof
 SMALL = ('garage', 'garages', 'shed', 'service', 'kiosk', 'warehouse', 'industrial')
-CIVIC = ('university', 'college', 'school', 'hospital', 'public', 'theatre', 'civic', 'museum', 'kindergarten', 'government')
 MAJOR = ('trunk', 'primary', 'secondary', 'tertiary', 'pedestrian')
 NAMED = dict(white='#f2efe8', yellow='#e3c67a', red='#a4523f', brown='#8a6248', grey='#a9a9a4', gray='#a9a9a4', beige='#dccfae',
              green='#7f9a7c', blue='#7d9bb5', black='#3b3b3c', orange='#d08a4c', pink='#dcaaa0')
 
 
 def seeded(*a): return int.from_bytes(hashlib.md5(repr(a).encode()).digest()[:4], 'big') / 2 ** 32
-def number(v, d=None):
-    m = re.match(r'\s*(\d+(?:[.,]\d+)?)', str(v or '')); return float(m[1].replace(',', '.')) if m else d
 
 
 # ---------------------------------------------------------------- colours
@@ -46,23 +46,26 @@ def soften(v, lo, hi, most, cool=None):
     return '#' + ''.join(f'{round(x * 255):02x}' for x in out)
 def wall_colour(r):
     c = r['t'].get('building:colour')
-    if 'building:colour' in r.get('facts', ()): return c
+    if 'colour' in r['fact']: return c
     return soften(c, .6, .84, .08) if r['s'] == GLASS else soften(c, .8, .95, .08, .018)
 def roof_colour(r):
     c = r['t'].get('roof:colour')
-    return c if 'roof:colour' in r.get('facts', ()) else soften(c, .5, .8, .055, .05)
+    return c if 'roof' in r['fact'] else soften(c, .5, .8, .055, .05)
 
 
 # ---------------------------------------------------------------- type
 def style(r, main):
     """`main`: stands on a major street. A tower painted a warm colour is not a glass one."""
     s = kind(r, main); c = soften(r['t'].get('building:colour'), 0, 1, 1)
-    if s == GLASS and c and r['t'].get('building:material') != 'glass' and int(c[1:3], 16) > int(c[5:7], 16) + 12: return CLAD
+    if s == GLASS and c and r['t'].get('building:material') != 'glass' and int(c[1:3], 16) > int(c[5:7], 16) + 12: return CLAD if lived_in(r) else RIBBON
     return s
+def lived_in(r): return r['use'] in (None, 'flats', 'house')
 def kind(r, main):
+    """The use comes first and the year picks the design of its time within it: offices, shops, hotels and public buildings
+    never get one from HOMES, flats never get office windows. Only where the use is unknown is it guessed from size and place."""
     t, l, g = r['t'], r['l'], r['g']
     k, a, c = t.get('building', 'yes'), g.area, g.centroid
-    year = number(t.get('start_date'))
+    y = year(t.get('start_date'))
     p = list(g.exterior.coords); i = max(range(len(p) - 1), key=lambda i: math.dist(p[i], p[i + 1]))
     u = ((p[i + 1][0] - p[i][0]) / math.dist(p[i], p[i + 1]), (p[i + 1][1] - p[i][1]) / math.dist(p[i], p[i + 1]))
     span = lambda x, z: max(q[0] * x + q[1] * z for q in p) - min(q[0] * x + q[1] * z for q in p)
@@ -71,22 +74,20 @@ def kind(r, main):
     golden = -900 < c.x < 1250 and -750 < c.y < 1650           # the Soviet-era centre, Gogol to Abai or so
     q = seeded(r['id'], 'type')
     block = seeded(round(c.x / 260), round(c.y / 260), 'block')    # neighbours were built together
-    flats = k in ('apartments', 'dormitory', 'residential')
     if k == 'roof': return CANOPY                                # open: a roof on posts, never walls
-    if k in SMALL: return SHED
-    if t.get('historic') in ('manor', 'building', 'house') and l <= 2 and not year: return MERCHANT
+    if k in SMALL and r['use'] == 'other': return SHED
     if t.get('building:material') == 'glass' and l >= 2: return GLASS
-    if year:
-        if year < 1928: return MERCHANT if l <= 2 else STALIN
-        if year < 1959: return STALIN if l >= 3 and main else PLAIN
-        if year < 1970: return RIBBON if k in ('office', 'commercial') else LATTICE if l >= 7 else BRICK
-        if year < 1992: return LATTICE if l >= 6 else RIBBON
-        return GLASS if k in ('office', 'commercial', 'hotel') and l >= 5 else CLAD if l >= 4 else RETAIL
-    if k in ('house', 'detached') or l <= 2 and a < 260 and not flats: return HOUSE
-    if k in CIVIC: return PUBLIC
-    if k in ('retail', 'supermarket', 'kiosk') and l <= 3 or k == 'commercial' and l <= 2: return RETAIL
-    if k in ('office', 'commercial', 'hotel', 'retail'):
-        return GLASS if l >= 7 or l >= 5 and q < .35 else RIBBON if q < .75 else CLAD
+    if not lived_in(r): return works(r['use'], k, y, l, golden and (wide >= 13.6 or odd), q, r['sure'])
+    flats = r['use'] == 'flats'
+    if t.get('historic') in ('manor', 'building', 'house') and l <= 2 and not y: return MERCHANT
+    if r['use'] == 'house' and not y: return HOUSE
+    if y:
+        if y < 1928: return MERCHANT if l <= 2 else STALIN
+        if y < 1959: return STALIN if l >= 3 and main else PLAIN
+        if y < 1970: return LATTICE if l >= 7 else BRICK
+        if y < 1992: return LATTICE if l >= 6 else BRICK if block < .5 else PANEL
+        return CLAD if l >= 4 else PLAIN if flats or l > 2 or a >= 260 else HOUSE
+    if l <= 2 and a < 260 and not flats: return HOUSE
     if l <= 2:
         if golden: return MERCHANT if a < 620 and l == 2 and q < .22 else PLAIN if flats or q < .6 else RETAIL
         return PLAIN if flats else RETAIL if q < .55 else SHED if a > 900 and not main else HOUSE if a < 420 else RETAIL
@@ -103,6 +104,19 @@ def kind(r, main):
     if len(g.exterior.coords) > 14: return INFILL if q < .75 else CLAD
     if l <= 12: return INFILL if q < .4 else CLAD if q < .7 else LATTICE if golden else LOGGIA
     return CLAD if q < .72 else GLASS if q < .85 else INFILL
+def works(use, k, y, l, stately, q, sure):
+    """Designs without flats. `stately`: a deep or L-shaped block in the Soviet-era centre, plastered rather than panelled.
+    Not `sure` of the use: no glass front, which would be the loudest way to be wrong."""
+    if use == 'other': return SHED if l <= 2 else RIBBON
+    if use == 'public':
+        if not y or y < 1959 or l <= 2: return PUBLIC
+        return RIBBON if y < 1992 else GLASS if l >= 5 else PUBLIC
+    if y and y < 1959: return PUBLIC
+    if l <= 2: return RETAIL if use == 'shop' or k == 'commercial' or y and y >= 1992 else PUBLIC
+    if use == 'shop' and l == 3: return RETAIL
+    if y: return RIBBON if y < 1992 or l < 5 else GLASS
+    if l <= 4: return PUBLIC if stately else RIBBON
+    return GLASS if sure and (l >= 7 or q < .35) else RIBBON if q < .75 else PUBLIC
 
 
 # ---------------------------------------------------------------- roof
@@ -141,16 +155,17 @@ def posts(g, avoid):
 
 
 # ---------------------------------------------------------------- streets and businesses
-SHOP = dict(cafe=0, fast_food=0, ice_cream=0, restaurant=1, bar=1, pub=1, pharmacy=2, bank=3, bureau_de_change=3, clinic=4, dentist=4, doctors=4, post_office=5)
-# 6 groceries, 7 flowers, 8 books, 9 hairdresser, 10 tailor, 11 bakery: for shops the map does not have
+SIGN = dict(cafe=0, fast_food=0, ice_cream=0, restaurant=1, bar=1, pub=1, pharmacy=2, bank=3, bureau_de_change=3, clinic=4, dentist=4, doctors=4, post_office=5)
+SHOP = dict(convenience=6, supermarket=6, greengrocer=6, grocery=6, butcher=6, florist=7, books=8, hairdresser=9, beauty=9, tailor=10, bakery=11, confectionery=11,
+            coffee=12, photo=13, shoes=14, optician=15)       # general signs only: a shop of another kind gets none, and names never come along
 class Streets:
     def __init__(self, roads):
         self.r = [r for r in roads if r['k'] in MAJOR or r['k'] in ('residential', 'unclassified', 'living_street')]
         self.g = [LineString(r['p']) for r in self.r]; self.t = STRtree(self.g)
-    def fronts(self, r, solid, all_):
-        """Outer walls that look at a street with nothing between: [(corner, major)]. all_: every building's shape."""
+    def facing(self, r, solid, all_, reach=34):
+        """Outer walls that look at a street with nothing between: [(corner, street, metres to it)]. all_: every building's shape."""
         p = list(shapely.geometry.polygon.orient(r['g'], 1).exterior.coords); out = []
-        near = self.t.query(r['g'], predicate='dwithin', distance=34)
+        near = self.t.query(r['g'], predicate='dwithin', distance=reach)
         if not len(near): return out
         for i in range(len(p) - 1):
             a, b = p[i], p[i + 1]; l = math.dist(a, b)
@@ -159,25 +174,25 @@ class Streets:
             best = None
             for j in near:
                 q = self.g[j].interpolate(self.g[j].project(m)); d = m.distance(q)
-                if d < .5 or d > 34 or ((q.x - m.x) * n[0] + (q.y - m.y) * n[1]) / d < .8: continue
+                if d < .5 or d > reach or ((q.x - m.x) * n[0] + (q.y - m.y) * n[1]) / d < .8: continue
                 if best is None or d < best[0]: best = (d, j, q)
             if not best: continue
             ray = LineString([(m.x + n[0] * .6, m.y + n[1] * .6), (best[2].x, best[2].y)])
             if any(all_[j] is not r['g'] and all_[j].area > 25 for j in solid.query(ray, predicate='intersects')): continue
-            out.append((i, self.r[best[1]]['k'] in MAJOR))
+            out.append((i, self.r[best[1]], best[0]))
         return out
+    def fronts(self, r, solid, all_): return [(i, s['k'] in MAJOR) for i, s, _ in self.facing(r, solid, all_)]
 
 
-def businesses(places, rows, solid, xz):
-    """Cafes, banks, pharmacies and so on, given to the building they are in: r['biz'] = [(x, z, kind)]."""
+def businesses(points, rows, solid):
+    """Cafes, banks, shops and so on, given to the building they are in: r['biz'] = [(x, z, kind)]. They change its shopfronts,
+    never its design."""
     n = 0
-    for e in places:
-        k = SHOP.get(e.get('tags', {}).get('amenity'))
+    for x, z, t in points:
+        k = SIGN.get(t.get('amenity'), SHOP.get(t.get('shop')))
         if k is None: continue
-        if e['type'] == 'node': p = xz(e['lat'], e['lon'])
-        else: continue
-        hit = solid.query_nearest(Point(p), max_distance=5, all_matches=False)
-        if len(hit): rows[hit[0]].setdefault('biz', []).append((*p, k)); n += 1
+        hit = solid.query_nearest(Point(x, z), max_distance=5, all_matches=False)
+        if len(hit): rows[hit[0]].setdefault('biz', []).append((x, z, k)); n += 1
     return n
 def on_walls(r, fronts):
     """Each business on the nearest street wall: [corner, decimetres along it, kind], not overlapping."""
