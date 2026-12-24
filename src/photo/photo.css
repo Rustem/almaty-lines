@@ -37,8 +37,8 @@
 #hud.sheeted #cam2 {
   display: grid;
 }
-@media (max-height: 480px) {
-  /* a driver's desk already fills the height of a phone held sideways */
+@media (max-height: 480px), (min-width: 700px) and (max-height: 720px) {
+  /* a driver's desk already fills the height of a phone held sideways, or of a low window */
   #br:has(#cab:not([hidden])) #foot {
     position: absolute;
     right: calc(100% + 9px);
