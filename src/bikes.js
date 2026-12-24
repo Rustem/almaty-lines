@@ -482,6 +482,11 @@ export function ring(G) {
   G.bike.ring = G.time;
   G.sound('ring', G.p);
 }
+/* for photo mode, which may look at the bicycle from beside it: arms and legs without a body would show */
+export const hands = (G, on) => {
+  const { m, kind } = G.bike;
+  m.limbs.visible = m.joints.visible = myLegs[kind].visible = on;
+};
 /* a metre of sleeve laid from one point to another, and a round end */
 function span(m, i, a, b) {
   _d.subVectors(b, a);
@@ -948,4 +953,4 @@ export function mapBikes(g, mx, mz) {
     if (o.k === 'terminal') g.fillRect(mx(o.x) - 2.5, mz(o.z) - 2.5, 5, 5);
   });
 }
-export { riders, grid as standing, slots, rows, KIND };
+export { riders, grid as standing, slots, rows, KIND, bump };

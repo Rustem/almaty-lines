@@ -1124,7 +1124,7 @@ window.SCENE = {
 };
 /* everything on the screen as [name, left, top, right, bottom], and which of it lies on something else or runs off the edge */
 window.clashes = () => { G.hud(); G.step(.001);
-  const ids = ['guide', 'strip', 'sheet', 'tt', 'tip', 'board', 'cab', 'a0', 'a1', 'a2', 'a3', 'jump', 'stick', 'plate', 'more', 'opts', 'mini', 'mapo', 'near', 'score', 'toast'], out = [];
+  const ids = ['guide', 'strip', 'sheet', 'tt', 'tip', 'board', 'cab', 'a0', 'a1', 'a2', 'a3', 'jump', 'cam', 'cam2', 'stick', 'plate', 'more', 'opts', 'mini', 'mapo', 'near', 'score', 'toast'], out = [];
   const add = (n, e) => { const b = e.getBoundingClientRect(), o = getComputedStyle(e); if (b.width && b.height && o.visibility != 'hidden' && +o.opacity > .05) out.push([n, b.left, b.top, b.right, b.bottom]); };
   for (const id of ids) { const e = document.getElementById(id); if (id != 'toast' || e.classList.contains('on')) add(id, e); }
   [...document.querySelectorAll('#marks .mk')].filter(e => +e.style.opacity > .05).forEach(e => add('sign ' + e.innerText.replace(/\\s+/g, ' '), e));
@@ -1249,8 +1249,194 @@ def layout(sizes, mobile):
     return run
 
 
-SECTIONS = {'tap': tap, 'offices': offices, 'marks': marks, 'layout-phone': layout([(390, 844), (360, 640)], True), 'layout-desktop': layout([(1280, 800), (1000, 600)], False), 'layout-sideways': layout([(844, 390)], True), 'joined': joined, 'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'map': travel_map, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-years': guide_years, 'two-minutes': two_minutes, 'guide-ways': guide_ways, 'guide-line': guide_line, 'guide-looks': guide_looks}
-YEARS = {'metro-before': 2000}      # sections that need another year
+# ---------- photo mode ----------
+PHOTO = """
+window.nums = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => ['number', 'boolean', 'string'].includes(typeof v) || (Array.isArray(v) && v.every(q => typeof q == 'number'))).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v]));
+// everything that must stand still, and must be the same again afterwards; the camera and the light apart
+window.still = () => JSON.stringify({ t: G.time, p: nums(G.p), ride: G.ride && nums(G.ride), gon: G.gon && [nums(G.gon), nums(G.gon.c.o)], bike: G.bike && nums(G.bike), q: METRO.q, mr: METRO.ride && nums(METRO.ride), trains: METRO.states.map(nums),
+  fleet: fleet.map(v => [v.x, v.z, v.s, v.v, v.door, v.dwell]), cars: cars.map(c => [c.x, c.z, c.v]), peds: peds.map(w => [w.x, w.z, w.on, w.ph]), riders: riders.map(r => [r.x, r.z, r.ph]), cabins: cabins.map(c => [c.o.x, c.o.y, c.o.z, c.open]), stamps: G.stamps, taught: G.taught, saved: localStorage.getItem('almaty-lines-v2') });
+window.scene = KCX.world.parent;
+window.lit = () => JSON.stringify([G.tod, G.winter, G.rain, G.wint, G.wet, G.high, G.haze, G.renderer.toneMappingExposure, scene.fog, LAND.sunC.value, LAND.up.value, LAND.snow.value, document.getElementById('tod').textContent, drops().rain.visible, drops().snow.visible, KCX.leafM[0].alphaTest]);
+window.eyes = () => JSON.stringify([G.cam.position.toArray(), G.cam.rotation.toArray(), G.cam.zoom, G.cam.fov, G.cam.aspect, G.cam.view && G.cam.view.enabled]);
+window.shown = () => JSON.stringify(['mats', 'trail'].map(n => KCX.world.getObjectByName(n)?.visible));
+window.press = (code) => { key(code, 1); key(code, 0); };
+window.chip = (v) => document.querySelector(`#phopts [data-v="${v}"]`).click();
+window.touch = (e, t, id, x, y) => document.getElementById(e).dispatchEvent(new PointerEvent(t, {pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true}));
+window.steerTo = (a, secs) => { const c = G.photo.at, d = a - c.yaw - Math.PI, o = []; const k = [[Math.cos(d) > .38, 'KeyW'], [Math.cos(d) < -.38, 'KeyS'], [Math.sin(d) > .38, 'KeyA'], [Math.sin(d) < -.38, 'KeyD']]; k.forEach(([on, q]) => on && key(q, 1)); for (let t = 0; t < secs; t += .04) { const x = c.x, z = c.z; G.step(.04); o.push([c.x, c.z, Math.hypot(c.x - x, c.z - z), c.y]); } k.forEach(([on, q]) => on && key(q, 0)); return o; };
+window.until = async (f, ms = 60000) => { for (let t = 0; t < ms; t += 40) { const r = f(); if (r) return r; await new Promise(r => setTimeout(r, 40)); } return null; };
+// presses the shutter and waits for the file; returns its pixels
+window.shoot = async () => { document.getElementById('phshutter').click(); const s = await until(() => { const n = G.photo.state().now; return n && n.file && !document.getElementById('phsave').disabled ? n : null; }); return s && pixels(s.file); };
+window.pixels = async (f) => { const b = await createImageBitmap(f), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(b, 0, 0); window.last = { name: f.name, type: f.type, size: f.size, w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data }; return last; };
+window.share_ = (im, x0, y0, x1, y1, f) => { let n = 0, all = 0; for (let y = Math.round(y0); y < y1; y += 3) for (let x = Math.round(x0); x < x1; x += 3) { const o = (y * im.w + x) * 4; all++; if (f(im.d[o], im.d[o + 1], im.d[o + 2])) n++; } return n / all; };
+window.paper = (r, g, b) => r > 248 && g > 243 && b > 230; window.ink = (r, g, b) => r < 110 && g < 110 && b < 110;
+window.apart = (a, b, h) => { let s = 0, n = 0; for (let i = 0; i < a.w * h * 4; i += 28) { s += Math.abs(a.d[i] - b.d[i]) + Math.abs(a.d[i + 1] - b.d[i + 1]) + Math.abs(a.d[i + 2] - b.d[i + 2]); n += 3; } return s / n; };
+0"""
+
+
+def in_and_out(page, name, reach=None):
+    """Photo mode where the player is now: nothing moves, the camera moves as far as it may, afterwards all is as before."""
+    r = page.evaluate("""() => { G.hud(); const cam = document.getElementById('cam'), b = cam.getBoundingClientRect(), up = !!b.width && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('button') === cam;
+      const a = [still(), lit(), eyes(), shown()]; tap('cam'); const opened = G.photo.isOpen, same = eyes() == a[2];
+      const o = [], from = [G.photo.at.x, G.photo.at.z]; for (let i = 0; i < 8; i++) o.push(...steerTo(i * .785, 2.4)); const far = Math.max(...o.map(q => Math.hypot(q[0] - from[0], q[1] - from[1]))), leap = Math.max(...o.map(q => q[2]));
+      if (!METRO.inside) { chip(3); chip('snow'); chip('film'); } adv(60, .05); const froze = still() == a[0]; const changed = METRO.inside || lit() != a[1];
+      document.getElementById('phx').click(); const b2 = [still(), lit(), eyes(), shown()], t = G.time, v = fleet.map(v => [v.x, v.z]); G.step(.04);
+      return {up, opened, same, froze, changed, far, leap, back: a.map((q, i) => q === b2[i]), open: G.photo.isOpen, dt: G.time - t, jump: Math.max(...fleet.map((q, i) => Math.hypot(q.x - v[i][0], q.z - v[i][1])))}; }""")
+    check(r['up'] and r['opened'] and r['same'], f'{name}: the button is in reach and opens photo mode without a jump', [r['up'], r['opened'], r['same']])
+    check(r['froze'] and r['changed'], f'{name}: nothing moves meanwhile, only the light of the photo changes', [r['froze'], r['changed']])
+    lo, hi = reach or (1, 3.02)
+    check(lo <= r['far'] <= hi and r['leap'] < .3, f'{name}: the camera moves a little and never leaps', f"{r['far']:.2f} m, step {r['leap']:.2f} m")
+    check(all(r['back']) and not r['open'], f'{name}: leaving puts back player, light, camera and arrows', dict(zip(('world', 'light', 'camera', 'arrows'), r['back'])))
+    check(abs(r['dt'] - .04) < 1e-6 and r['jump'] < 1, f'{name}: the game goes on from the same moment', f"{r['jump']:.2f} m")
+
+
+def photo(page):
+    """Photo mode in the street: in and out, keys, fingers, and no way through a wall."""
+    page.evaluate(SCENES); page.evaluate(PHOTO)
+    page.evaluate("() => fresh(LM('kbtu'))"); in_and_out(page, 'street')
+    page.evaluate("() => { G.setTod(3); G.winter = true; adv(12); }")
+    r = page.evaluate("() => [G.wint, G.wint > .05 && G.wint < .95]"); check(r[1], 'and once more while evening and snow are just coming', f'{r[0]:.2f}')
+    in_and_out(page, 'street, halfway to snow')
+    r = page.evaluate("""() => { G.setTod(1, true); G.winter = false; adv(100); const a = [still(), lit(), eyes()]; press('KeyP'); const on = G.photo.isOpen;
+      for (const k of ['KeyE', 'KeyF', 'KeyV', 'KeyC', 'KeyG', 'KeyB', 'KeyM', 'KeyT', 'KeyN', 'ShiftLeft']) press(k); adv(4); const quiet = still() == a[0] && lit() == a[1] && !G.travel.isOpen && G.photo.isOpen && document.getElementById('sheet').hidden;
+      press('Escape'); const off = !G.photo.isOpen; press('KeyP'); press('KeyP'); return [on, quiet, off, !G.photo.isOpen, still() == a[0], eyes() == a[2]]; }""")
+    check(all(r), 'P opens and closes it, Escape closes it, and no other key of the game does anything', r)
+    r = page.evaluate("""() => { tap('cam'); const c = G.photo.at, y = c.yaw, p = G.p.yaw; touch('phview', 'pointerdown', 1, 200, 300); touch('phview', 'pointermove', 1, 240, 300); const turned = c.yaw - y;
+      touch('phview', 'pointerdown', 2, 240, 400); touch('phview', 'pointermove', 2, 240, 500); const zoom = c.zoom, flat = c.roll; for (let i = 1; i <= 10; i++) touch('phview', 'pointermove', 2, 240 + 12 * i, 500); const roll = c.roll; for (const i of [1, 2]) touch('phview', 'pointerup', i, 240, 400);
+      document.getElementById('phview').dispatchEvent(new WheelEvent('wheel', {deltaY: -300, cancelable: true})); const wheel = c.zoom, cam = G.cam.zoom; document.getElementById('phlevel').click(); const level = [c.zoom, c.roll];
+      const same = G.p.yaw == p; document.getElementById('phx').click(); return {turned, zoom, flat, roll, wheel, cam, level, same, back: G.cam.zoom}; }""")
+    check(abs(r['turned']) > .1 and r['same'], 'a finger looks around, and the player does not turn with it', f"{r['turned']:.2f}")
+    check(1.9 < r['zoom'] < 2.1 and r['flat'] == 0 and abs(r['roll']) > .1, 'two fingers zoom, and tilt once they clearly turn', f"{r['zoom']:.2f}, {r['roll']:.2f}")
+    check(r['wheel'] > r['zoom'] and r['cam'] == r['wheel'] and r['level'] == [1, 0] and r['back'] == 1, 'the wheel zooms, "Straighten" and leaving undo it', r['level'])
+    r = page.evaluate("""() => { tap('cam'); const s = document.getElementById('phstick').getBoundingClientRect(), c = G.photo.at, x = c.x, z = c.z, m = s.left + s.width / 2, n = s.top + s.height / 2; touch('phstick', 'pointerdown', 5, m, n); touch('phstick', 'pointermove', 5, m, n - 40); adv(20);
+      const d = Math.hypot(c.x - x, c.z - z), f = ((c.x - x) * -Math.sin(c.yaw) + (c.z - z) * -Math.cos(c.yaw)) / d; touch('phstick', 'pointerup', 5, m, n); const X = c.x; adv(10); const stop = c.x == X; press('Escape'); return [d, f, stop]; }""")
+    check(r[0] > .8 and r[1] > .99 and r[2], 'the small stick steps forward, and stops when let go', r)
+    r = page.evaluate("""async () => { let n = 0, inside = 0, far = 0, held = 0, leap = 0; for (const id of ['kbtu', 'tsum', 'spire', 'opera', 'arasan', 'hotel']) { const l = LM(id); if (!l) continue; await fresh(l);
+        // against the nearest wall: walk about until something is touched
+        for (const a of [0, 1.6, 3.1, 4.7]) { Object.assign(G.p, {x: l.sx, z: l.sz, yaw: a, mx: 0, mz: 0}); key('KeyW', 1); key('ShiftLeft', 1); let i = 0, x, z; do { x = G.p.x; z = G.p.z; G.step(.05); } while (++i < 400 && !G.ride && Math.hypot(G.p.x - x, G.p.z - z) > .1 | i < 20); key('KeyW', 0); key('ShiftLeft', 0); if (G.ride) { G.ride = null; continue; } adv(6);
+          press('KeyP'); const X = G.photo.at.x, Z = G.photo.at.z; for (let k = 0; k < 8; k++) for (const o of steerTo(k * .785, 2)) { n++; const q = {x: o[0], z: o[1]}; pushOut(q, .28); if (Math.hypot(q.x - o[0], q.z - o[1]) > .02) inside++; far = Math.max(far, Math.hypot(o[0] - X, o[1] - Z)); leap = Math.max(leap, o[2]); if (o[2] < .01) held++; } press('Escape'); } }
+      return {n, inside, far, held, leap}; }""")
+    check(r['n'] > 3000 and r['held'] > 200 and r['inside'] == 0 and r['far'] <= 3.02 and r['leap'] < .31, 'pushing the camera at walls from two dozen places never gets it into one', r)
+    r = page.evaluate("() => { tap('near'); const a = document.getElementById('cam2').getClientRects().length > 0; tap('cam2'); const b = G.photo.isOpen, h = getComputedStyle(document.getElementById('sheet')).visibility; press('Escape'); const c = !document.getElementById('sheet').hidden; tap('shx'); G.travel.open(); G.photo.open(); const d = G.photo.isOpen; G.travel.key({code: 'Escape'}); return [a, b, h, c, d]; }")
+    check(r == [True, True, 'hidden', True, False], 'with a sheet open the button waits under the street sign; behind the map there is none', r)
+
+
+def photo_rides(page):
+    """Photo mode in a tram on the move, at the wheel, in the gondola, on a bicycle, on Kok-Tobe and in the metro."""
+    page.evaluate(SCENES); page.evaluate(PHOTO)
+    for name, reach in (('tram', (1, 3.02)), ('seated', (.2, .52)), ('driving', (.2, .52)), ('gondola', (.3, 1.5)), ('hilltop', None), ('bicycle', None), ('platform', None), ('train', (1, 3.02))):
+        ok = page.evaluate('n => SCENE[n]()', name); check(ok is not False, f'{name}: reached')
+        if name == 'bicycle': page.evaluate("() => { key('KeyW', 1); adv(40); key('KeyW', 0); }")
+        in_and_out(page, name, reach)
+        r = page.evaluate("""() => { press('KeyP'); let bad = 0, n = 0; for (let i = 0; i < 8; i++) for (const o of steerTo(i * .785 + .3, 2)) { n++; const v = G.ride && !G.ride.out && G.ride.v; if (v) { const [a, b] = v.toLocal(o[0], o[1]); if (Math.abs(a) > v.S.hw - .2 || Math.abs(b) > v.S.L / 2 - .3) bad++; }
+            if (G.gon) { const c = G.gon.c.o, k = Math.cos(c.yaw), s = Math.sin(c.yaw), x = o[0] - c.x, z = o[1] - c.z; if (Math.abs(x * k - z * s) > .56 || Math.abs(x * s + z * k) > .43) bad++; } if (METRO.ride) { const t = METRO.states[METRO.ride.i]; if (Math.abs(o[0] - G.photo.state().was.x) > 2.1) bad++; } }
+          press('Escape'); return [n, bad]; }""")
+        if name in ('tram', 'seated', 'driving', 'gondola', 'train'): check(r[0] > 300 and r[1] == 0, f'{name}: the camera stays inside', r)
+        if name == 'bicycle': check(page.evaluate("() => { const m = G.bike.m; return m.limbs.visible && m.joints.visible; }"), 'the hands are back on the bars')
+    r = page.evaluate("""async () => { await SCENE.tram(); const v = G.ride.v, s = v.s; tap('a2'); adv(3); G.hud(); press('KeyP'); steerTo(1, 1); press('Escape'); return [G.ride.out, v.s >= s]; }""")
+    check(r == [True, True], 'the outside view of a tram can be photographed too', r)
+
+
+def photo_picture(page):
+    """The picture itself: size, shape, strip, looks, nothing of the interface."""
+    page = open_game(page.context.browser, page.url, width=390, height=844, mobile=True)
+    page.wait_for_function('G.guide.ready', timeout=60000); page.evaluate(SCENES); page.evaluate(PHOTO)
+    page.evaluate("async () => { await fresh(LM('opera')); G.guide.to(LM('kbtu'), true); adv(30); const T = KCX.world.getObjectByName('trail').instanceMatrix.array; G.p.yaw = Math.atan2(T[12 + 32] - G.p.x, T[14 + 32] - G.p.z); G.p.pitch = -.35; adv(1, .001); draw(); }")
+    lit = "(r, g, b) => r > 225 && g > 165 && g < 235 && b < 95"
+    before = page.evaluate("f => { G.render(); const c = document.createElement('canvas'), e = G.renderer.domElement; c.width = e.width; c.height = e.height; const g = c.getContext('2d'); g.drawImage(e, 0, 0); const im = {w: c.width, d: g.getImageData(0, 0, c.width, c.height).data}; return share_(im, 0, 0, c.width, c.height, eval(f)); }", lit)
+    r = page.evaluate("""async f => { const size = [G.renderer.domElement.width, G.renderer.domElement.height]; tap('cam'); const im = await shoot(); if (!im) return null; window.one = im; const H = Math.round(92 * im.w / 1080), t = im.h - H;
+      return {w: im.w, h: im.h, name: im.name, type: im.type, kb: im.size / 1024 | 0, strip: share_(im, 0, t + 3, im.w, im.h, paper), above: share_(im, 0, t - 60, im.w, t - 4, paper), left: share_(im, 30, t + 10, im.w * .4, im.h - 10, ink), right: share_(im, im.w * .62, t + 10, im.w - 30, im.h - 10, ink), mid: share_(im, 0, t + 3, 24, im.h, paper),
+        arrows: share_(im, 0, 0, im.w, t, eval(f)), words: G.photo.words(), same: size[0] == G.renderer.domElement.width && size[1] == G.renderer.domElement.height, view: G.cam.view?.enabled}; }""", lit)
+    if not check_(r, 'a picture is taken'): return
+    check(r['w'] == 1080 and abs(r['h'] / r['w'] - 844 / 390) < .003 and r['type'] == 'image/jpeg' and r['kb'] > 80, 'upright: at least 1080 px on the short side, in the shape of the screen', [r['w'], r['h'], r['kb']])
+    check(r['strip'] > .7 and r['mid'] > .98 and r['above'] < .2 and r['left'] > .04 and r['right'] > .03, 'a slim strip with words on both sides lies along the lower edge', [round(r[k], 3) for k in ('strip', 'above', 'left', 'right')])
+    check(before > .0005 and r['arrows'] < before / 20, 'the yellow arrows of the guide are on the screen but not in the picture', [round(before, 5), round(r['arrows'], 5)])
+    check(r['same'] and not r['view'], 'afterwards the game draws at its own size again')
+    r = page.evaluate("""async () => { const a = window.one; document.querySelector('#phonly input').click(); await until(() => !document.getElementById('phsave').disabled && G.photo.state().now.file); await new Promise(r => setTimeout(r, 200)); await until(() => !document.getElementById('phsave').disabled); const b = await pixels(G.photo.state().now.file), H = Math.round(92 * a.w / 1080);
+      return {strip: share_(b, 0, b.h - H + 3, b.w * .5, b.h, paper), white: share_(b, b.w * .7, b.h - H, b.w - 30, b.h - 25, (r, g, c) => r > 235 && g > 235 && c > 235), rest: apart(a, b, a.h - H - 30)}; }""")
+    check(r['strip'] < .1 and r['white'] > .02 and r['rest'] < 1, 'one tap leaves only the name of the game, on the same picture', {k: round(v, 3) for k, v in r.items()})
+    r = page.evaluate("""async () => { tap('phback'); const o = {}, sat = (im) => { let s = 0, n = 0; for (let i = 0; i < im.w * (im.h - 100) * 4; i += 44) { s += Math.max(im.d[i], im.d[i + 1], im.d[i + 2]) - Math.min(im.d[i], im.d[i + 1], im.d[i + 2]); n++; } return s / n; };
+      for (const l of ['natural', 'film', 'mono']) { chip(l); o[l] = await shoot(); tap('phback'); } const h = one.h - 100; return {same: apart(one, o.natural, h), film: apart(one, o.film, h), mono: apart(one, o.mono, h), sat: [sat(o.natural), sat(o.film), sat(o.mono)], css: getComputedStyle(document.getElementById('c')).filter}; }""")
+    check(r['same'] < .5 and r['film'] > 8 and r['mono'] > 8 and r['sat'][2] < 3 < r['sat'][1] < r['sat'][0], 'the three looks differ; the same view twice gives the same picture', {k: round(v, 1) if isinstance(v, float) else v for k, v in r.items()})
+    # the live view against the picture, in the old film look: both are made from the same numbers
+    page.evaluate("() => { chip('film'); G.render(); document.querySelectorAll('#phopts, #phbar, #phtop').forEach(e => e.style.opacity = 0); }"); page.wait_for_timeout(500); live = page.screenshot(type='png')
+    import base64
+    r = page.evaluate("""async s => { document.querySelectorAll('#phopts, #phbar, #phtop').forEach(e => e.style.opacity = ''); const live = await pixels(await (await fetch('data:image/png;base64,' + s)).blob()), im = await shoot(), mean = (p, y0, y1) => { const m = [0, 0, 0]; let n = 0; for (let y = Math.round(p.h * y0); y < p.h * y1; y += 4) for (let x = 0; x < p.w; x += 4) { const o = (y * p.w + x) * 4; for (const i of [0, 1, 2]) m[i] += p.d[o + i]; n++; } return m.map(v => v / n); };
+      let worst = 0; for (const y of [.02, .3, .6]) { const a = mean(live, y, y + .25), b = mean(im, y, y + .25); for (const i of [0, 1, 2]) worst = Math.max(worst, Math.abs(a[i] - b[i])); } tap('phback'); chip('natural'); return worst; }""", base64.b64encode(live).decode())
+    check(r < 5, 'what one sees before the shot is what one gets', f'{r:.1f} of 255')
+    page.set_viewport_size(dict(width=844, height=390)); page.wait_for_timeout(200)
+    r = page.evaluate("async () => { G.render(); const im = await shoot(); tap('phback'); return [im.w, im.h, share_(im, 0, im.h - 74, im.w, im.h, paper)]; }")
+    check(r[1] == 1080 and abs(r[0] / r[1] - 844 / 390) < .003 and r[2] > .8, 'sideways: the same the other way round', r)
+    page.set_viewport_size(dict(width=390, height=844)); page.wait_for_timeout(200)
+    r = page.evaluate("""async () => { const P = WebGL2RenderingContext.prototype, d = Object.getOwnPropertyDescriptor(P, 'drawingBufferWidth'), cap = (n) => Object.defineProperty(P, 'drawingBufferWidth', {configurable: true, get() { return Math.min(n, d.get.call(this)); }});
+      cap(900); const a = await shoot(), said = document.getElementById('phsay').textContent; tap('phback'); cap(9); document.getElementById('phshutter').click(); await until(() => !document.getElementById('phworry').hidden, 20000); const none = [document.getElementById('phworry').textContent, G.photo.isOpen, !!G.photo.state().now];
+      Object.defineProperty(P, 'drawingBufferWidth', d); const again = await shoot(); tap('phback'); return {w: a.w, said, none, again: again.w}; }""")
+    check(r['w'] == 810 and 'smaller' in r['said'], 'with little memory the picture is smaller, and says so', [r['w'], r['said']])
+    check('memory' in r['none'][0] and r['none'][1] and not r['none'][2] and r['again'] == 1080, 'with none it says so, the mode stays open, and the next one works', r['none'])
+    page.context.close()
+
+
+def check_(r, what):
+    check(bool(r), what); return bool(r)
+
+
+def photo_names(page):
+    """The name on the strip follows the year and the place."""
+    page.evaluate(SCENES); page.evaluate(PHOTO); year = page.evaluate('YEAR')
+    r = page.evaluate("""async () => { const o = {}; const say = () => { press('KeyP'); const w = G.photo.words(); press('Escape'); return [w.place, w.year]; };
+      await fresh({sx: 330, sz: 135, yaw: 1.57}); G.hud(); o.street = [...say(), document.getElementById('st').textContent]; await fresh(LM('opera')); o.sight = [...say(), LM('opera').n]; await fresh(LM('koktobe')); o.hill = say(); if (METRO.open) { METRO.visit(2, 2, 10, 0); adv(4); o.metro = say(); METRO.quit(); } return o; }""")
+    check(r['street'][0] == r['street'][2] and r['street'][1] == str(year), f'{year}: in a street the picture carries the name on the street sign and the year', r['street'])
+    check(r['sight'][0] == r['sight'][2] and r['sight'][1] == str(year), f'{year}: a sight in the middle of the picture gives its name', r['sight'])
+    check(r['hill'][0] == 'Kok-Tobe' and (year < 2011 or 'Almaly' in r['metro'][0]), f'{year}: the hill and the metro have theirs', [r['hill'], r.get('metro')])
+
+
+def photo_album(page):
+    """Share, Save, the album and what happens when the browser refuses."""
+    page.evaluate(SCENES); page.evaluate(PHOTO)
+    r = page.evaluate("""async () => { await fresh(LM('kbtu')); window.sent = []; navigator.canShare = (d) => !!d.files?.length; navigator.share = (d) => { sent.push({files: d.files, tap: window.tapping, keys: Object.keys(d)}); return window.answer || Promise.resolve(); };
+      tap('cam'); document.getElementById('phshutter').click(); await until(() => G.photo.state().now); const early = document.getElementById('phshare').disabled; await until(() => !document.getElementById('phsave').disabled); const b = document.getElementById('phshare'), up = !b.hidden;
+      window.tapping = true; b.click(); window.tapping = false; const f = sent[0]?.files[0], im = f && await pixels(f); return {early, up, n: sent.length, tap: sent[0]?.tap, keys: sent[0]?.keys, file: f instanceof File && f.type, size: f?.size, w: im?.w, h: im?.h, name: f?.name}; }""")
+    check(r['early'] and r['up'] and r['tap'] and r['keys'] == ['files'] and r['file'] == 'image/jpeg' and r['size'] > 50000 and min(r['w'], r['h']) == 1080 and r['name'].endswith('-2026.jpg'), 'Share hands the finished picture to the phone, straight from the tap', r)
+    r = page.evaluate("""async () => { const say = async (e) => { window.answer = Promise.reject(e); tap('phshare'); await new Promise(r => setTimeout(r, 80)); const p = document.getElementById('phsay'); return p.hidden ? '' : p.textContent; }; const a = await say(new DOMException('', 'AbortError')), b = await say(new DOMException('', 'NotAllowedError')); window.answer = null; return [a, b]; }""")
+    check(r[0] == '' and 'Save' in r[1], 'putting the sheet away says nothing, a refusal says what to do', r)
+    with page.expect_download() as d: page.evaluate("tap('phsave')")
+    size = os.path.getsize(d.value.path()); check(d.value.suggested_filename.startswith('almaty-lines-') and size > 50000, 'Save downloads it', [d.value.suggested_filename, size])
+    r = page.evaluate("""async () => { tap('phback'); navigator.canShare = undefined; const im = await shoot(); const r = [document.getElementById('phshare').hidden, document.getElementById('phsave').hidden]; tap('phback'); return r; }""")
+    check(r == [True, False], 'where a phone cannot share there is only Save', r)
+    r = page.evaluate("""async () => { const c = document.createElement('canvas'); c.width = 60; c.height = 120; const g = c.getContext('2d'), A = G.photo.album; for (let i = 0; i < 33; i++) { g.fillStyle = `rgb(${i * 7},0,0)`; g.fillRect(0, 0, 60, 120); const b = await new Promise(r => c.toBlob(r, 'image/jpeg')); await A.add({at: 1000 + i, place: 'Street ' + i, year: '2026', w: 60, h: 120}, b, b); }
+      const l = await A.list(), all = await new Promise(r => { indexedDB.open('almaty-lines-photos').onsuccess = (e) => { const d = e.target.result, q = d.transaction('photos').objectStore('photos').count(); q.onsuccess = () => { d.close(); r(q.result); }; }; }); return [l.length, l[0].place, l[29].place, all]; }""")
+    check(r == [30, 'Street 32', 'Street 3', 30], 'the album keeps the last 30, newest first, and lets go of the pictures of the others', r)
+    page.reload(); page.wait_for_function('window.G && G.ready', timeout=90000); page.evaluate(HELPERS + ';0'); page.evaluate("G.start(); document.getElementById('title').hidden = true; adv(4)"); page.evaluate(PHOTO)
+    r = page.evaluate("""async () => { tap('cam'); tap('phopen'); await until(() => document.querySelectorAll('#phgrid button').length, 9000); const g = [...document.querySelectorAll('#phgrid img')], note = document.getElementById('phnote').textContent; await until(() => g.every(i => i.complete)); const broken = g.filter(i => !i.naturalWidth).length;
+      g[1].closest('button').click(); await until(() => !document.getElementById('phsave').disabled, 9000); const im = await pixels(G.photo.state().now.file); return {n: g.length, first: g[0].alt, broken, note, w: im.w, red: im.d[0], only: document.getElementById('phonly').hidden}; }""")
+    check(r['n'] == 30 and 'Street 32' in r['first'] and not r['broken'] and r['w'] == 60 and abs(r['red'] - 31 * 7) < 4 and r['only'], 'after a reload the album is still there and a photo opens from it', r)
+    check('this device only' in r['note'] and '30' in r['note'], 'it says that the photos live on this device only', r['note'])
+    r = page.evaluate("""async () => { const d = document.getElementById('phdel'), n = async () => (await G.photo.album.list()).length, a = await n(); d.click(); const asks = d.textContent, b = await n(); d.click(); await until(() => document.querySelectorAll('#phgrid button').length == 29, 9000); const c = await n(), l = await G.photo.album.list(); press('Escape'); const cam = document.getElementById('phalbum').hidden && G.photo.isOpen; press('Escape'); return [a, asks, b, c, l.some(q => q.place == 'Street 31'), cam, G.photo.isOpen]; }""")
+    check(r == [30, 'Tap again to delete', 30, 29, False, True, False], 'a photo is deleted by a second tap; Escape goes back step by step', r)
+    r = page.evaluate("""async () => { const out = {}, P = IDBObjectStore.prototype, add = P.add, open = IDBFactory.prototype.open, say = () => { const p = document.getElementById('phsay'); return p.hidden ? '' : p.textContent; }; tap('cam');
+      P.add = function () { throw new DOMException('', 'QuotaExceededError'); }; let im = await shoot(); await G.photo.state().keeping; out.full = [say(), !!im, document.getElementById('phsave').disabled]; tap('phback'); P.add = add;
+      await new Promise(r => { const q = indexedDB.deleteDatabase('almaty-lines-photos'); q.onsuccess = r; });   // closes the open one
+      IDBFactory.prototype.open = () => { throw new DOMException('', 'SecurityError'); }; im = await shoot(); await G.photo.state().keeping; out.refused = [say(), !!im, document.getElementById('phsave').disabled]; tap('phback'); tap('phopen'); await until(() => !document.getElementById('phnone').hidden, 5000); out.album = document.getElementById('phnone').textContent; IDBFactory.prototype.open = open; press('Escape');
+      im = await shoot(); await G.photo.state().keeping; out.again = [say(), (await G.photo.album.list()).length]; tap('phback'); press('Escape'); return out; }""")
+    check('No room' in r['full'][0] and r['full'][1:] == [True, False], 'a full device says so, and the picture can still be shared and saved', r['full'])
+    check('does not let' in r['refused'][0] and r['refused'][1:] == [True, False] and 'does not let' in r['album'], 'so does a browser that keeps nothing', [r['refused'], r['album']])
+    check(r['again'] == ['', 1], 'and once it is allowed again, photos are kept', r['again'])
+
+
+def photo_layout(page, sizes):
+    """Nothing in photo mode lies on anything else; pictures in tools/out/layout"""
+    out = harness.OUT / 'layout'; out.mkdir(parents=True, exist_ok=True)
+    for w, h, mobile in sizes:
+        p = open_game(page.context.browser, page.url, width=w, height=h, mobile=mobile); p.evaluate(PHOTO)
+        look = """ids => { const o = ids.flatMap(id => { const e = document.getElementById(id); if (!e) return [id + ' missing']; return id == 'phopts' ? [...e.querySelectorAll('button')].map(b => [b.textContent, b.getBoundingClientRect()]) : [[id, e.getBoundingClientRect()]]; }).filter(q => typeof q == 'string' || q[1].width), bad = o.filter(q => typeof q == 'string');
+          const l = o.filter(q => typeof q != 'string'); l.forEach(([a, p], i) => { if (p.left < -1 || p.top < -1 || p.right > innerWidth + 1 || p.bottom > innerHeight + 1) bad.push(a + ' off the screen'); for (const [b, q] of l.slice(i + 1)) if (p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1) bad.push(a + ' on ' + b); }); return [bad, l.length]; }"""
+        p.evaluate("() => { adv(4); draw(); tap('cam'); touch('phview', 'pointerdown', 1, 200, 200); touch('phview', 'pointerdown', 2, 200, 100); touch('phview', 'pointermove', 2, 200, 90); touch('phview', 'pointerup', 1, 0, 0); touch('phview', 'pointerup', 2, 0, 0); G.render(); }"); p.wait_for_timeout(400)
+        r = p.evaluate(look, ['phx', 'phhint', 'phlevel', 'phopts', 'phstick', 'phshutter', 'phopen']); check(not r[0] and r[1] == 16, f'{w} x {h}: photo mode', r); p.screenshot(path=str(out / f'{w}x{h}-photo.png'))
+        p.evaluate("async () => { navigator.canShare = () => true; navigator.share = async () => {}; await shoot(); await G.photo.state().keeping; document.getElementById('phsay').hidden = false; document.getElementById('phsay').textContent = 'This browser does not let the game keep photos (perhaps a private window). Share or save it now.'; }"); p.wait_for_timeout(300)
+        r = p.evaluate(look, ['phimg', 'phsay', 'phonly', 'phshare', 'phsave', 'phdel']); check(not r[0] and r[1] == 6, f'{w} x {h}: the finished picture', r); p.screenshot(path=str(out / f'{w}x{h}-photo-done.png')); p.context.close()
+
+
+SECTIONS = {'photo': photo, 'photo-rides': photo_rides, 'photo-picture': photo_picture, 'photo-names': photo_names, 'photo-names-1992': photo_names, 'photo-album': photo_album, 'photo-layout': lambda page: photo_layout(page, [(390, 844, True), (360, 640, True), (1280, 800, False)]), 'photo-layout-sideways': lambda page: photo_layout(page, [(844, 390, True), (667, 375, True)]), 'layout-phone': layout([(390, 844), (360, 640)], True), 'layout-desktop': layout([(1280, 800), (1000, 600)], False), 'layout-sideways': layout([(844, 390)], True), 'joined': joined, 'rides': rides, 'waving-tram': lambda page: waving(page, ['tram']), 'waving-trolley': lambda page: waving(page, ['trolley']), 'waving-bus': lambda page: waving(page, ['bus']), 'prompts': prompts, 'stops': stop_card, 'first-minute': first_minute, 'gondola': gondola, 'timetable': timetable, 'traffic': traffic, 'streets': streets, 'facades': facades, 'transit': transit, 'clearance': clearance, 'lineside': lineside, 'light': light, 'eras': eras, 'people': people, 'metro': metro, 'metro-before': before_metro, 'bikes': bikes, 'bike-years': bike_years, 'phone': phone, 'places': places, 'map': travel_map, 'sound': sound, 'guide': guide, 'guide-trip': guide_trip, 'guide-metro': guide_metro, 'guide-years': guide_years, 'two-minutes': two_minutes, 'tap': tap, 'offices': offices, 'marks': marks, 'guide-ways': guide_ways, 'guide-line': guide_line, 'guide-looks': guide_looks}
+YEARS = {'metro-before': 2000, 'photo-names-1992': 1992}      # sections that need another year
 for year, parts in ((2026, 6), (2000, 2), (1992, 2)):      # about a minute each
     for i in range(parts):
         SECTIONS[f'arrive-{year}-{i + 1}'] = arrive(i, parts)
