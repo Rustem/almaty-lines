@@ -61,7 +61,7 @@ export default {
   in: 'через {n}',
   now: 'сейчас',
   here: 'здесь',
-  'here.now': 'уже здесь',
+  'here.now': 'здесь',
   // lines, stops and where they go
   'line.tram': 'Трамвай {n}',
   'line.trolley': 'Троллейбус {n}',
@@ -69,7 +69,7 @@ export default {
   'low.tram': 'трамвай {n}',
   'low.trolley': 'троллейбус {n}',
   'low.bus': 'автобус {n}',
-  to: '→ {n}',
+  to: '→ {n}',
   then: 'затем {n}',
   and: ' и ',
   or: ' или ',

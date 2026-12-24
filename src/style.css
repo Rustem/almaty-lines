@@ -276,7 +276,8 @@ h1 {
   background: #fffaf0e0;
   border-radius: 10px;
 }
-#snow[aria-pressed='true'] {
+#snow[aria-pressed='true'],
+#langs button[aria-pressed='true'] {
   background: #1d262b;
   color: #fff;
 }
@@ -584,12 +585,8 @@ h1 {
   #hud {
     --stick: 100px;
   }
-  #br,
-  #row {
+  #br {
     gap: 7px;
-  }
-  #row button {
-    padding: 10px 12px;
   }
   #a0 {
     font-size: 16px;
@@ -991,4 +988,13 @@ h1 {
 }
 .credit a {
   color: inherit;
+}
+/* four buttons in a row beside the walking stick, in words of any language */
+@media (max-width: 400px) {
+  #row {
+    gap: 7px;
+  }
+  #row button {
+    padding: 10px 12px;
+  }
 }

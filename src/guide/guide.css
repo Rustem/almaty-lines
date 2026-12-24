@@ -417,6 +417,10 @@ button.row .rt b {
   #tl:not(.open) #opts {
     display: none;
   }
+  /* the open menu needs the width */
+  #hud:has(#tl.open) #near {
+    display: none;
+  }
 }
 #toast {
   top: calc(222px + var(--down) + env(safe-area-inset-top));

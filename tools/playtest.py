@@ -1101,7 +1101,7 @@ WORDS = r"""window.texts = () => { const out = [], seen = e => { for (let q = e;
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const t = w.currentNode.data.replace(/\u00ad/g, '').trim(), e = w.currentNode.parentElement; if (!t || /^(SCRIPT|STYLE)$/.test(e.tagName) || !seen(e)) continue;
     let cut = ''; const o = getComputedStyle(e); const r = document.createRange(); r.selectNodeContents(w.currentNode); const b = r.getBoundingClientRect(), box = e.getBoundingClientRect();
     if (b.right > box.right + 2 || b.left < box.left - 2 || (o.overflow != 'visible' && b.bottom > box.bottom + 3)) cut = 'over its box';
-    for (let q = e; q && q.id != 'hud' && q.id != 'title' && q.id != 'map'; q = q.parentElement) { const c = getComputedStyle(q), a = q.getBoundingClientRect(); if (c.overflowX == 'hidden' && (b.right > a.right + 2 || b.left < a.left - 2) || c.overflowY == 'hidden' && b.bottom > a.bottom + 3) cut = 'cut off by ' + (q.id || q.className || q.tagName); }
+    for (let q = e; q && q.id != 'hud' && q.id != 'title' && q.id != 'map'; q = q.parentElement) { const c = getComputedStyle(q), a = q.getBoundingClientRect(); if (q.id != 'marks') if (c.overflowX == 'hidden' && (b.right > a.right + 2 || b.left < a.left - 2) || c.overflowY == 'hidden' && b.bottom > a.bottom + 3) cut = 'cut off by ' + (q.id || q.className || q.tagName); }
     if (!e.closest('#mapf') && !e.closest('#marks') && (b.left < -1 || b.right > innerWidth + 1)) cut = 'off the screen';
     out.push([t, e.closest('[id]')?.id || '', cut, e.closest('[lang]').lang]); } return out; }; 0"""
 

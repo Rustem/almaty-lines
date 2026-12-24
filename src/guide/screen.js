@@ -121,9 +121,9 @@ export function point(a) {
 /* room to break a long word between two syllables, for the narrow names under the dots: Pal-ace, School-children */
 const V = 'aeiouyаеёиоуыэюяәіөұү',
   C = `[^\\s\\-«»hьъй${V}]`,
-  SYLLABLE = new RegExp(`[${V}](?=${C}[${V}])|[${V}]${C}(?=${C})`, 'gi');
+  SYLLABLE = new RegExp(`[${V}](?=${C}[${V}])|[${V}]${C}[ьъ]?(?=${C})`, 'gi');
 const soft = (t) =>
-  t.replace(/[^\s-]{11,}/g, (w) => w.replace(SYLLABLE, (v, i) => (i > 1 && i < w.length - 4 ? v + '\u00ad' : v)));
+  t.replace(/[^\s-]{9,}/g, (w) => w.replace(SYLLABLE, (v, i) => (i > 0 && i < w.length - 4 ? v + '\u00ad' : v)));
 let was = '';
 /* the strip: { kind, no, end, stops: [{ name, metro, off }] five at most, now: index of the next one, at: standing there } */
 export function strip(o) {

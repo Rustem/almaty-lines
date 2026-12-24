@@ -61,7 +61,7 @@ export default {
   in: '{n} кейін',
   now: 'қазір',
   here: 'осында',
-  'here.now': 'осында тұр',
+  'here.now': 'осында',
   // lines, stops and where they go
   'line.tram': '{n}-трамвай',
   'line.trolley': '{n}-троллейбус',
@@ -69,7 +69,7 @@ export default {
   'low.tram': '{n}-трамвай',
   'low.trolley': '{n}-троллейбус',
   'low.bus': '{n}-автобус',
-  to: '→ {n}',
+  to: '→ {n}',
   then: 'сосын {n}',
   and: ' және ',
   or: ' немесе ',
