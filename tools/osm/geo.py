@@ -1,6 +1,7 @@
 """The conversion between latitude/longitude and game metres (twin of area.mjs), and ground height from the elevation tiles."""
 import json, math, pathlib
 import numpy as np
+import shapely
 from PIL import Image
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -14,6 +15,14 @@ KX = 111412.84 * math.cos(math.radians(LAT0)) - 93.5 * math.cos(3 * math.radians
 
 def xz(lat, lon): return ((lon - LON0) * KX, (LAT0 - lat) * KZ)
 def latlon(x, z): return (LAT0 - z / KZ, LON0 + x / KX)
+
+
+# what the game covers: the whole chunks inside the mapped box
+CHUNK = 256
+(X0, Z0), (X1, Z1) = xz(AREA['box']['north'], AREA['box']['west']), xz(AREA['box']['south'], AREA['box']['east'])
+I0, J0, I1, J1 = math.ceil(X0 / CHUNK), math.ceil(Z0 / CHUNK), math.floor(X1 / CHUNK), math.floor(Z1 / CHUNK)
+EXTENT = shapely.box(I0 * CHUNK, J0 * CHUNK, I1 * CHUNK, J1 * CHUNK)
+shapely.prepare(EXTENT)
 
 
 class Ground:

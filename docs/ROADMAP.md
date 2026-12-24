@@ -13,10 +13,10 @@ data files, modules and tests.
 
 - [x] ES modules on Vite, three.js from npm, tests running against the build. Behaviour unchanged.
 - [ ] Connect the Netlify site to the repository so every push deploys, with preview links for branches so the owner can
-  try changes before they go live. The owner does the account steps; walk them through it in plain words.
+      try changes before they go live. The owner does the account steps; walk them through it in plain words.
 - [ ] Get a real frame-rate baseline. Add an on-screen FPS and draw-call readout behind a URL flag
-  (`?debug`) and ask the owner to open it on their phone and report the numbers at three spots:
-  the start, a busy street, the top of Kok-Tobe. Record phone model and results in this file.
+      (`?debug`) and ask the owner to open it on their phone and report the numbers at three spots:
+      the start, a busy street, the top of Kok-Tobe. Record phone model and results in this file.
 - [x] Show the "© OpenStreetMap contributors" credit somewhere unobtrusive before any OSM data ships.
 
 ## Phase 1: The real street layout, at real scale
@@ -120,7 +120,7 @@ Still plain: the Panfilov promenade, Bukhar Zhyrau boulevard. The owner confirms
 
 - [x] Waving that always ends with open doors; every line on the stop card; about twice as many vehicles
 - [x] Signs over the stops, "Nearest stop", arrows on the pavement, "Take me there" by foot, tram, trolleybus, bus, metro
-  and gondola, the line strip on board
+      and gondola, the line strip on board
 - [x] A city map to drag and pinch, with filters, search by old and new names, "Go here" and "Take me there"
 - [ ] Try all of it on a real phone: speed, pinch, reading the signs in sunlight
 - [ ] Names: one table by place, year and language, also for stops and line ends
@@ -158,6 +158,9 @@ Medeu and Shymbulak cable cars, Kok-Tobe's own rides, taxis.
 - [x] Street sound for transport, people, water, birds, rain, metro. **Nobody has listened to it yet.**
 - [ ] The new figures on metro platforms (still the simple ones)
 - [ ] Cafes to walk into, street sellers, dogs, umbrellas
+- [ ] The missing restaurants and cafés, asked for by the owner on 23 December 2026, after the player feedback work. The map
+      data in `data/raw/places.json` places about 1,000 (388 cafés, 329 restaurants, the rest bars and quick food). Plain
+      signs by kind only, no real names.
 
 - Replace the box figures. Low-polygon people with a walk cycle, a few body types and clothes for
   each season, seated passengers and café customers. This is the single most visible weakness now.
@@ -188,6 +191,8 @@ Play and look at the city as it was: **Now, 2000, 1990-95**. `src/era.js` holds 
 - Every dated fact goes in `data/facts/eras.json` with its source and `verified` or `estimated`
 
 ## Phase 6: Making it a game people keep
+
+- [ ] Photo mode, then "Then and now" postcards (asked for by the owner, 23 December 2026): `docs/plan-photo/`
 
 Until now it is a place to wander. Ideas to put to the owner, not to build unasked: a driver's
 shift with a timetable to keep; a passport of places to stamp (already started: 16 landmarks);

@@ -18,13 +18,17 @@ const QUERIES = {
   buildings: `(way[building](${box(BOX)});relation[building](${box(BOX)});way["building:part"](${box(BOX)});relation["building:part"](${box(BOX)}););`,
   streets: `(way[highway](${box(BOX)});way[railway](${box(BOX)});way[waterway](${box(BOX)});way[barrier](${box(BOX)}););`,
   places: `(nwr[natural](${box(BOX)});nwr[landuse](${box(BOX)});nwr[leisure](${box(BOX)});nwr[tourism](${box(BOX)});nwr[historic](${box(BOX)});nwr[amenity](${box(BOX)});node[highway](${box(BOX)});node[railway](${box(BOX)}););`,
+  uses: `(nwr[shop](${box(BOX)});nwr[office](${box(BOX)}););`, // what is inside buildings; its own file, so that places.json stays as it is
   transit: `(relation[route~"^(subway|trolleybus|bus|tram)$"](${box(BOX)});way[railway=subway](${box(WIDE)});way[aerialway](${box(WIDE)});node[station=subway](${box(WIDE)});node[railway=subway_entrance](${box(WIDE)}););`,
 };
 const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 
 for (const [name, q] of Object.entries(QUERIES)) {
   const file = new URL(`${name}.json`, RAW);
-  if (existsSync(file) && !refresh) { console.log(name, 'already there'); continue; }
+  if (existsSync(file) && !refresh) {
+    console.log(name, 'already there');
+    continue;
+  }
   for (let i = 0; ; i++) {
     const r = await fetch(SERVERS[i % 2], {
       method: 'POST',
