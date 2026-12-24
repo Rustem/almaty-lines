@@ -397,6 +397,7 @@
         $('one').close();
       };
       $('one').onclose = () => {
+        if ($('one').open) return; // the next building is already open
         f = null;
         save();
       };

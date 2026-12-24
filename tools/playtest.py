@@ -1076,7 +1076,7 @@ KNOWN = [      # map id, address, use and floors as the map or the owner has the
     ('w50876813', 'Abylai Khan 91', 'office (known)', '11 floors (known)', -159, -90, -1.46), ('w1481096255', 'Abylai Khan 135', 'office (known)', '1 to 5 floors (known)', -67, 1161, -1.5),
     ('w50652679', 'Abylai Khan 55', 'hotel (your word)', '5 floors (known)', -247, -822, -1.48), ('w50652252', 'Abylai Khan 60', 'office (guessed)', '7 floors (known)', -214, -826, 1.67),
     ('w50459837', 'Kazybek Bi 54', 'office (known)', '5 floors (known)', -158, 5, -1.48), ('w51008144', 'Abylai Khan 113', 'flats (known)', '4 floors (known)', -119, 440, -1.49),
-    ('w51267913', 'Abylai Khan 147', 'flats (known)', '5 floors (known)', -25, 1392, -1.47), ('w51214861', 'Dostyk 97', 'flats (guessed)', '17 floors (known)', 1361, 2848, -1.13),
+    ('w51267913', 'Abylai Khan 147', 'flats (known)', '5 floors (known)', -25, 1392, -1.47), ('w51214861', 'Dostyk 97', 'flats (guessed)', '14 to 17 floors (known)', 1361, 2848, -1.13),
     ('w244071237', 'Panfilov 85', 'flats (guessed)', '8 floors (known)', 64, -757, -1.49), ('w258847861', 'Zhibek Zholy 99', 'office (known)', '2 floors (known)', 80, -653, -1.49)]
 def tap(page):
     """?tap: a click or tap on a building says which it is, truly; without it nothing of this is there."""
@@ -1123,7 +1123,7 @@ def offices(page):
               let boards = 0; for (const m of fine) { const p = m.geometry.attributes.position, n = m.geometry.attributes.normal, k = m.geometry.attributes.color;
                 if (m.material === KCX.M.signs) { for (let i = 0; i < p.count; i += 4) if (on((p.getX(i) + p.getX(i + 1)) / 2, (p.getZ(i) + p.getZ(i + 1)) / 2, .2)) boards++; }
                 else if (m.material === KCX.M.walls) { for (let i = 0; i < p.count; i += 4) for (const d of [.5, .75, .85, .95]) if (on((p.getX(i) + p.getX(i + 1)) / 2, (p.getZ(i) + p.getZ(i + 1)) / 2, d)) { out.hung.push(q.id + ' balcony'); break; } }
-                else for (let i = 0; i < p.count; i += 4) if (on((p.getX(i) + p.getX(i + 1)) / 2, (p.getZ(i) + p.getZ(i + 1)) / 2, .37)) out.hung.push(q.id + ' air conditioner'); }
+                else for (let i = 0; i < p.count; i += 4) if ([i, i + 1].every(j => on(p.getX(j), p.getZ(j), .37))) out.hung.push(q.id + ' air conditioner'); }
               if (boards > (q.w || []).length) out.signs.push(q.id + ' ' + boards); } }
           return out; }""", [x, z])
         check(r['n'] > 0 and not r['lived'], f'{name}: none of the offices, hotels and public buildings looks lived in', f"{r['n']} seen {r['lived'][:4]}")

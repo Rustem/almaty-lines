@@ -278,9 +278,12 @@ const shopAt = (q, k, bw) => Math.abs(k - Math.floor(q[1] / 10 / bw)) <= 1;
 export function entrance(q, r, trade, unit) {
   if (q.b || ![RIBBON, GLASS, PUBLIC, RETAIL].includes(q.s)) return null;
   const long = (i) => Math.hypot(r[(i + 1) % r.length][0] - r[i][0], r[(i + 1) % r.length][1] - r[i][1]);
-  let wall = -1;
-  for (const i of q.j !== undefined ? [q.j] : q.f?.length ? q.f : r.keys())
-    if (wall < 0 || long(i) > long(wall)) wall = i;
+  // the wall the data names, or else the longest one on a street, or else the longest of all
+  const wall = [[q.j], q.f, [...r.keys()]]
+    .map((some) => (some || []).filter((i) => i !== undefined && long(i) >= 5))
+    .find((some) => some.length)
+    ?.reduce((a, i) => (long(i) > long(a) ? i : a));
+  if (wall === undefined) return null;
   const l = long(wall),
     bays = Math.max(1, Math.round(l / unit)),
     shops = trade.get(wall) || [],
@@ -288,7 +291,6 @@ export function entrance(q, r, trade, unit) {
       for (let b = k - wide; b <= k + wide; b++) if (shops.some((s) => shopAt(s, b, l / bays))) return false;
       return true;
     };
-  if (l < 5) return null;
   for (const wide of bays > 4 ? [1, 0] : [0])
     for (let d = 0; d <= bays >> 1; d++)
       for (const bay of [(bays >> 1) - d, (bays >> 1) + d])
