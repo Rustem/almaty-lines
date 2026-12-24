@@ -28,6 +28,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/metro/` | The metro. `index.js`: the `METRO` controller, the only part `game.js` calls. `line.js`: line, trains as a function of the clock. `station.js`: the shared platform, stair, escalator and ticket hall; `looks.js`: what makes each station itself. `train.js`, `people.js`, `kit.js` (materials, vaults, arcades), `street.js` (entrances). |
 | `src/bikes.js` | Bicycles and scooters: where they stand, the player's ride (`G.bike`), other riders. |
 | `src/guide/` | Finding one's way: signs over the stops, "Nearest stop", the trail on the pavement, "Take me there", the strip on board. `G.guide`; see The guide. |
+| `src/photo/` | Photo mode: `index.js` the mode and its screen, `move.js` how far the camera goes, `picture.js` the large picture, `looks.js`, `frame.js` the strip, `view.js` finished picture and album, `store.js`, `share.js`, `place.js`, `words.js`. `G.photo`; see Photo mode. |
 | `src/bikeforms.js` | Their shapes: bicycles, scooter, dock, riders, the player's hands, and the one material for all. |
 | `src/koktobe.js` | Gondola on its real line, its two stations. |
 | `src/koktobe-park.js`, `src/koktobe-tower.js` | The hilltop park of today; the TV tower and its light at night. |
@@ -306,6 +307,31 @@ is right without knowing about years.
 - ESTIMATED: 48 s from the street to a metro platform, 6 s for each crossing, the wait for a cabin.
 - It costs one draw call (the arrows, one instanced mesh) and up to six page elements that are moved, not made again.
 
+### Photo mode
+
+- **Frozen** means that `G.step` hands over to `PHOTO.step` and does nothing itself. So nothing has to be put back but what the
+  mode changes: camera, light and weather (`lightNow()`, `relight()` in `game.js`), the yellow arrows on the ground, and the
+  hands on a bicycle (`hands()`), which are hidden once the camera stands beside it. `around()` holds what depends on the
+  camera's place; the game calls it every step, photo mode only when the camera moves.
+- A picture is drawn only when something changes. The game's own quality control rests meanwhile.
+- **Where the camera may go** (`move.js`): 3 m from the player, by the rules of the place: street, vehicle, cabin, hall, train. A
+  seat allows 0.35 m. A new kind of place needs its own function there.
+- **The picture** (`takePicture`): the game's canvas is made larger for one task, drawn four times a fraction of a pixel apart, and
+  the average copied; then it goes back to its size before the browser shows anything. A second render target would need a
+  second set of shaders, because three.js tone-maps only on the canvas. If the device refuses the size, three quarters and
+  half are tried.
+- **Looks** are CSS filters on the live canvas; `develop()` does the same sums on the finished pixels. Change `LOOKS` only.
+- **Sharing** must begin in the tap itself, so the file is made before the buttons work. Only the file is passed, no words.
+- **The album** is IndexedDB `almaty-lines-photos`, as bytes, not Blobs, which some browsers refuse to keep.
+- `ADDRESS` in `frame.js` is the web address on every picture. `placeAndYear()` in `place.js` is the only source of names:
+  the sight in the middle of the picture (130 m at most, no building before it), else the sight one stands at, else the street.
+- **For "Then and now":** `G.photo.take(look, short)` gives `{ canvas, small, place, year }` without a strip, in or out of the
+  mode (the canvas is used again by the next call: copy it); `drawStrip(g, w, h, { place, year: '1992 / 2026', only })`, `framed()`,
+  `jpeg()`, `preview()`, `fontsFor()` in `frame.js`; `develop(g, w, h, look)`, to which a postcard look can be added;
+  `canShare()`, `share()`, `save()`; `store.js` (`G.photo.album`).
+- Tests: `tools/playtest.py photo photo-rides photo-picture photo-names photo-names-1992 photo-album photo-layout
+  photo-layout-sideways`.
+
 ### What lies where on the screen
 
 - **Top edge:** the strip of the line on board, under it the banner of the guide. `--bar` in `guide.css` is their height, `--down`
@@ -313,6 +339,7 @@ is right without knowing about years.
 - **Left:** street sign, options (behind one button on phones), the walking stick. **Right:** small map, "Map", "Nearest
   stop", places; at the bottom the stop card, the dark card, the action buttons and Jump. On a phone that column is `--room`
   wide: what `--stick` leaves free.
+- **The camera button** stands at the lower right, left of Jump (`#foot`); under the street sign while a sheet is open (`#cam2`).
 - **A sheet** (nearest stops, steps) covers the bottom and hides stick, buttons and stop card. Signs over the stops move
   below whatever stands in the corners (`choose()` in `markers.js`), and fade out rather than cover a button.
 - **Two kinds of panel:** dark (`--dark`) for what changes while one looks, paper (`--paper`) for what one reads or presses.

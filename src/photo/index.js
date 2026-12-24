@@ -15,6 +15,7 @@ import { mover } from './move.js';
 import { forget, takePicture } from './picture.js';
 import { placeAndYear } from './place.js';
 import { back, buildView, closeAlbum, closeShot, covering, newest, showAlbum, showShot, state } from './view.js';
+import * as album from './store.js';
 import { T } from './words.js';
 import './photo.css';
 
@@ -30,6 +31,7 @@ let K, // what game.js lends, see init()
   wish = null, // time and weather chosen for the photo
   dirty = 0, // frames still to be drawn: nothing is drawn while nothing changes
   late = 0, // seconds until what is visible is looked at again
+  relit = false, // has the light been changed,
   moved = false, // has the camera left its place,
   stale = false, // and since the last look at what is visible?
   hint;
@@ -101,6 +103,7 @@ function walk(dt) {
 /* ---------- light and weather ---------- */
 const weather = (s) => (s.winter ? 'snow' : s.rain ? 'rain' : 'clear');
 function relight(change) {
+  relit = true;
   Object.assign(wish, change);
   K.relight({ ...wish, wint: +wish.winter, wet: +wish.rain });
   dirty = 2;
@@ -145,7 +148,7 @@ function enter() {
   wish = { tod: G.tod, winter: G.winter, rain: G.rain && !G.winter };
   move = mover(G, at);
   open = true;
-  moved = false;
+  relit = moved = false;
   late = 0;
   sound.hush(true);
   ui.root.hidden = false;
@@ -175,7 +178,7 @@ function leave() {
   for (const m of was.hidden) m.visible = true;
   if (G.bike) hands(G, true);
   const l = was.light;
-  if (wish.tod !== l.tod || weather(wish) !== weather(l)) K.relight(l);
+  if (relit) K.relight(l);
   else if (moved) K.look();
   K.around();
   forget();
@@ -456,6 +459,7 @@ export const PHOTO = {
   take,
   shutter,
   words,
+  album, // see store.js
   /* for tools */
   at,
   state: () => ({ look, wish, was, busy, dirty, ...state() }),
