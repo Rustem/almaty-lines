@@ -6,7 +6,7 @@
 It drives the real game through its own controls (walk key, HUD buttons) wherever it can, so a
 passing run means a player can do these things, not only that the functions exist.
 """
-import json, os, subprocess, sys
+import json, os, re, subprocess, sys
 import harness
 from harness import HELPERS, ROOT, game, open_game
 import subprocess, sys
@@ -921,7 +921,7 @@ def guide_metro(page):
         r = page.evaluate("""async k => { G.guide.end(); let v; G.ride = null; for (let i = 0; i < 9000 && !(v = fleet.find(v => v.path.line == k && !v.driver && v.dwell > 2 && v.door > .9 && !v.extra)); i++) G.step(.05); G.boardV(v); let dings = 0; const f = G.sound; G.sound = (n, ...a) => { if (n == 'ding') dings++; return f(n, ...a); };
           const a = v.next; for (let i = 0; i < 6000 && v.next == a; i++) G.step(.05); adv(10); const s = words('strip'), t = document.getElementById('toast').innerText, n = v.next.name; for (let i = 0; i < 8000 && !(v.dwell > 0 && !v.extra); i++) G.step(.05); adv(8); G.sound = f;
           return {s, t, n, dings, on: !!G.ride, at: words('strip')}; }""", kind)
-        n = r['n'].replace(' Street', '').replace(' Avenue', '')
+        n = re.sub(' (street|avenue)$', '', r['n'], flags=re.I)      # the map writes both Street and street
         check(f'Next {n}' in r['s'] and '→' in r['s'] and r['n'] in r['t'] and 'Now at' in r['at'] and r['dings'] >= 1, f'{kind}: the strip and the chime name the next stop', r)
 
 
