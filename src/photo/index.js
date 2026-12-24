@@ -14,7 +14,7 @@ import { LOOKS, cornerCss, cssOf, develop } from './looks.js';
 import { mover } from './move.js';
 import { forget, takePicture } from './picture.js';
 import { placeAndYear } from './place.js';
-import { back, buildView, closeAlbum, closeShot, covering, newest, showAlbum, showShot, state } from './view.js';
+import { back, buildView, closeAlbum, closeShot, covering, made, newest, showAlbum, showShot, state } from './view.js';
 import * as album from './store.js';
 import { T, written } from './words.js';
 import './photo.css';
@@ -204,6 +204,8 @@ function take(id = look, short) {
 async function shutter() {
   if (!open || busy || covering()) return;
   busy = true;
+  await made(); // one closed quickly is still being kept
+  if (!open) return void (busy = false);
   K.G.sound('shutter');
   ui.flash.classList.add('on');
   // the picture takes a moment: it is made behind the white

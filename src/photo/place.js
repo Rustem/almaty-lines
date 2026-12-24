@@ -27,7 +27,7 @@ function faced(eye, sights) {
   for (const a of [0, 0.12, -0.12, 0.24, -0.24]) {
     const dx = -Math.sin(eye.yaw + a),
       dz = -Math.cos(eye.yaw + a);
-    for (let d = 3; d < 180; d += 1.5) {
+    for (let d = 3; d < 320; d += 1.5) {
       q.x = eye.x + dx * d;
       q.z = eye.z + dz * d;
       if (!W.city?.pushOut(q, 0.1)) continue;

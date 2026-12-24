@@ -1570,6 +1570,10 @@ def photo_names(page):
       await fresh({sx: 330, sz: 135, yaw: 1.57}); G.hud(); o.street = [...say(), document.getElementById('st').textContent]; await fresh(LM('opera')); o.sight = [...say(), LM('opera').n]; await fresh(LM('koktobe')); o.hill = say(); if (METRO.open) { METRO.visit(2, 2, 10, 0); adv(4); o.metro = say(); METRO.quit(); } return o; }""")
     check(r['street'][0] == r['street'][2] and r['street'][1] == str(year), f'{year}: in a street the picture carries the name on the street sign and the year', r['street'])
     check(r['sight'][0] == r['sight'][2] and r['sight'][1] == str(year), f'{year}: a sight in the middle of the picture gives its name', r['sight'])
+    r2 = page.evaluate("""async () => { const o = {}, say = () => { press('KeyP'); const w = G.photo.words(); press('Escape'); return w.place; };
+      for (const id of ['tsum', 'bazaar', 'lermontov', 'opera', 'kbtu', 'library']) { await fresh(LM(id)); o[id] = [say(), LM(id).n]; }
+      await fresh({sx: 1154, sz: 1413, yaw: Math.atan2(1184 - 1154, 1204 - 1413)}); o.hotel = [say(), LM('hotel').n]; return o; }""")
+    check(all(a == b for a, b in r2.values()), f'{year}: wide sights and a far tower give their names too', r2)
     check(r['hill'][0] == 'Kok-Tobe' and (year < 2011 or 'Almaly' in r['metro'][0]), f'{year}: the hill and the metro have theirs', [r['hill'], r.get('metro')])
 
 
@@ -1586,6 +1590,8 @@ def photo_album(page):
     size = os.path.getsize(d.value.path()); check(d.value.suggested_filename.startswith('almaty-lines-') and size > 50000, 'Save downloads it', [d.value.suggested_filename, size])
     r = page.evaluate("""async () => { tap('phback'); navigator.canShare = undefined; const im = await shoot(); const r = [document.getElementById('phshare').hidden, document.getElementById('phsave').hidden]; tap('phback'); return r; }""")
     check(r == [True, False], 'where a phone cannot share there is only Save', r)
+    r = page.evaluate("""async () => { await G.photo.state().keeping; const A = G.photo.album, a = (await A.list()).length; document.getElementById('phshutter').click(); await until(() => G.photo.state().now); tap('phback'); const shut = !G.photo.state().now; await until(() => false, 2500); await G.photo.state().keeping; const l = await A.list(); return [shut, l.length - a, !!(await A.read(l[0].id))]; }""")
+    check(r == [True, 1, True], 'a photo closed at once is in the album all the same', r)
     r = page.evaluate("""async () => { const c = document.createElement('canvas'); c.width = 60; c.height = 120; const g = c.getContext('2d'), A = G.photo.album; for (let i = 0; i < 33; i++) { g.fillStyle = `rgb(${i * 7},0,0)`; g.fillRect(0, 0, 60, 120); const b = await new Promise(r => c.toBlob(r, 'image/jpeg')); await A.add({at: 1000 + i, place: 'Street ' + i, year: '2026', w: 60, h: 120}, b, b); }
       const l = await A.list(), all = await new Promise(r => { indexedDB.open('almaty-lines-photos').onsuccess = (e) => { const d = e.target.result, q = d.transaction('photos').objectStore('photos').count(); q.onsuccess = () => { d.close(); r(q.result); }; }; }); return [l.length, l[0].place, l[29].place, all]; }""")
     check(r == [30, 'Street 32', 'Street 3', 30], 'the album keeps the last 30, newest first, and lets go of the pictures of the others', r)

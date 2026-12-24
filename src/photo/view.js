@@ -13,6 +13,7 @@ let now = null, // the photo on the screen: { place, year, at, id, base (canvas,
   after = null, // where closing the photo leads: 'album' or the camera
   previews = [], // URLs of the small pictures
   sure = 0; // timer of "Tap again to delete"
+let making = Promise.resolve();
 let keeping = Promise.resolve(); // the album takes one thing at a time
 
 const button = (id, text, act) => {
@@ -32,7 +33,7 @@ export function buildView(changed) {
   ui.img.addEventListener('contextmenu', (e) => e.stopPropagation()); // a long press on the picture may save it
   ui.box = el('input');
   ui.box.type = 'checkbox';
-  ui.box.onchange = () => make();
+  ui.box.onchange = () => (making = make(now));
   const only = el('span');
   ui.only = el('label', 'phonly', ui.box, only);
   ui.say = el('p', 'phsay');
@@ -125,23 +126,24 @@ export async function showShot(p) {
   ui.box.checked = false;
   open(p, null);
   tell(p.small ? T.small : '');
-  await fontsFor(p.place + p.year);
-  await make();
+  making = fontsFor(p.place + p.year).then(() => make(p));
+  await making;
 }
-async function make() {
-  const p = now,
-    only = ui.box.checked;
+/* resolves when the last picture is a file: until then its canvases are in use, also if the player has closed it already */
+export const made = () => making;
+async function make(p) {
   if (!p?.base) return;
-  ready(false);
+  const only = ui.box.checked && p === now;
+  if (p === now) ready(false);
   try {
     const blob = await jpeg(framed(p.base, out, { place: p.place, year: p.year, only })),
       small = await preview(out);
-    if (p !== now) return;
-    show(p, blob);
-    keep(p, blob, small);
+    if (p === now) show(p, blob);
+    keep(p, blob, small); // closed at once or not, a picture taken is in the album
   } catch (e) {
     if (p === now) tell(T.failed);
   }
+  if (!now) sized(out, 0, 0);
 }
 /* into the album at once; the photo can be shared and saved whether that works or not */
 function keep(p, blob, small) {
@@ -165,7 +167,7 @@ export function closeShot() {
   now = null;
   ui.shot.hidden = true;
   ui.img.removeAttribute('src');
-  sized(out, 0, 0);
+  making.then(() => now || sized(out, 0, 0));
   if (after === 'album') showAlbum();
   else told();
 }
