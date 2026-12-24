@@ -28,6 +28,7 @@ Read this before changing `src/`. It explains the parts that are not obvious fro
 | `src/metro/` | The metro. `index.js`: the `METRO` controller, the only part `game.js` calls. `line.js`: line, trains as a function of the clock. `station.js`: the shared platform, stair, escalator and ticket hall; `looks.js`: what makes each station itself. `train.js`, `people.js`, `kit.js` (materials, vaults, arcades), `street.js` (entrances). |
 | `src/bikes.js` | Bicycles and scooters: where they stand, the player's ride (`G.bike`), other riders. |
 | `src/guide/` | Finding one's way: signs over the stops, "Nearest stop", the trail on the pavement, "Take me there", the strip on board. `G.guide`; see The guide. |
+| `src/tap.js`, `tap.css` | "What is this building?", only with `?tap` in the address; see Ordinary buildings. |
 | `src/bikeforms.js` | Their shapes: bicycles, scooter, dock, riders, the player's hands, and the one material for all. |
 | `src/koktobe.js` | Gondola on its real line, its two stations. |
 | `src/koktobe-park.js`, `src/koktobe-tower.js` | The hilltop park of today; the TV tower and its light at night. |
@@ -156,7 +157,16 @@ is right without knowing about years.
   the shader paints one. **Change the rule in both places.**
 - A building the map calls a roof or canopy is type 15: a slab on posts, open underneath.
 - Balconies, signs, awnings, canopies and air conditioners are separate meshes, shown within `fine` metres.
-- Mapped cafes, banks and pharmacies get a sign with the plain word for what they are. Shops between them are seeded.
+- Mapped cafes, banks and pharmacies get a sign with the plain word for what they are. Between them, flats and shop buildings on
+  main streets get seeded ones. **Offices, hotels and public buildings (`u`) never do**: only the bays beside a mapped business
+  turn into a shop, the rest stays theirs, and they get one lobby (`entrance()`, `porch()`): glass, doors, a roof over the steps,
+  on the wall `j` (the street of the address, however far back the house stands). Hotels also have curtains and, today only, a board
+  with the plain word for hotel. Position and looks of lobbies are ESTIMATED.
+- **`?tap`** shows what is known about a building one clicks or taps, and copies it as one line. `src/tap.js` is loaded only then;
+  it asks the outlines and heights of the loaded squares, not the meshes. Its facts are `public/data/cards.json`, written by
+  `tools/osm/cards.py` at the end of `eras.py`. With `?tap` the mouse is not captured: drag to look round.
+- **`tools/strip.py`** photographs buildings straight on: the seven streets for `docs/streets/`, or `--sheet` for a few, also from
+  an older build (`GAME=folder`), which is the quickest before and after.
 - To add a type: a painter and a line in `SHEETS`, a palette in `PAINT`, a number in `styles.py`.
 - Verified: outlines, tagged floors, colours, years, roof shapes, places of business. Estimated: the type, colours without a
   tag, floor heights, balcony rhythm, sun-screen patterns, seeded shops, every courtyard side.

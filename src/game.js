@@ -84,6 +84,7 @@ const LANDMARKS = placesThen(PLACES);
 {
   const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   const FAR = touch ? 620 : 820;
+  const TAP = new URLSearchParams(location.search).has('tap'); // the owner asks what a building is, see tap.js
   const G = (window.G = {
     time: 0,
     started: false,
@@ -986,7 +987,8 @@ const LANDMARKS = placesThen(PLACES);
   cv.addEventListener('pointerdown', (e) => {
     if (!G.started) return;
     if (e.pointerType === 'mouse') {
-      if (cv.requestPointerLock) {
+      // with ?tap the mouse stays free to point at things, and dragging looks round
+      if (cv.requestPointerLock && !TAP) {
         try {
           const p = cv.requestPointerLock();
           p?.catch?.(() => {});
@@ -3166,6 +3168,9 @@ const LANDMARKS = placesThen(PLACES);
       count();
     },
     () => settle(),
+    () =>
+      TAP &&
+      import('./tap.js').then((m) => m.startTap({ G, cam, scene, canvas: cv, city: () => city })).catch(console.error), // a tool: the game goes on without it
   ];
   let came;
   function boot(d) {

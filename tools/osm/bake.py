@@ -17,7 +17,7 @@ c/<i>_<j>.json  one 256 m chunk. Coordinates are whole decimetres from the chunk
                 fence: [0 fence, 1 wall, 2 hedge, x,z ...]; bench: [x, z, yaw x100]; bin: [x, z]
                 buildings: id, p outline, o courtyards, h height of the walls, b height of the bottom, l floors, e floors are
                 estimated; no names, many are of companies; and, from styles.py: s type, c wall colour, d roof colour, f walls (by first corner)
-                that face a street, m that street is a major one, u what it is used for, if known (1 flats, 2 house, 3 office,
+                that face a street, j the wall with the lobby, m that street is a major one, u what it is used for, if known (1 flats, 2 house, 3 office,
                 4 shop, 5 hotel, 6 public, 7 other; +10: estimated from what is inside), w businesses [wall, distance along it, kind],
                 r pitched roof {p: [x, z, height ...], the outline's corners first, t: triangles, g: a gable wall,
                 k: made of this many rectangles, whose corners come first; the rest of the roof is flat}
@@ -149,7 +149,7 @@ def guess(r):
     if r['stall']: return 1
     c = r['g'].centroid
     like = [known[i]['l'] for i in near.query(c, predicate='dwithin', distance=220) if .5 < known[i]['g'].area / a < 2]
-    if len(like) >= 3: return float(np.median(like))
+    if len(like) >= 3: return min(float(np.median(like)), 2 if r['t'].get('historic') in ('manor', 'house') else 99)     # Verny's houses had one or two (docs/research/facades.md)
     return KIND.get(k) or (1 if a < 140 else 2 if a < 300 else 4)
 made = 0
 for r in rows:
@@ -161,9 +161,11 @@ for r in rows: r['open'] = r['t'].get('building') == 'roof'       # a roof on po
 shapes_ = [Polygon() if r['open'] else r['g'] for r in rows]; solid = STRtree(shapes_)
 say(styles.businesses(buildings.points(), rows, solid), 'businesses placed in buildings')
 streets_ = styles.Streets(roads)
+book_ = buildings.Addresses({r['id']: r['t'] for r in rows}); called = [book_.known(n[1]) for n in names]
 def dress(r):
     """Type, fronts, roof and the height of the walls; done per building, in the chunk workers."""
-    r['fronts'] = streets_.fronts(r, solid, shapes_)
+    home = {book_.known(r['t'][k]) for k in ('addr:street', 'addr:street2', 'addr2:street') if k in r['t']}
+    r['fronts'] = streets_.fronts(r, solid, shapes_, lambda s: s >= 0 and called[s] in home)
     r['s'] = styles.style(r, any(m for _, m in r['fronts']))
     kind, pitch = styles.roof_kind(r)
     known = r['h']
@@ -420,6 +422,7 @@ def chunk(ij):
         if rc: o['d'] = rc
         if f: o['f'] = [i for i, _ in f]
         if any(m for _, m in f): o['m'] = 1
+        if r['entry'] is not None and r['s'] != styles.CANOPY: o['j'] = r['entry']
         if r['use']: o['u'] = buildings.USES.index(r['use']) + 1 + 10 * (not r['sure'])
         if w: o['w'] = w
         if r['roof']:

@@ -5,8 +5,10 @@
              column 0        1               2                 3
    row 0     top floor       its small one   its balcony       bare wall
    row 1     window          small window    open balcony      glazed balcony
-   row 2     second floor    -               glazed balcony    bare wall
+   row 2     second floor    lobby door      glazed balcony    bare wall
    row 3     ground floor    its small one   door or archway   bare wall
+
+   Types without balconies (offices, public buildings, shops) have the glass beside a lobby door in place of the open one.
 
    Two layers are painted together: colour, and a second one with red: glass (reflects by day, may be lit at night),
    green: the wall's own paint (multiplied by the building's colour), blue: relief (128 is the wall's surface).
@@ -175,6 +177,25 @@ function door(c, x, w, h, color = '#5b5f62', y = 0) {
   c.dark(0.35, x + w / 2 - 0.015, y, 0.03, h);
   c.box('#c9c6bd', 0, 150, x + w * 0.62, y + 1, 0.05, 0.22);
 }
+/* the way into an office, a hotel or a school: glass from the floor up, in the middle bay with a pair of doors */
+function lobby(c, doors, frame) {
+  const { W } = c,
+    lit = { top: '#3b423f', low: '#8d8672' };
+  c.box(frame, 0, 120, 0, 0, W, 3);
+  c.glass(0, 0.06, W, 2.84, frame, doors ? 4 : 2, { ...lit, bar: 0.2 });
+  // a desk and a lamp or two far inside
+  c.g.fillStyle = 'rgba(226,196,140,.4)';
+  for (const x of [W * 0.2, W * 0.7]) c.g.fillRect(x, c.H - 2.1, 0.4, 0.08);
+  c.dark(0.25, 0.1, 0.1, W - 0.2, 0.7);
+  if (!doors) return;
+  const x = W / 2 - 0.95;
+  c.box(frame, 0, 150, x, 0, 1.9, 2.42);
+  for (const s of [x + 0.08, x + 0.98]) {
+    c.glass(s, 0.08, 0.84, 2.26, frame, 1, lit);
+    c.box('#d9d7cf', 0, 190, s < W / 2 - 0.5 ? s + 0.68 : s + 0.1, 0.85, 0.05, 0.75);
+  }
+}
+const LOBBY = { ribbon: '#42484c', glass: '#3a3f43', public: '#5b4a3c', retail: '#4a4f53' };
 /* dark opening with a round head */
 const archway = (x, w, h) => (q, y) => {
   q.moveTo(x, y(0));
@@ -680,7 +701,10 @@ export function paintSheets(size) {
           q.rect(0, 0, S.w, S.h);
           q.clip();
         }
-        PAINT[S.n](new Cell(g, a, S), i, j);
+        const c = new Cell(g, a, S),
+          way = LOBBY[S.n] && ((i === 1 && j === 2) || (i === 2 && j === 1));
+        PAINT[S.n](c, way ? 3 : i, way ? 3 : j); // round the lobby the bare wall of the ground floor
+        if (way) lobby(c, i === 1, LOBBY[S.n]);
         g.restore();
         a.restore();
       }
@@ -708,13 +732,16 @@ export const SIGNS = [
   ['ФОТО', '#dcdedd'],
   ['АЯҚ КИІМ · ОБУВЬ', '#4c4f52'],
   ['ОПТИКА', '#33505a'],
+  ['ҚОНАҚ ҮЙ · ГОСТИНИЦА', '#3a3a44'],
 ];
+export const HOTEL = 16;
 export function paintSigns(g, W, H) {
+  const rows = Math.ceil(SIGNS.length / 2);
   SIGNS.forEach(([s, c], i) => {
     const x = ((i % 2) * W) / 2,
-      y = ((i >> 1) * H) / 8,
+      y = ((i >> 1) * H) / rows,
       w = W / 2,
-      h = H / 8;
+      h = H / rows;
     g.fillStyle = c;
     g.fillRect(x, y, w, h);
     g.fillStyle = parseInt(c.slice(1, 3), 16) > 150 ? '#2e3336' : '#f4efe2';

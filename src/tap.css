@@ -1,0 +1,98 @@
+/* the card of ?tap: a sheet at the foot of a phone, a corner card on a larger screen */
+#tapcard {
+  position: fixed;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 16px 18px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 -4px 24px #0005;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#tapcard h2 {
+  margin: 0 48px 0 0;
+  font-size: 22px;
+  line-height: 1.2;
+}
+#tapcard .id {
+  margin: 2px 0 10px;
+  font-size: 15px;
+  opacity: 0.75;
+}
+#tapcard dl {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 17px;
+}
+#tapcard dt {
+  opacity: 0.7;
+}
+#tapcard dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  margin: 0;
+  font-weight: 600;
+}
+#tapcard i {
+  padding: 1px 9px;
+  border-radius: 9px;
+  background: #d9e6d3;
+  font-size: 14px;
+  font-style: normal;
+}
+#tapcard i:empty {
+  display: none;
+}
+#tapcard .h0 {
+  background: #f6cfa8;
+}
+#tapcard .h2 {
+  background: #cfe0f2;
+}
+#tapcard button {
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+#tapcard .copy {
+  width: 100%;
+  min-height: 56px;
+  border-radius: 14px;
+  background: var(--sun);
+  font-size: 20px;
+  font-weight: 700;
+}
+#tapcard .shut {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  background: none;
+  font-size: 28px;
+  line-height: 1;
+}
+@media (min-width: 700px) {
+  #tapcard {
+    right: auto;
+    left: 20px;
+    bottom: 20px;
+    width: 350px;
+    border-radius: 18px;
+  }
+}
+@media (max-height: 480px) {
+  #tapcard {
+    max-height: 100vh;
+    overflow: auto;
+  }
+}
