@@ -265,7 +265,7 @@ h1 {
 }
 #opts {
   display: flex;
-  max-width: 400px; /* clear of the messages in the middle */
+  max-width: 390px; /* clear of the messages in the middle */
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
