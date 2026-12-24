@@ -1231,6 +1231,15 @@ def cards(page):
         out.push([l.id, said, Math.round(Math.hypot(G.p.x - l.sx, G.p.z - l.sz))]); } return out; }""")
     bad = [q for q in r if not q[1]]
     check(len(r) >= 23 and not bad, f'the name card comes up in front of all {len(r)} sights on foot', bad)
+    # and along the walls, on every side, 15 m away: there the spot in front does not help. A nearer neighbour may speak first
+    walls = json.loads((ROOT / 'public/data/sights.json').read_text())
+    r = page.evaluate("""walls => { const out = [], A = document.getElementById('tA'), names = new Set(LANDMARKS.map(l => l.n)); G.told = 0; for (const l of LANDMARKS) { if (l.top || !walls[l.id]) continue; const p = walls[l.id].flat ? walls[l.id].reduce((a, b) => a.length > b.length ? a : b).map(v => v / 10) : [];
+        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); }
+        // straight out from the outermost corner of each side
+        const at = f => { let b = 0; for (let i = 2; i < p.length; i += 2) if (f(p[i], p[i + 1]) > f(p[b], p[b + 1])) b = i; return [p[b], p[b + 1]]; };
+        const w = at((x, z) => -x), e = at((x, z) => x), n = at((x, z) => -z), s = at((x, z) => z);
+        for (const [x, z] of [[w[0] - 15, w[1]], [e[0] + 15, e[1]], [n[0], n[1] - 15], [s[0], s[1] + 15]]) { G.stamps = {}; G.p.x = -3000; G.p.z = -3000; G.hud(); quiet(); A.textContent = ''; G.p.x = x; G.p.z = z; G.hud(); if (!names.has(A.textContent)) out.push([l.id, Math.round(x), Math.round(z), A.textContent]); } } return out; }""", walls)
+    check(not r, 'and 15 m from the walls, on all four sides of each', r)
     r = page.evaluate("""async () => { const out = []; for (const id of ['lermontov', 'auezov', 'opera', 'library']) { const p = points().find(p => p.id == id), l = LANDMARKS.find(l => l.id == id); G.stamps = {}; await G.arriveAt(p);
         const a = document.getElementById('tA').textContent, b = document.getElementById('tB').textContent; document.getElementById('tA').textContent = ''; for (let i = 0; i < 120; i++) { G.step(.05); G.hud(); } out.push([id, a == l.n && b == l.t, !!G.stamps[id], document.getElementById('tA').textContent != l.n]); } return out; }""")
     check(all(all(q[1:]) for q in r), 'arriving from the map shows it once, with the text', r)

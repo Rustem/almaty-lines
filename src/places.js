@@ -41,8 +41,11 @@ export async function loadWalls() {
   if (!r.ok) throw new Error(`The sights did not load (${r.status})`);
   for (const [id, l] of Object.entries(await r.json())) walls[id] = l.map((p) => Float32Array.from(p, (v) => v / 10));
 }
-/* metres from x, z to the walls of a sight, 0 inside; to a square of 20 m around its point if it is not a building */
-export function nearSight(l, x, z) {
+/* metres from x, z to a sight: to the spot in front of it, where one sees it whole (steps and hedges may keep one from
+   coming closer), or to its walls */
+export const nearSight = (l, x, z) => Math.min(Math.hypot(l.sx - x, l.sz - z), nearWalls(l, x, z));
+/* 0 inside; to a square of 20 m around its point if it is not a building */
+function nearWalls(l, x, z) {
   const far = Math.hypot(Math.max(0, Math.abs(l.x - x) - 10), Math.max(0, Math.abs(l.z - z) - 10));
   if (!walls[l.id] || far > 300) return far;
   let m = 1e9;

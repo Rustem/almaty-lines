@@ -3267,7 +3267,8 @@ const LANDMARKS = sightsNow(),
     words();
     count();
     ttKey = '';
-    $('toast').classList.remove('on');
+    $('toast').classList.remove('on'); // what it said was in the other language
+    for (const id of ['tA', 'tO', 'tB']) $(id).textContent = '';
     if (G.started) hud();
   });
   $('era').classList.toggle('then', ERA !== ERAS[0]);

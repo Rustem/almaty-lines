@@ -8,10 +8,10 @@
   --bar: 66px;
 }
 #hud.lined {
-  --bar: 104px;
+  --bar: 126px;
 }
 #hud.guiding.lined {
-  --bar: 170px;
+  --bar: 192px;
 }
 #tl,
 #tr {
@@ -169,7 +169,7 @@
 }
 #strip {
   padding: 8px 10px 7px;
-  height: 92px;
+  height: 114px; /* two rows for the next stop, three under the dots: names are long */
   overflow: hidden;
   border-radius: 14px;
   background: #fffaf0f2;
@@ -197,8 +197,8 @@
 }
 #snext {
   margin-left: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-align: right;
+  white-space: normal;
   flex: 0 1 auto;
 }
 #snext small {
@@ -210,26 +210,6 @@
 @media (min-width: 820px) and (min-height: 481px) {
   #snext small {
     display: inline;
-  }
-}
-/* Russian and Kazakh names are longer: two rows for the next stop, three under the dots */
-:root:not([lang='en']) {
-  #hud.lined {
-    --bar: 126px;
-  }
-  #hud.guiding.lined {
-    --bar: 192px;
-  }
-  #strip {
-    height: 114px;
-  }
-  #snext {
-    overflow: visible;
-    text-align: right;
-    white-space: normal;
-  }
-  #sdots span {
-    -webkit-line-clamp: 3;
   }
 }
 #sdots {
@@ -250,7 +230,7 @@
 #sdots span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 #sdots li::before {

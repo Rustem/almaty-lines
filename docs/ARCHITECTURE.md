@@ -212,7 +212,7 @@ and `travel()` / `arrive()` bring the player back to the same spot. `main.js` wa
 - **Signs in the street do not follow the player** (`signOf()`): stop signs in Kazakh and Russian; boards over the
   windscreens and in the shelters in Kazakh today, in Russian before; corner plates in Russian for 1990-95, in both for
   2000; the metro in three, as it is. Which language stood where in the earlier years is ESTIMATED.
-- **The name card** of a sight comes up within 25 m of its walls (`nameCard()` in `game.js`), again after one has been 150 m
+- **The name card** of a sight comes up within 25 m of its walls or of the spot in front of it (`nameCard()` in `game.js`), again after one has been 150 m
   away, and on arrival from the map.
 - Tests: `node tools/check_words.mjs`, `tools/osm/check_names.py`, and in the playtest `names-2026`, `names-2000`,
   `names-1992`, `languages`, `cards`, `signs` and `words-phone`, which photographs every situation in Russian and Kazakh.
