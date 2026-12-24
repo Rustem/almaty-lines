@@ -11,8 +11,8 @@ edges      street pieces between junctions: a, b (nodes), p (points, a to b, dm)
            lamps {number: [along m, outward dm] or 0} for street lamps the usual rule would put on asphalt (verge.py)
 junctions  [x, z, radius m, signalled]
 lines      closed loops on the right side of the road: mode, no, status, p (dm), stops [name id or text, s metres], gates [s, phase],
-           poles [s metres, off dm] for the wires (verge.py), and if given since / until (game years), ends (destination names), look (livery),
-           heads [name in English, s metres where a vehicle bound for it turns back], headway_min (from a source)
+           poles [s metres, off dm] for the wires (verge.py), and if given since / until (game years), look (livery),
+           heads [key of the end's name, s metres where a vehicle bound for it turns back], headway_min (from a source)
 metro      tracks, stations, entrances;  gondola: its line
 Data (c) OpenStreetMap contributors, ODbL 1.0.
 """
@@ -22,7 +22,7 @@ import shapely
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 from geo import RAW, ROOT, xz
-from names import english
+from names import english, key_of
 import clear, shelters, verge
 
 city = json.loads((ROOT / 'public/data/city.json').read_text())
@@ -33,8 +33,9 @@ load = lambda n: json.loads((RAW / f'{n}.json').read_text())['elements']
 WIDTH = dict(motorway=14, trunk=14, primary=14, secondary=13, tertiary=9, residential=7, unclassified=7, living_street=5.5, primary_link=5, secondary_link=5, tertiary_link=5, trunk_link=5, motorway_link=5)
 RANK = ['trunk', 'motorway', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street']
 number = lambda v, d=None: float(v) if str(v or '').replace('.', '', 1).isdigit() else d
-name_of = {n[0]: i for i, n in enumerate(city['names'])}
-for i, n in enumerate(city['names']): name_of.setdefault(n[1], i)
+NAMES = json.loads((ROOT / 'data/names-on-map.json').read_text())       # as the map spells them, in the order of city.json
+name_of = {n[0]: i for i, n in enumerate(NAMES)}
+for i, n in enumerate(NAMES): name_of.setdefault(n[1], i)
 dm = lambda pts: [round(v * 10) for p in pts for v in p]
 dist = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -287,7 +288,7 @@ named = [e for e in edges if e['s'] >= 0]
 ntree = STRtree([LineString(e['p']) for e in named])
 def cross_street(p, along):
     c = [(LineString(named[i]['p']).distance(Point(p)), named[i]['s']) for i in ntree.query(Point(p).buffer(160)) if named[i]['s'] not in along and named[i]['k'] in RANK[:7]]
-    return city['names'][min(c)[1]] if c else None
+    return NAMES[min(c)[1]] if c else None
 
 rel = {e['id']: {m['ref'] for m in e['members'] if m['type'] == 'way'} for e in load('transit') if e['type'] == 'relation'}
 lines, bad = [], 0
@@ -296,10 +297,10 @@ for L in json.loads((ROOT / 'data/facts/lines.json').read_text())['lines']:
         P = roomy(tram_ring(L['ring']), 'tram'); ring = []; T = np.roll(P, -3, 0) - np.roll(P, 3, 0); T /= np.linalg.norm(T, axis=1)[:, None]
         keep = tram_stops(P, L.get('until', 9999) < 2020 or L['no'] == '1')
     else:
-        ids = {i for i, n in enumerate(city['names']) if any(s.lower() in ' '.join(n[:3]).lower() for s in L['streets'])}
+        ids = {i for i, n in enumerate(NAMES) if any(s.lower() in ' '.join(n[:3]).lower() for s in L['streets'])}
         members = set().union(*[rel.get(r, set()) for r in L['osm']]) if L['osm'] else set()
         good = {i for i, e in enumerate(edges) if e['s'] in ids or e['id'] in members}
-        wrong = {i for i, n in enumerate(city['names']) if any(s.lower() in ' '.join(n[:3]).lower() for s in L.get('against', []))}
+        wrong = {i for i, n in enumerate(NAMES) if any(s.lower() in ' '.join(n[:3]).lower() for s in L.get('against', []))}
         contra = {i for i, e in enumerate(edges) if e['s'] in wrong}
         if not good: print('NO STREETS', L['mode'], L['no']); bad += 1; continue
         def stand(p, q):         # the arc of the route nearest to p that heads for q
@@ -349,13 +350,13 @@ for L in json.loads((ROOT / 'data/facts/lines.json').read_text())['lines']:
     print(f"{L['mode']:8} {L['no']:3} {N / 1000:5.1f} km, {len(keep):3} stops ({sum(1 for s, n in keep if n[0]):3} named), {len(gates):3} signals, {off:5.0f} m off its streets, tightest radius {8 / max(turn.max(), .01):4.1f} m")
     for q in clear.tight(P, L['mode'], BLOCKS): print('TOO TIGHT', q); bad += 1
     simple = LineString(np.vstack([P, P[:1]])).simplify(.12).coords
-    lines.append(dict(mode=L['mode'], no=L['no'], status=L['status'], p=dm(simple[:-1]), len=N, stops=[[in_english(n), s] for s, n in keep], gates=gates, heads=[[n, int(np.hypot(*(P - p).T).argmin())] for n, p in L['heads']], **{k: L[k] for k in ('since', 'until', 'ends', 'look', 'headway_min') if k in L}))
+    lines.append(dict(mode=L['mode'], no=L['no'], status=L['status'], p=dm(simple[:-1]), len=N, stops=[[key_of('stops', in_english(n)), s] for s, n in keep], gates=gates, heads=[[n, int(np.hypot(*(P - p).T).argmin())] for n, p in L['heads']], **{k: L[k] for k in ('since', 'until', 'look', 'headway_min') if k in L}))
 
 # ---------------------------------------------------------------- metro and gondola
 T = load('transit')
 line = lambda e: [xz(p['lat'], p['lon']) for p in e['geometry']]
 metro = dict(tracks=[dict(p=dm(line(e)), layer=int(number((e['tags'].get('layer') or '-1').lstrip('-'), 1)), service=e['tags'].get('service', '')) for e in T if e['type'] == 'way' and e['tags'].get('railway') == 'subway'],
-             stations=[dict(n=[e['tags'].get(k, e['tags'].get('name', '')) for k in ('name:kk', 'name:ru', 'name:en')], p=dm([xz(e['lat'], e['lon'])])) for e in T if e['type'] == 'node' and e['tags'].get('railway') == 'station' and inside(xz(e['lat'], e['lon']))],
+             stations=[dict(n=key_of('metro', [e['tags'].get(k, e['tags'].get('name', '')) for k in ('name:kk', 'name:ru', 'name:en')]), p=dm([xz(e['lat'], e['lon'])])) for e in T if e['type'] == 'node' and e['tags'].get('railway') == 'station' and inside(xz(e['lat'], e['lon']))],
              entrances=[dm([xz(e['lat'], e['lon'])]) for e in T if e['type'] == 'node' and e['tags'].get('railway') == 'subway_entrance' and inside(xz(e['lat'], e['lon']))])
 gondola = [dm(line(e)) for e in T if e['type'] == 'way' and e['tags'].get('aerialway') == 'gondola']
 # ---------------------------------------------------------------- where people walk beside each street

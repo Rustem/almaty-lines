@@ -25,6 +25,7 @@
       "match": "Every spelling under which the map (city.json names), the stops and ends of lines (net.json), the metro, places.js and the sights know the place.",
       "periods": "Oldest first. from / to are the real years of renaming, null = not known or open. since says how the year in `from` is known.",
       "name": "Name in full, as on a sign or label. short = without the word for street, for stops and lists. title = the official title, where the everyday name differs.",
+      "also": "Other names and spellings that only the search understands; never shown.",
       "remembered": "The older name people remember; only this one is shown as the small name.",
       "status": "verified = the source gives this name; estimated = our spelling, translation or guess; owner = decided by the owner. In English it speaks of the spelling only."
     }
@@ -13080,6 +13081,7 @@
     },
     "palace-republic": {
       "type": "landmark",
+      "also": ["Lenin Palace of Culture", "Дворец имени Ленина"],
       "match": {
         "stops": ["Palace of the Republic", "Дворец Республики", "Тәуелсіздік Сарайы"],
         "places": ["palace"],
@@ -13254,6 +13256,7 @@
     },
     "palace-schoolchildren": {
       "type": "landmark",
+      "also": ["Pioneers' Palace", "Дворец пионеров"],
       "match": {
         "stops": ["Palace of Schoolchildren", "Дворец школьников", "Мектеп оқушылары сарайы"],
         "places": ["schoolchildren"]
@@ -13332,6 +13335,7 @@
     },
     "kbtu": {
       "type": "landmark",
+      "also": ["Old Square", "Старая площадь", "Ескі алаң", "Парламент"],
       "match": {
         "places": ["kbtu"],
         "sights": ["kbtu"]
@@ -13485,6 +13489,7 @@
     },
     "republic-square": {
       "type": "square",
+      "also": ["Brezhnev Square", "Площадь Брежнева", "Площадь Республики"],
       "match": {
         "sights": ["republic-square"]
       },
@@ -13549,6 +13554,7 @@
     },
     "city-hall": {
       "type": "landmark",
+      "also": ["Akimat", "Акимат", "Әкімдік"],
       "match": {
         "places": ["akimat"]
       },
@@ -14089,6 +14095,7 @@
     },
     "cathedral": {
       "type": "landmark",
+      "also": ["Zenkov Cathedral", "Зенковский собор", "Кафедральный собор"],
       "match": {
         "places": ["cathedral"],
         "sights": ["ascension-cathedral"]

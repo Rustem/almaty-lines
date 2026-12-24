@@ -1,8 +1,8 @@
-"""Which buildings and street names belong to which year: data/facts/eras.json + map data -> public/data/eras.json.
+"""Which buildings and sights belong to which year: data/facts/eras.json + map data -> public/data/eras.json.
 
     .venv/bin/python tools/osm/eras.py        # after bake.py, or after editing the facts
 
-Out: b {osm id: [first year, what stood there before or 0]}, s {today's Russian street name: [last year + 1, ru, en]}, p places.
+Out: b {osm id: [first year, what stood there before or 0]}, p places. Names of streets and sights are in names.json (names.py).
 The game loads it only when an earlier year is shown (src/era.js). The rules are written down in data/facts/eras.json.
 """
 import collections, json, math, re
@@ -71,11 +71,7 @@ for i, (x, z, q) in houses.items():
     r = rule(i, x, z, q)
     if r: out[i] = [RULE, 0]; why[r] += 1
 
-known = {n[1].lower() for n in json.loads((ROOT / 'public/data/city.json').read_text())['names']}
-for s in facts['streets']:
-    if not any(s['now'].lower() in n or n in s['now'].lower() for n in known): print('no street', s['now'])
-res = dict(b=out, s={s['now'].lower(): [s['until'], s['ru'], s['en']] for s in facts['streets']},
-           p=[{k: v for k, v in p.items() if k not in ('status', 'source')} for p in facts['places']])
+res = dict(b=out, p=[{k: v for k, v in p.items() if k not in ('status', 'source')} for p in facts['places']])
 f = ROOT / 'public/data/eras.json'
 f.write_text(json.dumps(res, ensure_ascii=False, separators=(',', ':')))
 print(len(out), 'of', len(houses), 'buildings are newer than 1990:', dict(why), f'{f.stat().st_size / 1000:.0f} kB')

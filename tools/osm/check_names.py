@@ -65,18 +65,25 @@ def standing(place, large, view, lang):
 
 def seen_by_player():
     """(where, how the game knows it, every spelling) for each name on a sign, a label or in a list."""
-    city, net = load('public/data/city.json'), load('public/data/net.json')
-    for n in city['names']:
+    for n in load('data/names-on-map.json'):
         yield from (('map', s) for s in n[:3] if s)
-    for s in city['sights']:
-        yield 'sights', s['id']
-    for line in net['lines']:
-        yield from (('stops', s) for stop in line['stops'] for s in stop[0] if s)
-        yield from (('ends', s) for s in line.get('ends', []))
-    yield from (('metro', s['n'][0]) for s in net['metro']['stations'])
     yield from (('metro', s['name']['kk']) for s in load('data/facts/metro-line.json')['stations'])
-    for i in re.findall(r"^\s*(?:\{\s*)?id: '([^']+)'", (ROOT / 'src/places.js').read_text(), re.M):
-        yield 'places', i
+    for i in re.findall(r"^\s*(?:\{\s*)?id: '([^']+)'|^\s*P\(\s*'([^']+)'", (ROOT / 'src/places.js').read_text(), re.M):
+        yield 'places', ''.join(i)
+
+
+def keys_in_game():
+    """Every place that the files of the game name by its key."""
+    city, net = load('public/data/city.json'), load('public/data/net.json')
+    yield from city['names']
+    for line in net['lines']:
+        yield from (stop[0] for stop in line['stops'])
+        yield from (h[0] for h in line['heads'])
+    yield from (s['n'] for s in net['metro']['stations'])
+    for l in re.findall(r"is: \[([^\]]+)\]", (ROOT / 'src/places.js').read_text()):
+        yield from re.findall(r"'([^']+)'", l)
+    for f in (ROOT / 'src').rglob('*.js'):      # names of single places in the code
+        yield from re.findall(r"nameOf\('([^']+)'\)", f.read_text())
 
 
 def check(table):
@@ -97,8 +104,14 @@ def check(table):
             if len(keys) > 1:
                 bad.append(f'one spelling, several places: {where} "{s}" -> {", ".join(keys)}')
 
+    for key in sorted({k for k in keys_in_game() if k not in places}):
+        bad.append(f'the game names a place that is not in the table: {key}')
+    import names as slim
+    if load('public/data/names.json') != json.loads(json.dumps(slim.slim())):
+        bad.append('public/data/names.json is older than the table: run tools/osm/names.py')
+
     # 2. the map knows an older name, the table has none
-    for n in load('public/data/city.json')['names']:
+    for n in load('data/names-on-map.json'):
         key = next(iter(known['map'].get(n[1]) or known['map'].get(n[0]) or []), None)
         if (n[3] and key and len(places[key]['periods']) == 1 and 'note' not in places[key]
                 and n[3] != places[key]['periods'][0]['en']['name']):

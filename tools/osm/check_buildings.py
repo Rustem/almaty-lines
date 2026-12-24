@@ -94,7 +94,7 @@ def check(rows, B):
 
 def streets(rows, B):
     v = subprocess.run(['node', str(ROOT / 'tools/osm/gameview.mjs')], capture_output=True, text=True, check=True); modelled = set(json.loads(v.stdout)['modelled'])
-    city = json.loads((ROOT / 'public/data/city.json').read_text()); names = city['names']
+    city = json.loads((ROOT / 'public/data/city.json').read_text()); names = json.loads((ROOT / 'data/names-on-map.json').read_text())
     S = styles.Streets([dict(p=[(q['p'][k] / 10, q['p'][k + 1] / 10) for k in range(0, len(q['p']), 2)], k=q['k'], s=q['s']) for q in city['roads']])
     on = {i: n for n, w in STREETS.items() for i, x in enumerate(names) if w in x[1].lower()}
     P = list(pairs(rows, B)); shapes = [Polygon() if q['s'] == styles.CANOPY else r['g'] for r, q in P]; solid = STRtree(shapes)
